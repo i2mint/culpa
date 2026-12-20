@@ -1,0 +1,22 @@
+﻿culpa
+=====
+
+.. automodule:: culpa
+
+   
+.. rubric:: Modules
+
+.. autosummary::
+   :toctree:
+   :recursive:
+
+   base
+   batching
+   cost
+   localize
+   plan
+   prereq
+   search
+   sim
+   spectrum
+   split

@@ -1,0 +1,1899 @@
+> built 2026-12-20 17:38 UTC from 9ef8893 (main) · culpa 0.0.1. Details: build_info.json
+
+# index.html.md
+
+# culpa
+
+Find what broke, with as few expensive test runs as possible.
+
+You have many items (code changes, pull requests, migrated modules, feature flags) and an expensive oracle: integrate a set of them and run the tests. `culpa` integrates everything, runs the oracle once, and only if it fails, finds the **culprits** (items that fail on their own) and the **interactions** (items that fail only together), and the largest set you can keep.
+
+```default
+pip install culpa
+```
+
+No dependencies.
+
+```python
+from culpa import localize
+
+def evaluate(subset):            # your expensive oracle: True means the tests pass
+    ...
+
+found = localize(modules, evaluate)
+found.culprits        # [frozenset({'radar'}), ...]   fail on their own
+found.interactions    # [frozenset({'alerts', 'forecast'})]  fail only together
+found.kept            # the largest set that passed, as a whole
+found.runs            # how many oracle runs it cost
+print(found.summary())
+```
+
+The oracle may return a bool, or any object with a `verdict` (`Verdict.PASS`, `FAIL`, `ERROR`), which can also carry `suspects` (items the failure names, searched first) and `note` (why an `ERROR`):
+
+```python
+from culpa import localize
+
+broken = {'m3', 'm8'}
+found = localize([f'm{i}' for i in range(10)], lambda s: not broken & s)
+sorted(found.dropped)   # ['m3', 'm8']
+```
+
+## How many runs it costs
+
+For `n` items each broken with probability `p`, no adaptive search can need fewer than `n h(p)` runs on average, where `h(p) = -p log2 p - (1-p) log2(1-p)` is the binary entropy. `culpa`’s default strategy (generalised binary splitting, then conflict shrinking for interactions) measures within about 15 to 90% of that bound (the gap is largest when almost nothing is broken, where a handful of fixed runs dominate) on simulated worlds (the splitting phase alone is on the bound; the rest is the first run of everything, confirmations, and the final run of the kept set):
+
+| n = 200                                              |   p = 0.005 |   0.02 |   0.05 |   0.1 |   0.2 |   0.3 |
+|------------------------------------------------------|-------------|--------|--------|-------|-------|-------|
+| information bound                                    |           9 |     28 |     57 |    94 |   144 |   176 |
+| `culpa.localize` (default, `p` estimated as it goes) |          17 |     40 |     73 |   116 |   172 |   205 |
+| `culpa.localize(..., p=p)` (`p` known)               |          14 |     36 |     69 |   112 |   169 |   204 |
+| conflict search only (`strategy='conflicts'`)        |          13 |     50 |    123 |   234 |   432 |   609 |
+| one at a time                                        |         200 |    200 |    200 |   200 |   200 |   200 |
+
+Above `p ≈ 0.38` nothing beats testing one at a time (Ungar’s ceiling). So the lever is to **lower p before the expensive oracle**, with cheap per-item checks.
+
+## Tiers: cheap checks first
+
+```python
+from culpa import localize, tiered
+
+found = localize(modules, tiered(compiles, unit_tests, end_to_end))
+```
+
+`tiered` runs its oracles cheapest first and stops at the first that does not pass. Each tier must be a sound filter for the next (a set that does not compile fails its end-to-end tests too), so the expensive tier runs only on sets every cheaper one passed. Items a cheap per-item check already flagged go in `known_culprits=` and cost no runs at all.
+
+## Big bang or increments?
+
+Validating `n` items in increments of `k` is pooling with pool size `k`: `k = n` is the big bang, `k = 1` is one at a time, and anything between is an incremental migration. `culpa.plan` prices the options:
+
+```python
+from culpa.plan import funnel, Tier
+
+plan = funnel(500, p=0.3, run_cost=45, tiers=[Tier('compile alone', cost=0.02, catch=0.7)])
+print(plan.table())
+plan.best.name   # 'big bang, then localise'
+```
+
+With an adaptive search the pool size barely matters below the ceiling, so the big bang costs about the fewest runs. Increments win when a failing increment can only be localised by testing each member alone, when runs happen in parallel and wall-clock time matters more than run count, or when the blast radius of a failure in production is the real cost. `culpa.sim.World` and `culpa.sim.measure` price any strategy on simulated worlds before you spend real runs.
+
+## More
+
+- `risk=` (item → probability it is broken, between 0 and 1): risky items are tested alone, the rest pooled. Scores of another scale must be calibrated first: `read_spectrum(...).as_risk(p)` does it for coverage-based scores.
+- `confirm=` an oracle that really re-runs: each minimal failing set, culprits included, is confirmed once, for flaky tests. One confirmation cuts false culprits by about two thirds on a simulated oracle failing 15% of good runs at random, not to zero; a posterior over repeated runs is the planned next step.
+- `all_conflicts=True`: every minimal failing set, not only those standing between you and one maximal good set; the result’s `conflicts_complete` says whether the search finished. By default `exhausted` means the kept set is maximal (it ran as a whole and passed, and adding back any dropped item fails).
+- `depends_on=` prerequisites (item → the item it needs): only closed sets are tested.
+- `max_runs=`, `max_seconds=`: budgets; a partial answer is returned and says it is partial.
+- `culpa.search`: the conflict search itself (QuickXplain, Reiter’s minimal hitting sets, maximal good sets), extracted from [mergeset](https://github.com/i2mint/mergeset), which uses it to find which pull requests can land together.
+
+License: MIT (see `LICENSE`; the repository-level licence covers every file).
+
+The research behind the design, with references, is in [docs/research/general](docs/research/general): start with [the synthesis](docs/research/general/culprit-search-synthesis.md), which also gives the decision rule with a worked example.
+
+
+# api.html.md
+
+# API reference
+
+| [`culpa`](_autosummary/culpa.html.md#module-culpa)   | culpa: find what broke, with as few expensive test runs as possible.   |
+|-----------------------------------------------------------------------|------------------------------------------------------------------------|
+
+
+# _autosummary/culpa.html.md
+
+# culpa
+
+culpa: find what broke, with as few expensive test runs as possible.
+
+Integrate everything, run the expensive tests once, and only if they fail, search
+for the culprits: the items that fail on their own, and the interactions (items
+that fail only together). The search is group testing (generalised binary
+splitting, near the information bound) followed by conflict shrinking
+(QuickXplain) and Reiter’s hitting-set duality for what to keep.
+
+```pycon
+>>> from culpa import localize, as_oracle
+>>> broken = {'m3', 'm8'}
+>>> found = localize([f'm{i}' for i in range(10)], as_oracle(lambda s: not broken & s))
+>>> sorted(found.dropped)
+['m3', 'm8']
+```
+
+- [`localize()`](_autosummary/culpa.localize.html.md#culpa.localize): the facade ([`culpa.localize`](_autosummary/culpa.localize.html.md#culpa.localize));
+- `tiered()`: cheap checks before expensive ones, as one oracle;
+- [`culpa.plan`](_autosummary/culpa.plan.html.md#module-culpa.plan): expected runs, and big bang versus increments;
+- `read_spectrum()`: one run of many scenarios read as many tests (coverage);
+- [`culpa.sim`](_autosummary/culpa.sim.html.md#module-culpa.sim): simulated worlds to price a strategy before spending real runs;
+- [`culpa.search`](_autosummary/culpa.search.html.md#module-culpa.search), [`culpa.split`](_autosummary/culpa.split.html.md#module-culpa.split): the two searches, usable directly.
+
+### Modules
+
+| [`base`](_autosummary/culpa.base.html.md#module-culpa.base)                                           | The vocabulary: items, sets of items, verdicts, and what an oracle returns.          |
+|-------------------------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------|
+| [`batching`](_autosummary/culpa.batching.html.md#module-culpa.batching)                                   | How many changes to search together, given how often integration fails.              |
+| [`cost`](_autosummary/culpa.cost.html.md#module-culpa.cost)                                           | What an evaluation costs — per validation tier, and per change.                      |
+| [`localize`](_autosummary/culpa.localize.html.md#culpa.localize)(items, evaluate, \*[, strategy, p, ...]) | Test all `items` together; when that fails, find the culprits and interactions.      |
+| [`plan`](_autosummary/culpa.plan.html.md#module-culpa.plan)                                           | How many runs a localisation will cost, and how big each increment should be.        |
+| [`prereq`](_autosummary/culpa.prereq.html.md#module-culpa.prereq)                                       | Stacked changes: when the candidates are not independent.                            |
+| [`search`](_autosummary/culpa.search.html.md#module-culpa.search)                                       | The search: from expensive yes/no evaluations to maximal good sets.                  |
+| [`sim`](_autosummary/culpa.sim.html.md#module-culpa.sim)                                             | Simulated worlds: known culprits, interactions and flakes, to measure a strategy.    |
+| [`spectrum`](_autosummary/culpa.spectrum.html.md#module-culpa.spectrum)                                   | Read one big run of many scenarios as many tests at once.                            |
+| [`split`](_autosummary/culpa.split.html.md#module-culpa.split)                                         | Generalised binary splitting: find the items that fail on their own, near the bound. |
+
+
+# _autosummary/culpa.base.html.md
+
+# culpa.base
+
+The vocabulary: items, sets of items, verdicts, and what an oracle returns.
+
+An **item** is anything that can be included in, or left out of, what gets tested:
+a code change, a pull request, a migrated module, a configuration flag. A **set**
+is a `frozenset` of items. The **oracle** is the expensive thing: given a set, it
+integrates exactly those items and says whether the result is good.
+
+The search only ever reads `outcome.verdict`. Everything else an oracle may know
+is optional and read with `getattr`, so any record with a `verdict` attribute is
+an outcome, including richer records of a host package (mergeset’s `Evaluation`
+is one):
+
+- `cached`: `True` when the answer came from a log, not a real run (costs nothing);
+- `note`: why an `ERROR` happened;
+- `suspects`: the items the failure itself implicates (a stack trace naming a
+  module, a merge conflict naming a change), searched first;
+- `duration`: seconds the run took, read by [`culpa.cost`](_autosummary/culpa.cost.html.md#module-culpa.cost).
+
+### Module Attributes
+
+| [`Item`](_autosummary/culpa.base.html.md#culpa.base.Item)     | ids sort.                 |
+|-----------------------------------------------------------|---------------------------|
+| [`ItemSet`](_autosummary/culpa.base.html.md#culpa.base.ItemSet)  | A set of items.           |
+| [`Evaluate`](_autosummary/culpa.base.html.md#culpa.base.Evaluate) | a set in, an outcome out. |
+
+### Functions
+
+| [`as_oracle`](_autosummary/culpa.base.html.md#culpa.base.as_oracle)(predicate)   | Turn a plain `set -> bool` (True means good) into an oracle.   |
+|-------------------------------------------------------------------------|----------------------------------------------------------------|
+| [`item_set`](_autosummary/culpa.base.html.md#culpa.base.item_set)(items)        | Normalize any iterable of items into a `frozenset`.            |
+| [`set_key`](_autosummary/culpa.base.html.md#culpa.base.set_key)(items)         | A stable, hashable, JSON-friendly key for a set.               |
+
+### Classes
+
+| [`Outcome`](_autosummary/culpa.base.html.md#culpa.base.Outcome)(subset, verdict[, duration, note, ...])   | A plain outcome record, for oracles that have nothing richer to return.   |
+|----------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------|
+| [`OutcomeLike`](_autosummary/culpa.base.html.md#culpa.base.OutcomeLike)(\*args, \*\*kwargs)                   | Anything with a `verdict`: the one attribute the search requires.         |
+| [`Verdict`](_autosummary/culpa.base.html.md#culpa.base.Verdict)(\*values)                                 | Outcome of evaluating a set.                                              |
+
+### Exceptions
+
+| [`CulpaError`](_autosummary/culpa.base.html.md#culpa.base.CulpaError)   | Base class for errors this package raises deliberately.   |
+|---------------------------------------------------------------|-----------------------------------------------------------|
+
+### *exception* culpa.base.CulpaError
+
+Bases: [`Exception`](https://docs.python.org/3/builtins/exceptions.html#Exception)
+
+Base class for errors this package raises deliberately.
+
+### culpa.base.Evaluate
+
+a set in, an outcome out.
+
+* **Type:**
+  The oracle
+
+alias of `Callable`[[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)], [`OutcomeLike`](_autosummary/culpa.base.html.md#culpa.base.OutcomeLike)]
+
+### culpa.base.Item
+
+ids sort.
+
+* **Type:**
+  One thing that can be in or out of a tested set. Strings in practice
+
+alias of [`Hashable`](https://docs.python.org/3/library/typing.html#typing.Hashable)
+
+### culpa.base.ItemSet
+
+A set of items. Always a `frozenset`, so it can key a cache.
+
+### *class* culpa.base.Outcome(subset, verdict, duration=0.0, note='', suspects=None, cached=False)
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+A plain outcome record, for oracles that have nothing richer to return.
+
+```pycon
+>>> Outcome(frozenset('ab'), Verdict.FAIL).ok
+False
+```
+
+#### *property* ok *: [bool](https://docs.python.org/3/builtins/functions.html#bool)*
+
+True iff the set evaluated as good.
+
+### *class* culpa.base.OutcomeLike(\*args, \*\*kwargs)
+
+Bases: [`Protocol`](https://docs.python.org/3/library/typing.html#typing.Protocol)
+
+Anything with a `verdict`: the one attribute the search requires.
+
+### *class* culpa.base.Verdict(\*values)
+
+Bases: [`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Enum`](https://docs.python.org/3/library/enum.html#enum.Enum)
+
+Outcome of evaluating a set.
+
+### culpa.base.as_oracle(predicate)
+
+Turn a plain `set -> bool` (True means good) into an oracle.
+
+```pycon
+>>> ev = as_oracle(lambda s: 'x' not in s)
+>>> ev(frozenset('ab')).verdict, ev(frozenset('ax')).verdict
+(<Verdict.PASS: 'pass'>, <Verdict.FAIL: 'fail'>)
+```
+
+* **Return type:**
+  [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)], [`OutcomeLike`](_autosummary/culpa.base.html.md#culpa.base.OutcomeLike)]
+
+### culpa.base.item_set(items)
+
+Normalize any iterable of items into a `frozenset`.
+
+```pycon
+>>> item_set(['b', 'a', 'b']) == frozenset({'a', 'b'})
+True
+```
+
+* **Return type:**
+  [`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)
+
+### culpa.base.set_key(items)
+
+A stable, hashable, JSON-friendly key for a set.
+
+```pycon
+>>> set_key({'b', 'a'})
+('a', 'b')
+```
+
+Ids of mixed types, which do not compare, are ordered by their `str`:
+
+```pycon
+>>> set_key({2, 'a'})
+(2, 'a')
+```
+
+* **Return type:**
+  [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)
+
+
+# _autosummary/culpa.batching.html.md
+
+# culpa.batching
+
+How many changes to search together, given how often integration fails.
+
+Searching a large candidate set in one go is cheap while failures are rare. As
+the failure rate *p* grows, most runs of a large set fail and have to be split,
+so smaller batches cost less: about `1/sqrt(p)` changes each (Dorfman
+pooling), and one at a time past the break-even (i2mint/mergeset#73).
+
+That arithmetic counts runs, as if a failing run cost what a passing one does. With
+`analyze(fail_first=True)` a failing set usually stops in its first predicted tests,
+so a failed attempt at the whole set is cheap, and the whole pending set first
+(`batch_size=None`, no cap from the caller) is the better bet; split only where
+failing runs still cost about as much as passing ones.
+
+### Module Attributes
+
+| [`AUTO`](_autosummary/culpa.batching.html.md#culpa.batching.AUTO)                 | `batch_size` value asking for the size to be derived from the failure rate.                                          |
+|-----------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------|
+| [`ONE_BY_ONE_RATE`](_autosummary/culpa.batching.html.md#culpa.batching.ONE_BY_ONE_RATE)      | From this failure rate on, a batch of one is the cheapest (simulation of mergeset's own search, i2mint/mergeset#70). |
+| [`MIN_CHANGES_MEASURED`](_autosummary/culpa.batching.html.md#culpa.batching.MIN_CHANGES_MEASURED) | a few rows give any rate at all, and a high one means the costliest batch size.                                      |
+
+### Functions
+
+| [`batch_size_for`](_autosummary/culpa.batching.html.md#culpa.batching.batch_size_for)(failure_rate)                       | The batch size for a failure rate; `None` means do not split.     |
+|-----------------------------------------------------------------------------------------------------|-------------------------------------------------------------------|
+| [`check_batch_size`](_autosummary/culpa.batching.html.md#culpa.batching.check_batch_size)(batch_size, \*[, failure_rate])   | Refuse a bad `batch_size` or `failure_rate` before anything runs. |
+| [`split_into_batches`](_autosummary/culpa.batching.html.md#culpa.batching.split_into_batches)(groups, size, \*[, depends_on]) | Cut each group into batches of at most `size` changes.            |
+
+### culpa.batching.AUTO *= 'auto'*
+
+`batch_size` value asking for the size to be derived from the failure rate.
+
+### culpa.batching.MIN_CHANGES_MEASURED *= 20*
+
+a few
+rows give any rate at all, and a high one means the costliest batch size.
+
+* **Type:**
+  Changes the log must have searched before `'auto'` believes its rate
+
+### culpa.batching.ONE_BY_ONE_RATE *= 0.3*
+
+From this failure rate on, a batch of one is the cheapest (simulation of
+mergeset’s own search, i2mint/mergeset#70).
+
+### culpa.batching.batch_size_for(failure_rate)
+
+The batch size for a failure rate; `None` means do not split.
+
+```pycon
+>>> [batch_size_for(p) for p in (0, 0.01, 0.1, 0.2, 0.3, 0.9)]
+[None, 10, 3, 2, 1, 1]
+```
+
+* **Return type:**
+  [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`int`](https://docs.python.org/3/builtins/functions.html#int)]
+
+### culpa.batching.check_batch_size(batch_size, `*`, failure_rate=None)
+
+Refuse a bad `batch_size` or `failure_rate` before anything runs.
+
+```pycon
+>>> check_batch_size(0)
+Traceback (most recent call last):
+...
+ValueError: batch_size is None, 'auto' or a positive integer, not 0.
+```
+
+* **Return type:**
+  [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+### culpa.batching.split_into_batches(groups, size, `*`, depends_on=None)
+
+Cut each group into batches of at most `size` changes.
+
+A stack (`depends_on` maps a change to the one it sits on) is never cut,
+so a stack longer than `size` makes one larger batch.
+
+```pycon
+>>> [set_key(b) for b in split_into_batches([frozenset('abcde')], 2)]
+[('a', 'b'), ('c', 'd'), ('e',)]
+>>> stack = {'c': 'b', 'b': 'a'}
+>>> [set_key(b) for b in split_into_batches([frozenset('abcd')], 2, depends_on=stack)]
+[('a', 'b', 'c'), ('d',)]
+```
+
+* **Return type:**
+  [`List`](https://docs.python.org/3/library/typing.html#typing.List)[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]
+
+
+# _autosummary/culpa.cost.html.md
+
+# culpa.cost
+
+What an evaluation costs — per validation tier, and per change.
+
+Until i2mint/mergeset#17, `mergeset` (where this module comes from) treated every evaluation as costing the same: one suite
+run. That is true only while there is one suite. As soon as validation is
+*tiered* — a fast unit run, then a slow end-to-end run needing containers, a
+database and a browser — the search is choosing between evaluations that differ
+by two orders of magnitude, and it cannot choose well while it is told they are
+the same.
+
+So cost becomes an **input**, on the same footing as the changes and the base.
+It is one keyword argument, and its default is measured rather than declared:
+the evaluation log already records the wall-clock duration of everything that
+has ever been run, so [`cost_from_log()`](_autosummary/culpa.cost.html.md#culpa.cost.cost_from_log) reads back data the package has been
+storing all along.
+
+\*\*A cost model over CI timings has at least two regimes, because caching is what
+makes CI affordable.\*\* On a real run the base check — the empty set, evaluated
+before anything else — took 51.2 s, while the nine candidate sets took 27.2 to
+37.2 s. The base check is not a small candidate set: it is the first evaluation,
+so it is the one that always pays the cold dependency install that every later
+evaluation skips through a fingerprinted setup stage. It sits at the extreme of
+the independent variable (size 0) *and* is the slowest run, which is exactly the
+shape that dominates a linear fit: fit one line through both regimes and the
+slope comes out **negative**, i.e. the model concludes that adding changes makes
+validation faster. Budgets survive that, because the residual is enormous.
+Ordering does not — and a wrong budget is visible where a wrong order is not.
+
+Hence [`MeasuredCost.central()`](_autosummary/culpa.cost.html.md#culpa.cost.MeasuredCost.central): the slope is fitted on the body only, the
+empty set is priced from its own regime instead of being extrapolated, and a
+negative fitted slope degrades to the mean because adding a change cannot make
+validation faster.
+
+Two estimates, not one, because they answer different questions:
+
+- [`estimate()`](_autosummary/culpa.cost.html.md#culpa.cost.MeasuredCost.estimate) — the central estimate, used for **ordering**.
+- [`pessimistic()`](_autosummary/culpa.cost.html.md#culpa.cost.MeasuredCost.pessimistic) — plus the worst residual against that same
+  model, used for **budget admission**, because overrunning a budget is a worse
+  failure than deferring one evaluation. What it carries is the spread *within*
+  a regime — an install that ran because the lockfile moved, a slow runner — and
+  never a stand-in for a regime that should have been separated. The expensive
+  regime is priced where it occurs and reserved explicitly instead; see
+  the host’s tier budget (mergeset’s `tiers._runs_allowed`).
+
+Held as a hypothesis rather than a law: on the only data available the body was
+remarkably **flat** — sd 3.1 s across set sizes 1 to 13, against a 27 s floor —
+so set size may barely predict cost at all, and the slope may be modelling
+noise. Nine points on one repository is not enough to drop it (a validator that
+selects tests per change would genuinely have a slope), but it is enough to say
+that the reserve is load-bearing and the fit is not yet demonstrated to be.
+
+### Module Attributes
+
+| [`UNMEASURED_TIER_SECONDS`](_autosummary/culpa.cost.html.md#culpa.cost.UNMEASURED_TIER_SECONDS)   | What one evaluation of a tier is assumed to cost when nothing is known about it — nothing measured, nothing declared.   |
+|----------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------|
+| [`Seconds`](_autosummary/culpa.cost.html.md#culpa.cost.Seconds)                   | total seconds, or a per-stage breakdown that is summed.                                                                 |
+
+### Functions
+
+| [`cost_from_log`](_autosummary/culpa.cost.html.md#culpa.cost.cost_from_log)(log, \*, tier[, declared, ...])   | Seed a cost model from an existing evaluation log — the real default.   |
+|--------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------|
+| [`set_cost`](_autosummary/culpa.cost.html.md#culpa.cost.set_cost)(cost_model, tiers, subset, \*[, ...])  | What it costs to take `subset` all the way down `tiers`.                |
+
+### Classes
+
+| [`CostModel`](_autosummary/culpa.cost.html.md#culpa.cost.CostModel)(\*args, \*\*kwargs)             | What the scheduler needs to know about price.                         |
+|--------------------------------------------------------------------------------------------|-----------------------------------------------------------------------|
+| [`MeasuredCost`](_autosummary/culpa.cost.html.md#culpa.cost.MeasuredCost)([declared, per_change, ...]) | A per-tier cost model fitted to observations, backed by declarations. |
+
+### *class* culpa.cost.CostModel(\*args, \*\*kwargs)
+
+Bases: [`Protocol`](https://docs.python.org/3/library/typing.html#typing.Protocol)
+
+What the scheduler needs to know about price.
+
+Any object with these four methods is a cost model: a table of declared
+constants, a model fitted to the log, or something that queries a CI
+provider’s historical timings.
+
+#### estimate(tier, subset)
+
+Central estimate, in seconds. Used to *order* candidate work.
+
+* **Return type:**
+  [`float`](https://docs.python.org/3/builtins/functions.html#float)
+
+#### is_measured(tier)
+
+Whether this tier’s estimate rests on observation or on a guess.
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
+
+#### observe(tier, subset, seconds)
+
+Record what an evaluation cost, so the next estimate is better.
+
+`seconds` is a total, or a per-stage mapping that is summed.
+
+* **Return type:**
+  [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+#### pessimistic(tier, subset)
+
+Upper estimate, in seconds. Used to *admit* work against a budget.
+
+* **Return type:**
+  [`float`](https://docs.python.org/3/builtins/functions.html#float)
+
+### *class* culpa.cost.MeasuredCost(declared=dict(), per_change=dict(), unmeasured_seconds=60.0)
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+A per-tier cost model fitted to observations, backed by declarations.
+
+* **Parameters:**
+  * **declared** ([`Mapping`](https://docs.python.org/3/library/typing.html#typing.Mapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`float`](https://docs.python.org/3/builtins/functions.html#float)]) – `tier -> seconds`, used until that tier has been observed.
+    This is how a tier nobody has ever run gets a sane price: the person
+    adding it usually knows roughly what it costs.
+  * **per_change** ([`Mapping`](https://docs.python.org/3/library/typing.html#typing.Mapping)[[`Hashable`](https://docs.python.org/3/library/typing.html#typing.Hashable), [`float`](https://docs.python.org/3/builtins/functions.html#float)]) – `change id -> extra seconds` this change adds to any
+    evaluation containing it. The per-change half of the model, for the
+    case where one candidate is known to be much heavier than the rest.
+    Default: nothing, and the fitted slope carries the average
+    per-change cost instead.
+  * **unmeasured_seconds** ([`float`](https://docs.python.org/3/builtins/functions.html#float)) – Price of a tier with neither observations nor a
+    declaration. See [`UNMEASURED_TIER_SECONDS`](_autosummary/culpa.cost.html.md#culpa.cost.UNMEASURED_TIER_SECONDS).
+
+```pycon
+>>> cost = MeasuredCost(declared={'e2e': 300.0})
+>>> cost.estimate('e2e', frozenset({'a'}))
+300.0
+>>> cost.is_measured('e2e')
+False
+>>> cost.observe('unit', frozenset({'a'}), 10.0)
+>>> cost.observe('unit', frozenset({'a', 'b', 'c'}), 20.0)
+>>> cost.observe('unit', frozenset({'a', 'b', 'c', 'd', 'e'}), 30.0)
+>>> cost.estimate('unit', frozenset({'a', 'b', 'c', 'd'}))
+25.0
+>>> cost.is_measured('unit')
+True
+```
+
+An unknown tier is priced, not free — otherwise a cost-ordered scheduler
+would run it first, precisely because nobody has ever timed it:
+
+```pycon
+>>> cost.estimate('nobody-timed-this', frozenset({'a'}))
+60.0
+```
+
+The base check is read from its own regime rather than extrapolated:
+
+```pycon
+>>> cold = MeasuredCost()
+>>> cold.observe('unit', frozenset(), 51.2)                  # base, cold
+>>> for n in range(1, 10):
+...     cold.observe('unit', frozenset(range(n)), 30.0 + n / 10)
+>>> round(cold.estimate('unit', frozenset()), 1)             # its own regime
+51.2
+>>> round(cold.estimate('unit', frozenset(range(9))), 1)     # the body's
+30.9
+```
+
+#### central(tier, size)
+
+Seconds for a set of `size` at `tier`, before per-change extras.
+
+The one place the model lives, so [`estimate()`](_autosummary/culpa.cost.html.md#culpa.cost.MeasuredCost.estimate) and
+[`pessimistic()`](_autosummary/culpa.cost.html.md#culpa.cost.MeasuredCost.pessimistic) cannot drift apart.
+
+Never below the fastest run ever observed for the tier. An evaluation
+that has never taken less than 27 s will not take 0 s, and a floor of
+zero is not merely inaccurate: it makes a budget check divide by nothing
+and conclude the tier is unlimited.
+
+* **Return type:**
+  [`float`](https://docs.python.org/3/builtins/functions.html#float)
+
+#### estimate(tier, subset)
+
+Central estimate of what evaluating `subset` at `tier` will cost.
+
+```pycon
+>>> cost = MeasuredCost(declared={'unit': 10.0}, per_change={'x': -50.0})
+>>> cost.estimate('unit', frozenset({'x'}))
+0.0
+```
+
+* **Return type:**
+  [`float`](https://docs.python.org/3/builtins/functions.html#float)
+
+#### forget(tier)
+
+Drop this tier’s observations, so a caller can re-ingest a log.
+
+* **Return type:**
+  [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+#### is_measured(tier)
+
+True iff this tier’s estimate comes from observations.
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
+
+#### observe(tier, subset, seconds)
+
+Record one real timing, as a total or a per-stage breakdown.
+
+* **Return type:**
+  [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+#### pessimistic(tier, subset)
+
+Upper estimate: the central one plus the worst residual ever seen.
+
+With no observations there is no residual to add and this is the central
+estimate — the honest position, not an optimistic one: the declared or
+unmeasured number is already the only thing known.
+
+Note what this is *not* doing. The cold base check is priced by its own
+regime (see [`central()`](_autosummary/culpa.cost.html.md#culpa.cost.MeasuredCost.central)), so it contributes no residual here. What
+this carries is the spread *within* a regime, which is the variance no
+candidate set predicts. The expensive regime is reserved explicitly by
+the scheduler instead of being smuggled in as a hedge.
+
+```pycon
+>>> cost = MeasuredCost()
+>>> cost.observe('unit', frozenset({'a'}), 45.0)
+>>> cost.observe('unit', frozenset({'a'}), 80.0)   # the lockfile moved
+>>> round(cost.estimate('unit', frozenset({'a'})), 1)
+62.5
+>>> round(cost.pessimistic('unit', frozenset({'a'})), 1)
+80.0
+```
+
+* **Return type:**
+  [`float`](https://docs.python.org/3/builtins/functions.html#float)
+
+#### runs(tier)
+
+How many timings this tier’s estimate rests on.
+
+* **Return type:**
+  [`int`](https://docs.python.org/3/builtins/functions.html#int)
+
+#### summary()
+
+Per-tier view of the model, for a report to print.
+
+Says what the number is *and where it came from*, because an estimate
+with no provenance is indistinguishable from a magic constant. This is
+the published view of the evidence; the observation list itself is
+private, so its shape can change without breaking callers.
+
+* **Return type:**
+  [`Dict`](https://docs.python.org/3/library/typing.html#typing.Dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
+
+### culpa.cost.Seconds
+
+total seconds, or a per-stage breakdown that is
+summed. The mapping form exists so that recording per-stage durations
+(i2mint/mergeset#17) lands as *data* rather than as a change to a published
+signature — the regime this module infers today is one a breakdown states.
+
+* **Type:**
+  What one evaluation cost
+
+alias of [`float`](https://docs.python.org/3/builtins/functions.html#float) | [`Mapping`](https://docs.python.org/3/library/typing.html#typing.Mapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`float`](https://docs.python.org/3/builtins/functions.html#float)]
+
+### culpa.cost.UNMEASURED_TIER_SECONDS *= 60.0*
+
+What one evaluation of a tier is assumed to cost when nothing is known about
+it — nothing measured, nothing declared. It is the first run of a brand new
+tier, and the honest answer is “we do not know yet”.
+
+One minute is chosen to be *wrong in the safe direction*: large enough that a
+cost-ordered scheduler puts an unknown tier after every tier it has actually
+timed, small enough that a first run still gets scheduled at all. `inf`
+would be safer still and would mean no new tier ever runs a first time, which
+is not a cost model but a refusal. Override it with one keyword argument.
+
+### culpa.cost.cost_from_log(log, `*`, tier, declared=None, per_change=None, unmeasured_seconds=60.0)
+
+Seed a cost model from an existing evaluation log — the real default.
+
+Every row of the log already carries `subset` and `duration`, so the
+price of the tier that produced that log is not a thing anyone needs to
+declare: it has been measured, repeatedly, and thrown away. This reads it
+back.
+
+`tier` names which tier those rows belong to, because the log itself does
+not say — one log holds one tier’s rows by construction
+(see mergeset’s `tiers` module).
+
+```pycon
+>>> from culpa.base import Outcome, Verdict
+>>> rows = [Outcome(frozenset({'a'}), Verdict.PASS, duration=40.0),
+...         Outcome(frozenset({'a', 'b', 'c'}), Verdict.FAIL, duration=60.0)]
+>>> cost = cost_from_log(rows, tier='unit')
+>>> cost.estimate('unit', frozenset({'a', 'b'}))
+50.0
+```
+
+* **Return type:**
+  [`MeasuredCost`](_autosummary/culpa.cost.html.md#culpa.cost.MeasuredCost)
+
+### culpa.cost.set_cost(cost_model, tiers, subset, `*`, pessimistic=False)
+
+What it costs to take `subset` all the way down `tiers`.
+
+The tiers run in order and every one of them runs, so the price of a full
+verdict is their sum — which is exactly what makes a cheap first tier worth
+having: most sets never reach the second term.
+
+```pycon
+>>> cost = MeasuredCost(declared={'unit': 45.0, 'e2e': 300.0})
+>>> set_cost(cost, ['unit', 'e2e'], frozenset({'a'}))
+345.0
+```
+
+* **Return type:**
+  [`float`](https://docs.python.org/3/builtins/functions.html#float)
+
+
+# _autosummary/culpa.localize.html.md
+
+# culpa.localize
+
+### culpa.localize(items, evaluate, \*, strategy='split', p=None, risk=None, shrink=<function quickxplain>, known_culprits=(), known_conflicts=(), depends_on=None, weight=None, confirm=None, all_conflicts=False, max_runs=None, max_seconds=None, use_cache=True, on_event=None)
+
+Test all `items` together; when that fails, find the culprits and interactions.
+
+* **Parameters:**
+  * **items** ([`Iterable`](https://docs.python.org/3/library/typing.html#typing.Iterable)[[`Hashable`](https://docs.python.org/3/library/typing.html#typing.Hashable)]) – What can be in or out (hashable ids; they are ordered by `str`).
+  * **evaluate** ([`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)], [`OutcomeLike`](_autosummary/culpa.base.html.md#culpa.base.OutcomeLike)]) – The oracle, `set -> outcome` (or `set -> bool`, True meaning
+    good). Compose tiers with `tiered()`.
+  * **strategy** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – `'split'` (default) or `'conflicts'`; see the module docstring.
+  * **p** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`float`](https://docs.python.org/3/builtins/functions.html#float)]) – Prior probability that an item is broken (`'split'` sizes its pools from
+    it); estimated from the culprits found when `None`.
+  * **risk** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Mapping`](https://docs.python.org/3/library/typing.html#typing.Mapping)[[`Hashable`](https://docs.python.org/3/library/typing.html#typing.Hashable), [`float`](https://docs.python.org/3/builtins/functions.html#float)]]) – `item -> probability it is broken`, between 0 and 1 (a
+    `ValueError` otherwise). Items at [`culpa.split.ALONE_FROM`](_autosummary/culpa.split.html.md#culpa.split.ALONE_FROM) or above
+    are tested alone; the rest are pooled least risky first, and shrinking
+    tries the riskiest first. A per-unit failure history fits as is; scores
+    of another scale (a fault-localisation score, lines of code) must be
+    calibrated first: [`culpa.spectrum.Spectrum.as_risk()`](_autosummary/culpa.spectrum.html.md#culpa.spectrum.Spectrum.as_risk).
+  * **shrink** ([`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[`...`](https://docs.python.org/3/builtins/constants.html#Ellipsis), [`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]) – How a failing set is shrunk to one minimal failing set:
+    [`culpa.search.quickxplain()`](_autosummary/culpa.search.html.md#culpa.search.quickxplain) (default), `halve_first` (generalised
+    binary splitting, as merge queues bisect), `shrink_linear` (one at a time).
+  * **known_culprits** ([`Iterable`](https://docs.python.org/3/library/typing.html#typing.Iterable)[[`Hashable`](https://docs.python.org/3/library/typing.html#typing.Hashable)]) – Items already known to fail on their own (a cheap per-item
+    check, such as compiling each unit alone, found them): free conflicts.
+  * **known_conflicts** ([`Iterable`](https://docs.python.org/3/library/typing.html#typing.Iterable)[[`Iterable`](https://docs.python.org/3/library/typing.html#typing.Iterable)[[`Hashable`](https://docs.python.org/3/library/typing.html#typing.Hashable)]]) – Sets already known to fail together.
+  * **depends_on** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Mapping`](https://docs.python.org/3/library/typing.html#typing.Mapping)[[`Hashable`](https://docs.python.org/3/library/typing.html#typing.Hashable), [`Hashable`](https://docs.python.org/3/library/typing.html#typing.Hashable)]]) – `item -> the item it needs` (prerequisites): only sets closed
+    under it are tested, see [`culpa.prereq`](_autosummary/culpa.prereq.html.md#module-culpa.prereq). Splitting tests arbitrary
+    pools, so with prerequisites the `'conflicts'` search is used.
+  * **weight** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`Hashable`](https://docs.python.org/3/library/typing.html#typing.Hashable)], [`float`](https://docs.python.org/3/builtins/functions.html#float)]]) – `item -> cost of dropping it` (higher means keep it).
+  * **confirm** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)], [`OutcomeLike`](_autosummary/culpa.base.html.md#culpa.base.OutcomeLike)]]) – An oracle that really runs a set again, used to confirm each minimal
+    failing set (culprits included) once before believing it (for flaky
+    oracles). A plain bool oracle is accepted.
+  * **all_conflicts** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – Find every minimal failing set, not only those that stand
+    between the items and one maximal good set (default False: cheaper). Sets
+    `conflicts_complete` when the search finishes.
+  * **max_runs** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`int`](https://docs.python.org/3/builtins/functions.html#int)]) – Budgets; the answer so far is returned when one trips.
+  * **max_seconds** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`float`](https://docs.python.org/3/builtins/functions.html#float)]) – Budgets; the answer so far is returned when one trips.
+  * **use_cache** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – Never run the same set twice (default True).
+  * **on_event** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)], [`None`](https://docs.python.org/3/builtins/constants.html#None)]]) – `(event_name, payload)` progress callback.
+* **Return type:**
+  `Localization`
+* **Returns:**
+  A `Localization`.
+
+
+# _autosummary/culpa.plan.html.md
+
+# culpa.plan
+
+How many runs a localisation will cost, and how big each increment should be.
+
+One idea organises the whole question. Validating `n` items in increments of
+`k` (integrate `k`, run the oracle, localise inside the increment if it fails)
+is **Dorfman pooling with pool size k**:
+
+- `k = n` is the big bang: integrate everything, test once, bisect on failure;
+- `k = 1` is the one-at-a-time strangler: one item, one run;
+- anything between is an incremental migration with slices of `k` items.
+
+So “big bang or incremental?” is “which `k`?”, and group testing answers it from
+the probability `p` that an item is broken. Expected runs per item:
+
+- one at a time: `1`;
+- Dorfman (test the pool, then each member if it failed):
+  `1/k + 1 - (1-p)**k` [Dorfman 1943];
+- pool then split (each failing pool searched adaptively, see [`split_per_item()`](_autosummary/culpa.plan.html.md#culpa.plan.split_per_item)):
+  `min(1, (1 - h(q)) / k + h(p) + p / 2)` with `q = 1 - (1-p)**k`. Pool size
+  barely matters once the search is adaptive (the minimum is where `q` is near
+  1/2, a few percent below the big bang), so the big bang costs about the fewest
+  runs; smaller increments pay for wall-clock time on parallel machines, or when a
+  failing increment is localised by testing each member alone (Dorfman), as a
+  strangler does;
+- pool then bisect with one culprit per pool, both halves run, as fitted to an
+  industrial CI system within about four points: `(1 + (1-(1-p)**k) 2 log2 k) / k`
+  [Najafi, Rigby & Shang 2019];
+- any adaptive scheme needs at least the entropy `h(p) = -p log2 p - (1-p) log2 (1-p)`
+  [information-theoretic bound].
+
+Pooling of any kind beats one-at-a-time only while `p < (3 - sqrt 5)/2 ≈ 0.382`
+[Ungar 1960]; Dorfman’s own break-even is `1 - 3**(-1/3) ≈ 0.307`, and its best
+pool is about `1 + 1/sqrt(p)` [Samuels 1978].
+
+**Tiers move p.** A cheap per-item check that catches a fraction `q` of the broken
+items (compiling each unit alone, a unit-level differential test) costs `c` per
+item and leaves a residual `p' = p (1 - q)` for the expensive oracle. That is
+usually what makes a big bang affordable: [`funnel()`](_autosummary/culpa.plan.html.md#culpa.plan.funnel) prices it.
+
+**Interactions** (items that fail only together) are invisible to per-item checks
+and to one-at-a-time testing of isolated items; each costs about `2 log2 n` extra
+runs to isolate once integration exposes it (QuickXplain, conflict of size 2).
+
+All functions return *expected* runs from closed forms; [`culpa.sim.measure()`](_autosummary/culpa.sim.html.md#culpa.sim.measure)
+measures the package’s own search on random worlds when the closed form’s
+assumptions (independent items, one culprit per failing pool) are in doubt.
+
+### Module Attributes
+
+| [`POOLING_CEILING`](_autosummary/culpa.plan.html.md#culpa.plan.POOLING_CEILING)    | No pooling scheme beats one-at-a-time at or above this failure rate (Ungar 1960).   |
+|---------------------------------------------------------------------|-------------------------------------------------------------------------------------|
+| [`DORFMAN_BREAK_EVEN`](_autosummary/culpa.plan.html.md#culpa.plan.DORFMAN_BREAK_EVEN) | Dorfman two-stage pooling beats one-at-a-time below this rate.                      |
+
+### Functions
+
+| [`best_increment`](_autosummary/culpa.plan.html.md#culpa.plan.best_increment)(p, \*[, n, scheme])                | The increment size `k` that minimises expected runs per item (`1` = one at a time).   |
+|----------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------|
+| [`big_bang_runs`](_autosummary/culpa.plan.html.md#culpa.plan.big_bang_runs)(n, p, \*[, interactions])           | Expected runs to localise everything when all `n` items are integrated at once.       |
+| [`dorfman_per_item`](_autosummary/culpa.plan.html.md#culpa.plan.dorfman_per_item)(p, k)                            | Expected runs per item: test pools of `k`, then every member of a failing pool.       |
+| [`entropy`](_autosummary/culpa.plan.html.md#culpa.plan.entropy)(p)                                        | Binary entropy in bits: the least expected runs per item any adaptive search needs.   |
+| [`funnel`](_autosummary/culpa.plan.html.md#culpa.plan.funnel)(n, p, \*[, run_cost, tiers, interactions]) | Price big bang, increments and one-at-a-time, after optional per-item tiers.          |
+| [`split_per_item`](_autosummary/culpa.plan.html.md#culpa.plan.split_per_item)(p, k)                              | Expected runs per item to localise pools of `k` by adaptive splitting.                |
+
+### Classes
+
+| [`Option`](_autosummary/culpa.plan.html.md#culpa.plan.Option)(name, increment, oracle_runs, cost[, ...])   | One way to validate the items, priced.            |
+|------------------------------------------------------------------------------------------------------|---------------------------------------------------|
+| [`Plan`](_autosummary/culpa.plan.html.md#culpa.plan.Plan)(n, p, residual_p, options)                     | The options compared, cheapest first, and why.    |
+| [`Tier`](_autosummary/culpa.plan.html.md#culpa.plan.Tier)(name, cost, catch)                             | A per-item check run before the expensive oracle. |
+
+### culpa.plan.DORFMAN_BREAK_EVEN *= 0.30663872564936523*
+
+Dorfman two-stage pooling beats one-at-a-time below this rate.
+
+### *class* culpa.plan.Option(name, increment, oracle_runs, cost, notes=list())
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+One way to validate the items, priced.
+
+### culpa.plan.POOLING_CEILING *= 0.3819660112501051*
+
+No pooling scheme beats one-at-a-time at or above this failure rate (Ungar 1960).
+
+### *class* culpa.plan.Plan(n, p, residual_p, options)
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+The options compared, cheapest first, and why.
+
+#### *property* best *: [Option](_autosummary/culpa.plan.html.md#culpa.plan.Option)*
+
+The cheapest option.
+
+#### table()
+
+The options as a small text table.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### *class* culpa.plan.Tier(name, cost, catch)
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+A per-item check run before the expensive oracle.
+
+`cost`: one item’s check, in the same unit as the oracle’s run cost.
+`catch`: the fraction of broken items it detects (its sensitivity).
+
+### culpa.plan.best_increment(p, `*`, n=None, scheme='dorfman')
+
+The increment size `k` that minimises expected runs per item (`1` = one at a time).
+
+```pycon
+>>> [best_increment(p, scheme='dorfman') for p in (0.001, 0.01, 0.05, 0.2, 0.4)]
+[32, 11, 5, 3, 1]
+>>> best_increment(0.0001, n=500, scheme='dorfman')
+101
+```
+
+* **Return type:**
+  [`int`](https://docs.python.org/3/builtins/functions.html#int)
+
+### culpa.plan.big_bang_runs(n, p, `*`, interactions=0.0)
+
+Expected runs to localise everything when all `n` items are integrated at once.
+
+The `k = n` case of [`split_per_item()`](_autosummary/culpa.plan.html.md#culpa.plan.split_per_item), plus about `2 log2 n` runs for
+each expected interaction (QuickXplain on a conflict of two), and one final run of
+the kept set as a whole.
+
+```pycon
+>>> round(big_bang_runs(200, 0.1), 1)
+105.8
+```
+
+* **Return type:**
+  [`float`](https://docs.python.org/3/builtins/functions.html#float)
+
+### culpa.plan.dorfman_per_item(p, k)
+
+Expected runs per item: test pools of `k`, then every member of a failing pool.
+
+```pycon
+>>> round(dorfman_per_item(0.01, 11), 3)
+0.196
+```
+
+* **Return type:**
+  [`float`](https://docs.python.org/3/builtins/functions.html#float)
+
+### culpa.plan.entropy(p)
+
+Binary entropy in bits: the least expected runs per item any adaptive search needs.
+
+```pycon
+>>> round(entropy(0.5), 3), round(entropy(0.01), 4)
+(1.0, 0.0808)
+```
+
+* **Return type:**
+  [`float`](https://docs.python.org/3/builtins/functions.html#float)
+
+### culpa.plan.funnel(n, p, `*`, run_cost=1.0, tiers=(), interactions=0.0)
+
+Price big bang, increments and one-at-a-time, after optional per-item tiers.
+
+Three options, after the tiers have lowered `p` to its residual:
+
+- **big bang, then localise**: everything at once, localised by adaptive
+  splitting ([`big_bang_runs()`](_autosummary/culpa.plan.html.md#culpa.plan.big_bang_runs), what `culpa.localize.localize()` does);
+- **increments of k**: slices of `k` items, a failing slice localised by
+  testing each member alone (Dorfman), at the best `k`. This is the strangler
+  with slices; it costs more runs than the big bang but fewer than one at a
+  time, and it is what to do when a run cannot be made of an arbitrary subset;
+- **one at a time**: `n` runs.
+
+* **Parameters:**
+  * **n** ([`int`](https://docs.python.org/3/builtins/functions.html#int)) – Items to validate (modules, changes).
+  * **p** ([`float`](https://docs.python.org/3/builtins/functions.html#float)) – Probability that an item is broken before any check.
+  * **run_cost** ([`float`](https://docs.python.org/3/builtins/functions.html#float)) – Cost of one run of the expensive oracle (minutes, euros: any unit).
+  * **tiers** ([`Sequence`](https://docs.python.org/3/library/typing.html#typing.Sequence)[[`Tier`](_autosummary/culpa.plan.html.md#culpa.plan.Tier)]) – Cheap per-item checks run first, each lowering the residual `p`.
+  * **interactions** ([`float`](https://docs.python.org/3/builtins/functions.html#float)) – Expected number of pairs that fail only together.
+* **Return type:**
+  [`Plan`](_autosummary/culpa.plan.html.md#culpa.plan.Plan)
+
+```pycon
+>>> plan = funnel(500, 0.45, run_cost=60, tiers=[Tier('compile', 0.05, 0.9)])
+>>> plan.best.name, round(plan.residual_p, 3)
+('big bang, then localise', 0.045)
+>>> funnel(500, 0.45, run_cost=60).best.name
+'one at a time'
+>>> [funnel(200, p).best.name for p in (0.9, 1.0)]
+['one at a time', 'one at a time']
+```
+
+### culpa.plan.split_per_item(p, k)
+
+Expected runs per item to localise pools of `k` by adaptive splitting.
+
+Information accounting: the `k` items carry `k h(p)` bits; the pool’s own
+run yields `h(q)` of them (`q = 1 - (1-p)**k`, the chance the pool fails);
+the search inside a failing pool needs the rest, plus a confirming run for each
+culprit the halving only deduced (about half of them). Per item:
+`(1 - h(q)) / k + h(p) + p / 2`. Pool size barely matters once
+the search is adaptive (it is smallest where `q = 1/2`, Hwang’s choice of pool),
+and [`culpa.split.split_culprits()`](_autosummary/culpa.split.html.md#culpa.split.split_culprits) measures within a few percent of it on
+random worlds (`n = 200`, `p` from 0.005 to 0.3).
+
+```pycon
+>>> round(split_per_item(0.1, 200), 3)
+0.524
+>>> split_per_item(0.9, 200)     # above the ceiling: no better than one at a time
+1.0
+```
+
+* **Return type:**
+  [`float`](https://docs.python.org/3/builtins/functions.html#float)
+
+
+# _autosummary/culpa.prereq.html.md
+
+# culpa.prereq
+
+Stacked changes: when the candidates are not independent.
+
+A pull request opened against another pull request’s branch already *contains*
+it. That single fact breaks the assumption that any subset of the candidates is
+a meaningful thing to evaluate, and it breaks it in three places at once:
+
+- **Validity.** Asking for `{616}` when 616 is stacked on 604 on 587 really
+  means `{587, 604, 616}`. A valid set must be **downward-closed** under the
+  parent relation. Note “downward-closed in a forest”, not “a prefix of a
+  chain”: stacks branch, so two changes can be siblings on the same parent.
+- **Cost.** Merging a stack’s tip brings every ancestor with it, so merging the
+  ancestors explicitly is wasted work and can perturb merge order. Reduce a set
+  to its **tips** before merging.
+- **Weight.** Dropping a change drops its whole descendant cone. Weighting
+  changes independently lets a hitting set cheerfully discard thousands of lines
+  while believing it discarded one small PR.
+
+Discovering the relation is the host (mergeset’s `sources.detect_stacks` for pull requests); acting on it
+is here. The dependency map is always `child -> parent`.
+
+### Module Attributes
+
+| [`Dependencies`](_autosummary/culpa.prereq.html.md#culpa.prereq.Dependencies)   | `child -> parent`.   |
+|-----------------------------------------------------------------|----------------------|
+
+### Functions
+
+| [`ancestors`](_autosummary/culpa.prereq.html.md#culpa.prereq.ancestors)(change, parents)             | Every change `change` is stacked on, transitively.                          |
+|-----------------------------------------------------------------------------------------|-----------------------------------------------------------------------------|
+| [`close_down`](_autosummary/culpa.prereq.html.md#culpa.prereq.close_down)(subset, parents)            | Add every ancestor, so the set becomes a valid thing to ask for.            |
+| [`close_up`](_autosummary/culpa.prereq.html.md#culpa.prereq.close_up)(subset, parents)              | Add every descendant — what dropping these changes actually costs.          |
+| [`cone_weights`](_autosummary/culpa.prereq.html.md#culpa.prereq.cone_weights)(weights, parents)         | Re-weight each change by the cost of dropping its whole descendant cone.    |
+| [`count_closed_subsets`](_autosummary/culpa.prereq.html.md#culpa.prereq.count_closed_subsets)(parents, changes) | How many downward-closed subsets exist — the size of the real search space. |
+| [`descendants`](_autosummary/culpa.prereq.html.md#culpa.prereq.descendants)(change, parents)           | Every change stacked on `change`, transitively — its *cone*.                |
+| [`largest_closed_subset`](_autosummary/culpa.prereq.html.md#culpa.prereq.largest_closed_subset)(subset, parents) | Drop members whose ancestors are missing — the set you can actually merge.  |
+| [`stack_roots`](_autosummary/culpa.prereq.html.md#culpa.prereq.stack_roots)(parents, changes)          | Group changes into stacks (connected components of the parent relation).    |
+| [`tips`](_autosummary/culpa.prereq.html.md#culpa.prereq.tips)(subset, parents)                  | The members of `subset` that nothing else in `subset` is stacked on.        |
+
+### culpa.prereq.Dependencies
+
+`child -> parent`. A change absent from the mapping has no parent.
+
+alias of [`Mapping`](https://docs.python.org/3/library/typing.html#typing.Mapping)[[`Hashable`](https://docs.python.org/3/library/typing.html#typing.Hashable), [`Hashable`](https://docs.python.org/3/library/typing.html#typing.Hashable)]
+
+### culpa.prereq.ancestors(change, parents)
+
+Every change `change` is stacked on, transitively.
+
+```pycon
+>>> set_key(ancestors('c', {'c': 'b', 'b': 'a'}))
+('a', 'b')
+```
+
+* **Return type:**
+  [`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)
+
+### culpa.prereq.close_down(subset, parents)
+
+Add every ancestor, so the set becomes a valid thing to ask for.
+
+```pycon
+>>> set_key(close_down({'c'}, {'c': 'b', 'b': 'a'}))
+('a', 'b', 'c')
+```
+
+* **Return type:**
+  [`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)
+
+### culpa.prereq.close_up(subset, parents)
+
+Add every descendant — what dropping these changes actually costs.
+
+```pycon
+>>> set_key(close_up({'a'}, {'c': 'b', 'b': 'a'}))
+('a', 'b', 'c')
+```
+
+* **Return type:**
+  [`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)
+
+### culpa.prereq.cone_weights(weights, parents)
+
+Re-weight each change by the cost of dropping its whole descendant cone.
+
+Dropping a stack’s root drops the stack. The hitting set has to know that,
+or it will pick the “cheapest” change and take eight thousand lines with it.
+
+```pycon
+>>> cone_weights({'a': 1.0, 'b': 2.0}, {'b': 'a'})
+{'a': 3.0, 'b': 2.0}
+```
+
+* **Return type:**
+  [`Dict`](https://docs.python.org/3/library/typing.html#typing.Dict)[[`Hashable`](https://docs.python.org/3/library/typing.html#typing.Hashable), [`float`](https://docs.python.org/3/builtins/functions.html#float)]
+
+### culpa.prereq.count_closed_subsets(parents, changes)
+
+How many downward-closed subsets exist — the size of the real search space.
+
+Worth reporting: on a 15-change forest of four stacks this is 576 rather
+than 32768, which is the difference between “enumerate carefully” and
+“hopeless”.
+
+```pycon
+>>> count_closed_subsets({'b': 'a'}, ['a', 'b'])
+3
+```
+
+* **Return type:**
+  [`int`](https://docs.python.org/3/builtins/functions.html#int)
+
+### culpa.prereq.descendants(change, parents)
+
+Every change stacked on `change`, transitively — its *cone*.
+
+```pycon
+>>> set_key(descendants('a', {'c': 'b', 'b': 'a', 'd': 'a'}))
+('b', 'c', 'd')
+```
+
+* **Return type:**
+  [`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)
+
+### culpa.prereq.largest_closed_subset(subset, parents)
+
+Drop members whose ancestors are missing — the set you can actually merge.
+
+This is the *other* way to make a set valid, and it is the one the solver
+needs: when the search decides to drop a parent, the descendants have to go
+too, and no amount of wanting them back changes that.
+
+```pycon
+>>> set_key(largest_closed_subset({'b', 'c'}, {'c': 'b', 'b': 'a'}))
+()
+>>> set_key(largest_closed_subset({'a', 'b', 'd'}, {'c': 'b', 'b': 'a'}))
+('a', 'b', 'd')
+```
+
+* **Return type:**
+  [`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)
+
+### culpa.prereq.stack_roots(parents, changes)
+
+Group changes into stacks (connected components of the parent relation).
+
+```pycon
+>>> [set_key(g) for g in stack_roots({'b': 'a', 'd': 'c'}, 'abcde')]
+[('a', 'b'), ('c', 'd'), ('e',)]
+```
+
+* **Return type:**
+  [`List`](https://docs.python.org/3/library/typing.html#typing.List)[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]
+
+### culpa.prereq.tips(subset, parents)
+
+The members of `subset` that nothing else in `subset` is stacked on.
+
+Merging these brings the rest along for free.
+
+```pycon
+>>> set_key(tips({'a', 'b', 'c'}, {'c': 'b', 'b': 'a'}))
+('c',)
+>>> set_key(tips({'a', 'b', 'd'}, {'b': 'a', 'd': 'a'}))
+('b', 'd')
+```
+
+* **Return type:**
+  [`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)
+
+
+# _autosummary/culpa.search.html.md
+
+# culpa.search
+
+The search: from expensive yes/no evaluations to maximal good sets.
+
+Vocabulary (standard in the MUS/MSS literature):
+
+- a **conflict** is a minimal *bad* set (an MUS): remove any member and it stops
+  being bad;
+- a **maximal good set** is a good set that cannot be grown (an MSS);
+- by Reiter’s hitting-set duality, the complement of a maximal good set is
+  exactly a minimal hitting set of the conflicts.
+
+So the loop is: propose the complement of the cheapest minimal hitting set of
+the conflicts known so far; evaluate it; if it fails, shrink the failure to a
+new conflict (QuickXplain) and propose again; if it passes, it is a maximal good
+set — record it and ask for the next-cheapest hitting set.
+
+Nothing here knows what an item is. The only thing it needs is
+`evaluate(subset) -> outcome` (anything with a `verdict`, see [`culpa.base`](_autosummary/culpa.base.html.md#module-culpa.base)),
+which is why it is testable without a repository, a build or a test suite.
+
+Extracted from `mergeset.solve` (i2mint/mergeset), whose issue numbers the
+docstrings below still cite as the record of why each choice was made.
+
+### Module Attributes
+
+| [`SHRINKS`](_autosummary/culpa.search.html.md#culpa.search.SHRINKS)   | The conflict-shrinking strategies, by the name a CLI or a config gives them.   |
+|------------------------------------------------------------|--------------------------------------------------------------------------------|
+
+### Functions
+
+| [`combine_components`](_autosummary/culpa.search.html.md#culpa.search.combine_components)(per_component)                  | Cartesian-combine per-component maximal sets into global ones.                       |
+|-----------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------|
+| [`confirm_conflict`](_autosummary/culpa.search.html.md#culpa.search.confirm_conflict)(conflict, candidate, \*, ...)     | `conflict` if it fails again when run for real, else what to record.                 |
+| [`find_maximal_good_sets`](_autosummary/culpa.search.html.md#culpa.search.find_maximal_good_sets)(changes, evaluate, \*)      | Enumerate maximal good subsets of `changes`, cheapest-dropped first.                 |
+| [`halve_first`](_autosummary/culpa.search.html.md#culpa.search.halve_first)(evaluate, candidates, \*[, ...])       | Shrink a known-bad set by halving; QuickXplain only for a failure across the halves. |
+| [`independent_components`](_autosummary/culpa.search.html.md#culpa.search.independent_components)(changes, files_of)          | Split changes into groups that cannot possibly interact via files.                   |
+| [`minimal_hitting_sets`](_autosummary/culpa.search.html.md#culpa.search.minimal_hitting_sets)(conflicts, \*[, weight, ...]) | Yield minimal hitting sets of `conflicts`, cheapest total weight first.              |
+| [`ordered`](_autosummary/culpa.search.html.md#culpa.search.ordered)(shrink, key)                               | `shrink` with its candidates sorted by `key` first: the order seam.                  |
+| [`quickxplain`](_autosummary/culpa.search.html.md#culpa.search.quickxplain)(evaluate, candidates, \*[, ...])       | Shrink a known-bad set to one minimal conflict, in O(k log n) evaluations.           |
+| [`shrink_linear`](_autosummary/culpa.search.html.md#culpa.search.shrink_linear)(evaluate, candidates, \*[, ...])     | One-at-a-time conflict shrinking: `n` evaluations, dead simple.                      |
+
+### Classes
+
+| [`SearchState`](_autosummary/culpa.search.html.md#culpa.search.SearchState)([conflicts, maximal_good_sets, ...])   | Everything the search accumulated.   |
+|-----------------------------------------------------------------------------------------------------|--------------------------------------|
+
+### culpa.search.SHRINKS *= {'halve': <function halve_first>, 'linear': <function shrink_linear>, 'quickxplain': <function quickxplain>}*
+
+The conflict-shrinking strategies, by the name a CLI or a config gives them.
+
+### *class* culpa.search.SearchState(conflicts=list(), maximal_good_sets=list(), evaluations=0, narrowed_evaluations=0, elapsed=0.0, exhausted=False, stopped_because='', error='', suspected_flakes=list())
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+Everything the search accumulated. Derived entirely from the log.
+
+#### add_conflict(conflict)
+
+Add `conflict`, keeping the list free of non-minimal members.
+
+* **Return type:**
+  [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+#### error *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *= ''*
+
+Set when an evaluation could not be performed at all. The results below
+are not wrong so much as unfinished, and must not be presented as an
+answer: “we could not run the experiment” is not “the experiment failed”.
+
+#### narrowed_evaluations *: [int](https://docs.python.org/3/builtins/functions.html#int)* *= 0*
+
+Of `evaluations`, how many ran a narrowed check (only the failing
+tests, #72) rather than the full validation.
+
+#### suspected_flakes *: [List](https://docs.python.org/3/library/typing.html#typing.List)[[frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]*
+
+the
+evidence of a flake, which a conflict recorded on a single failure would
+have hidden. Each is also in the log as a pass after a fail.
+
+* **Type:**
+  Failing sets that did not fail when run again (`confirm`)
+
+### culpa.search.combine_components(per_component)
+
+Cartesian-combine per-component maximal sets into global ones.
+
+```pycon
+>>> [set_key(s) for s in combine_components([[frozenset('a')], [frozenset('c')]])]
+[('a', 'c')]
+```
+
+* **Return type:**
+  [`List`](https://docs.python.org/3/library/typing.html#typing.List)[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]
+
+### culpa.search.confirm_conflict(conflict, candidate, \*, run, shrink, out_of_budget=<function <lambda>>, on_flake=<function <lambda>>)
+
+`conflict` if it fails again when run for real, else what to record.
+
+`run` is a real, counted run (never answered from a log). A conflict that does not
+reproduce is a suspected flake (`on_flake`). The failing `candidate` it was shrunk
+from is then run again: when that passes it is a good set (returns `None`); when it
+fails the failure is taken as real, and is shrunk afresh with real runs only (that
+shrink is not confirmed again: a second flake inside it is not caught).
+
+Confirmation stops when `out_of_budget()` says the run budget is spent (a probe
+with `max_runs=1` once spent four runs on confirming; mergeset#93): what is not yet
+confirmed stays recorded rather than being dropped or called good unrun. Before the
+first run that is the `conflict`; once its flake is suspected and the `candidate`
+cannot be re-run, `None` would call an unrun set good, so the `candidate` itself
+(it failed once, and is a conflict, if not a minimal one) is returned.
+
+```pycon
+>>> passes = lambda s: Outcome(s, Verdict.PASS)  # neither run reproduces a failure
+>>> run = passes
+>>> confirm_conflict(frozenset('a'), frozenset('ab'), run=run, shrink=None) is None
+True
+```
+
+* **Return type:**
+  [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]
+
+### culpa.search.find_maximal_good_sets(changes, evaluate, \*, known_conflicts=(), depends_on=None, weight=None, max_evaluations=None, max_seconds=None, max_sets=None, shrink=<function quickxplain>, suspects=None, narrow=None, confirm=None, on_event=None)
+
+Enumerate maximal good subsets of `changes`, cheapest-dropped first.
+
+* **Parameters:**
+  * **changes** ([`Iterable`](https://docs.python.org/3/library/typing.html#typing.Iterable)[[`Hashable`](https://docs.python.org/3/library/typing.html#typing.Hashable)]) – The change ids in play.
+  * **evaluate** ([`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)], [`OutcomeLike`](_autosummary/culpa.base.html.md#culpa.base.OutcomeLike)]) – The (cached, log-backed) oracle.
+  * **known_conflicts** ([`Iterable`](https://docs.python.org/3/library/typing.html#typing.Iterable)[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]) – Conflicts already known for free — e.g. textual
+    `git merge-tree` conflicts and singletons whose own CI is red.
+    These cost zero evaluations and prune enormously.
+  * **depends_on** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Mapping`](https://docs.python.org/3/library/typing.html#typing.Mapping)[[`Hashable`](https://docs.python.org/3/library/typing.html#typing.Hashable), [`Hashable`](https://docs.python.org/3/library/typing.html#typing.Hashable)]]) – `child -> parent` for stacked changes. When given, only
+    downward-closed sets are ever proposed (a change is never evaluated
+    without the changes it is built on) and dropping a change implicitly
+    drops everything stacked on it. See [`culpa.prereq`](_autosummary/culpa.prereq.html.md#module-culpa.prereq).
+  * **weight** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`Hashable`](https://docs.python.org/3/library/typing.html#typing.Hashable)], [`float`](https://docs.python.org/3/builtins/functions.html#float)]]) – `id -> cost of dropping it`. Higher means “keep me”.
+  * **max_evaluations** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`int`](https://docs.python.org/3/builtins/functions.html#int)]) – Budgets. Whichever trips first
+    stops the search; partial results are always returned.
+  * **max_seconds** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`float`](https://docs.python.org/3/builtins/functions.html#float)]) – Budgets. Whichever trips first
+    stops the search; partial results are always returned.
+  * **max_sets** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`int`](https://docs.python.org/3/builtins/functions.html#int)]) – Budgets. Whichever trips first
+    stops the search; partial results are always returned.
+  * **shrink** ([`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[`...`](https://docs.python.org/3/builtins/constants.html#Ellipsis), [`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]) – Conflict-minimization strategy ([`quickxplain()`](_autosummary/culpa.search.html.md#culpa.search.quickxplain) by default).
+  * **suspects** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`Outcome`](_autosummary/culpa.base.html.md#culpa.base.Outcome), [`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)], [`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]]) – `(failed evaluation, the set) -> the changes it implicates`.
+    Lets the search shrink within the implicated changes instead of
+    halving the whole set. A wrong hint costs one wasted check and then
+    falls back. An outcome’s own `suspects` attribute, when
+    present, is tried first.
+  * **narrow** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`Outcome`](_autosummary/culpa.base.html.md#culpa.base.Outcome), [`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)], [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)], [`OutcomeLike`](_autosummary/culpa.base.html.md#culpa.base.OutcomeLike)]]]]) – `(failed evaluation, the set) -> a cheaper oracle, or None`.
+    The cheaper oracle checks only what reproduces that failure (the
+    failing tests); the failure is shrunk with it, and the conflict it
+    finds is recorded only once `evaluate` confirms it is a minimal
+    conflict (it fails, and every set one change smaller passes). The
+    narrowed check is used only if it fails on the set and passes on
+    the base; otherwise, or if the confirmation fails, the failure is
+    shrunk with `evaluate` (i2mint/mergeset#72). Sets of two changes
+    or fewer are never narrowed: there is nothing to save.
+  * **confirm** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)], [`OutcomeLike`](_autosummary/culpa.base.html.md#culpa.base.OutcomeLike)]]) – An oracle that really runs the set (never answered from the
+    log), used to confirm each minimal conflict once before it is
+    recorded (i2mint/mergeset#76). Only a FAIL can be a flake under
+    monotone validation, and only a conflict decides anything, so one
+    extra run per conflict does what retrying every failure does at a
+    fraction of the cost. A conflict that passes the second time is
+    *not* recorded: it goes to `SearchState.suspected_flakes`, and the
+    failing set it came from is run again, so the supersets are
+    searched afresh (if that passes too, it is a good set; if it fails
+    again the failure was real and is shrunk with fresh runs). `None`
+    (the default here) records a conflict on its first failure.
+  * **on_event** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)], [`None`](https://docs.python.org/3/builtins/constants.html#None)]]) – `(event_name, payload)` progress callback.
+* **Return type:**
+  [`SearchState`](_autosummary/culpa.search.html.md#culpa.search.SearchState)
+* **Returns:**
+  A [`SearchState`](_autosummary/culpa.search.html.md#culpa.search.SearchState). `exhausted` says whether the answer is
+  complete or merely the best found within budget.
+
+```pycon
+>>> bad = [{'a', 'c'}]
+>>> def ev(s):
+...     ok = not any(p <= set(s) for p in bad)
+...     return Outcome(s, Verdict.PASS if ok else Verdict.FAIL)
+>>> state = find_maximal_good_sets(['a', 'b', 'c'], ev)
+>>> [set_key(s) for s in state.maximal_good_sets]
+[('a', 'b'), ('b', 'c')]
+>>> [set_key(c) for c in state.conflicts]
+[('a', 'c')]
+```
+
+### culpa.search.halve_first(evaluate, candidates, `*`, background=frozenset({}), key=None)
+
+Shrink a known-bad set by halving; QuickXplain only for a failure across the halves.
+
+Bisection as a merge queue does it (generalized binary splitting, Hwang 1972): run
+one half; if it fails, keep halving inside it; if it passes, run the other half
+and keep halving there. When both halves pass, the failure needs members of both
+(an interaction), and [`quickxplain()`](_autosummary/culpa.search.html.md#culpa.search.quickxplain) finds it (i2mint/mergeset#74).
+
+`key` orders the candidates before they are split (see [`ordered()`](_autosummary/culpa.search.html.md#culpa.search.ordered)).
+
+Measured against [`quickxplain()`](_autosummary/culpa.search.html.md#culpa.search.quickxplain): for one culprit the two cost the same runs
+(a mean of 4.5, 6 and 7.5 at n = 8, 16, 32; QuickXplain is recursive halving
+too), and inside the search, with the log answering repeated sets, halving costs
+a few percent more with several culprits or interactions. It is kept as the
+strategy a merge queue names, so the two can be compared on one log; what pays
+is the order of the split ([`ordered()`](_autosummary/culpa.search.html.md#culpa.search.ordered)).
+
+```pycon
+>>> bad = {'c'}
+>>> runs = []
+>>> def ev(s):
+...     runs.append(set_key(s))
+...     return Outcome(s, Verdict.FAIL if bad & set(s) else Verdict.PASS)
+>>> sorted(halve_first(ev, 'abcdefgh')), len(runs)
+(['c'], 4)
+>>> bad_pair = [{'a', 'h'}]
+>>> def ev2(s):
+...     return Outcome(s, Verdict.FAIL if any(p <= set(s) for p in bad_pair) else Verdict.PASS)
+>>> sorted(halve_first(ev2, 'abcdefgh'))
+['a', 'h']
+```
+
+* **Return type:**
+  [`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)
+
+### culpa.search.independent_components(changes, files_of)
+
+Split changes into groups that cannot possibly interact via files.
+
+Two changes touching disjoint file sets cannot conflict textually, and (as a
+working assumption worth stating out loud) rarely conflict semantically.
+Connected components of the file-overlap graph are therefore independent
+subproblems: solve each separately and combine the answers freely, which
+turns one `2**n` search into several much smaller ones.
+
+```pycon
+>>> files = {'a': ['x.py'], 'b': ['x.py'], 'c': ['y.py']}
+>>> [set_key(g) for g in independent_components(files, files.get)]
+[('a', 'b'), ('c',)]
+```
+
+* **Return type:**
+  [`List`](https://docs.python.org/3/library/typing.html#typing.List)[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]
+
+### culpa.search.minimal_hitting_sets(conflicts, `*`, weight=None, limit=None)
+
+Yield minimal hitting sets of `conflicts`, cheapest total weight first.
+
+A hitting set touches every conflict; its complement is therefore a set with
+no known conflict inside it. Enumerating hitting sets cheapest-first means
+the solver proposes dropping the *least valuable* changes first.
+
+```pycon
+>>> hs = minimal_hitting_sets([frozenset({'a', 'b'}), frozenset({'b', 'c'})])
+>>> [sorted(h) for h in itertools.islice(hs, 3)]
+[['b'], ['a', 'c']]
+```
+
+* **Return type:**
+  [`Iterator`](https://docs.python.org/3/library/typing.html#typing.Iterator)[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]
+
+### culpa.search.ordered(shrink, key)
+
+`shrink` with its candidates sorted by `key` first: the order seam.
+
+Every shrink here splits its candidates in the order given, so the order decides
+which changes share a half. Riskiest first (a per-item risk score)
+keeps the likely culprits together, and the half that holds them is usually the
+one that fails: measured on random worlds, about a third fewer runs when the
+risks are informative, whichever shrink is used (i2mint/mergeset#75).
+
+```pycon
+>>> runs = []
+>>> def ev(s):
+...     runs.append(set_key(s))
+...     return Outcome(s, Verdict.FAIL if 'p' in s else Verdict.PASS)
+>>> sorted(ordered(quickxplain, key=lambda c: (c != 'p', c))(ev, 'abcdefghijklmnop'))
+['p']
+>>> 'p' in runs[0]  # the first half tried holds the risky change
+True
+```
+
+* **Return type:**
+  [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[`...`](https://docs.python.org/3/builtins/constants.html#Ellipsis), [`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]
+
+### culpa.search.quickxplain(evaluate, candidates, `*`, background=frozenset({}))
+
+Shrink a known-bad set to one minimal conflict, in O(k log n) evaluations.
+
+Junker’s QuickXplain: recursive halving that costs `O(k log(n/k))`
+evaluations for a conflict of size `k` among `n` candidates, rather than
+the `O(n)` of naive one-at-a-time removal.
+
+* **Parameters:**
+  * **evaluate** ([`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)], [`OutcomeLike`](_autosummary/culpa.base.html.md#culpa.base.OutcomeLike)]) – The (cached) oracle.
+  * **candidates** ([`Sequence`](https://docs.python.org/3/library/typing.html#typing.Sequence)[[`Hashable`](https://docs.python.org/3/library/typing.html#typing.Hashable)]) – Members that may be part of the conflict.
+  * **background** ([`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)) – Members always present and assumed not, on their own, bad.
+* **Return type:**
+  [`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)
+* **Returns:**
+  A minimal subset `C` of `candidates` with `background | C` bad.
+
+```pycon
+>>> bad_pairs = [{'a', 'c'}]
+>>> def ev(s):
+...     ok = not any(p <= set(s) for p in bad_pairs)
+...     return Outcome(s, Verdict.PASS if ok else Verdict.FAIL)
+>>> sorted(quickxplain(ev, ['a', 'b', 'c', 'd']))
+['a', 'c']
+```
+
+### culpa.search.shrink_linear(evaluate, candidates, `*`, background=frozenset({}))
+
+One-at-a-time conflict shrinking: `n` evaluations, dead simple.
+
+Kept because it is the obviously-correct reference that
+[`quickxplain()`](_autosummary/culpa.search.html.md#culpa.search.quickxplain) is checked against, and because for very small `n` it
+is not actually slower.
+
+* **Return type:**
+  [`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)
+
+
+# _autosummary/culpa.sim.html.md
+
+# culpa.sim
+
+Simulated worlds: known culprits, interactions and flakes, to measure a strategy.
+
+A [`World`](_autosummary/culpa.sim.html.md#culpa.sim.World) knows the truth (which items are broken alone, which sets break
+together) and exposes an oracle that answers from it, optionally flaky. It is what
+the tests use, and what [`measure()`](_autosummary/culpa.sim.html.md#culpa.sim.measure) uses to price a strategy on worlds that
+look like yours before you spend real runs.
+
+```pycon
+>>> w = World.random(50, p=0.04, seed=1)
+>>> len(w.items), sorted(w.culprits)[:3]
+(50, ['i09', 'i13', 'i19'])
+>>> w.oracle(frozenset(w.items)).verdict
+<Verdict.FAIL: 'fail'>
+```
+
+### Functions
+
+| [`measure`](_autosummary/culpa.sim.html.md#culpa.sim.measure)(strategy, \*, n, p[, pair_rate, ...])   | Mean and spread of the runs `strategy` spends on random worlds.   |
+|--------------------------------------------------------------------------------------------------|-------------------------------------------------------------------|
+
+### Classes
+
+| [`World`](_autosummary/culpa.sim.html.md#culpa.sim.World)(items[, culprits, interactions, ...])   | The truth about which items break, alone or together.   |
+|------------------------------------------------------------------------------------------------|---------------------------------------------------------|
+
+### *class* culpa.sim.World(items, culprits=frozenset({}), interactions=list(), false_pass=0.0, false_fail=0.0, seed=None, runs=0)
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+The truth about which items break, alone or together.
+
+#### false_fail *: [float](https://docs.python.org/3/builtins/functions.html#float)* *= 0.0*
+
+Probability that a run of a set that should PASS fails instead (a flaky test).
+
+#### false_pass *: [float](https://docs.python.org/3/builtins/functions.html#float)* *= 0.0*
+
+Probability that a run of a set that should FAIL passes instead (missed failure).
+
+#### oracle(subset)
+
+One run: the truth, flipped by the noise rates. Counts `runs`.
+
+* **Return type:**
+  [`Outcome`](_autosummary/culpa.base.html.md#culpa.base.Outcome)
+
+#### *classmethod* random(n, p, `*`, pair_rate=0.0, false_pass=0.0, false_fail=0.0, seed=None)
+
+`n` items, each broken alone with probability `p`.
+
+`pair_rate` is the probability that a given pair of otherwise healthy
+items breaks only together (interaction density: about
+`pair_rate * n * (n - 1) / 2` interactions expected).
+
+* **Return type:**
+  [`World`](_autosummary/culpa.sim.html.md#culpa.sim.World)
+
+#### truly_fails(subset)
+
+The noiseless answer: does `subset` contain a culprit or an interaction?
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
+
+### culpa.sim.measure(strategy, `*`, n, p, pair_rate=0.0, worlds=200, seed=0, \*\*noise)
+
+Mean and spread of the runs `strategy` spends on random worlds.
+
+`strategy(world)` must localise using `world.oracle`; its runs are counted.
+
+```pycon
+>>> from culpa.localize import localize
+>>> r = measure(lambda w: localize(w.items, w.oracle), n=40, p=0.02, worlds=30)
+>>> 1 < r['mean_runs'] < 40
+True
+```
+
+* **Return type:**
+  [`Dict`](https://docs.python.org/3/library/typing.html#typing.Dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`float`](https://docs.python.org/3/builtins/functions.html#float)]
+
+
+# _autosummary/culpa.spectrum.html.md
+
+# culpa.spectrum
+
+Read one big run of many scenarios as many tests at once.
+
+An end-to-end run executes `m` scenarios, and each scenario touches some of the
+items (the modules its code path goes through, from coverage or traces). So one
+run is `m` pooled tests, with the **coverage matrix** as the pooling design, and
+its outcome is a vector, not a bit. Decoding that vector is non-adaptive group
+testing and spectrum-based fault localisation at once:
+
+- an item touched by a **passing** scenario does not fail on its own (the COMP rule
+  of group testing): it is *cleared*;
+- a **failing** scenario whose items are all cleared but one names that one: a
+  *definite* culprit (the DD rule);
+- every other item is ranked by the Ochiai score
+  `failed(i) / sqrt(total_failed * (failed(i) + passed(i)))`, the suspiciousness
+  measure that does as well as any on real faults (Pearson et al. 2017).
+
+Use the ranking as a prior (`localize(risk=spectrum.as_risk(p))`), never as the answer, and the
+definite culprits as `known_culprits`. Items with identical coverage columns form
+an *ambiguity group*: no scenario run so far can tell them apart, so the next
+scenario (or the adaptive search) should split the largest one.
+
+Clearing assumes an item that is broken breaks every scenario that touches it. An
+item that fails only in some paths, or only together with another item, can be
+cleared wrongly; `clear=False` keeps the ranking and drops the clearing.
+
+```pycon
+>>> coverage = {'today': ['geo', 'ui'], 'radar': ['geo', 'tiles', 'ui'],
+...             'alerts': ['push', 'ui'], 'week': ['tiles', 'models']}
+>>> outcomes = {'today': True, 'radar': False, 'alerts': True, 'week': False}
+>>> s = read_spectrum(coverage, outcomes)
+>>> sorted(s.cleared), sorted(s.definite)
+(['geo', 'push', 'ui'], ['tiles'])
+>>> max(s.scores, key=s.scores.get)
+'tiles'
+```
+
+### Functions
+
+| [`read_spectrum`](_autosummary/culpa.spectrum.html.md#culpa.spectrum.read_spectrum)(coverage, outcomes, \*[, clear])   | Decode the outcomes of many scenarios, given which items each one touches.   |
+|---------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------|
+
+### Classes
+
+| [`Spectrum`](_autosummary/culpa.spectrum.html.md#culpa.spectrum.Spectrum)([cleared, definite, scores, ...])   | What one run of many scenarios says about the items.   |
+|-----------------------------------------------------------------------------------------------|--------------------------------------------------------|
+
+### *class* culpa.spectrum.Spectrum(cleared=frozenset({}), definite=frozenset({}), scores=dict(), ambiguity_groups=list(), unexplained=list())
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+What one run of many scenarios says about the items.
+
+#### ambiguity_groups *: [List](https://docs.python.org/3/library/typing.html#typing.List)[[frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]*
+
+Items no scenario so far tells apart (identical coverage), largest first.
+
+#### as_risk(p, `*`, items=())
+
+Probabilities for `localize(risk=...)`, calibrated from the scores.
+
+Ochiai scores rank; they are not probabilities. This maps them onto the
+prior `p`: a definite culprit gets 1, a cleared item 0, a suspect
+`p * score / mean suspect score` (capped at 1), and any other item of
+`items` keeps `p`. A heuristic, to be replaced by a fitted calibration
+once failure histories exist.
+
+```pycon
+>>> s = read_spectrum({'x': ['a', 'b'], 'y': ['b', 'c']}, {'x': False, 'y': True})
+>>> s.as_risk(0.2, items='abcd')
+{'a': 1.0, 'b': 0.0, 'c': 0.0, 'd': 0.2}
+```
+
+* **Return type:**
+  [`Dict`](https://docs.python.org/3/library/typing.html#typing.Dict)[[`Hashable`](https://docs.python.org/3/library/typing.html#typing.Hashable), [`float`](https://docs.python.org/3/builtins/functions.html#float)]
+
+#### cleared *: [frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)* *= frozenset({})*
+
+does not fail on its own.
+
+* **Type:**
+  Touched by a passing scenario
+
+#### definite *: [frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)* *= frozenset({})*
+
+The only uncleared item of some failing scenario.
+
+#### scores *: [Dict](https://docs.python.org/3/library/typing.html#typing.Dict)[[Hashable](https://docs.python.org/3/library/typing.html#typing.Hashable), [float](https://docs.python.org/3/builtins/functions.html#float)]*
+
+Ochiai suspiciousness, in [0, 1], for every item touched by some scenario.
+
+#### *property* suspects *: [frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)*
+
+Items touched by a failing scenario and not cleared.
+
+#### unexplained *: [List](https://docs.python.org/3/library/typing.html#typing.List)[[Hashable](https://docs.python.org/3/library/typing.html#typing.Hashable)]*
+
+an interaction, a path the
+coverage missed, or a flake.
+
+* **Type:**
+  Failing scenarios whose items were all cleared
+
+### culpa.spectrum.read_spectrum(coverage, outcomes, `*`, clear=True)
+
+Decode the outcomes of many scenarios, given which items each one touches.
+
+* **Parameters:**
+  * **coverage** ([`Mapping`](https://docs.python.org/3/library/typing.html#typing.Mapping)[[`Hashable`](https://docs.python.org/3/library/typing.html#typing.Hashable), [`Iterable`](https://docs.python.org/3/library/typing.html#typing.Iterable)[[`Hashable`](https://docs.python.org/3/library/typing.html#typing.Hashable)]]) – `scenario -> the items it touches`.
+  * **outcomes** ([`Mapping`](https://docs.python.org/3/library/typing.html#typing.Mapping)[[`Hashable`](https://docs.python.org/3/library/typing.html#typing.Hashable), [`bool`](https://docs.python.org/3/builtins/functions.html#bool)]) – `scenario -> True if it passed`. Scenarios missing here did not run.
+  * **clear** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – Clear items touched by a passing scenario (see the module docstring).
+* **Return type:**
+  [`Spectrum`](_autosummary/culpa.spectrum.html.md#culpa.spectrum.Spectrum)
+
+
+# _autosummary/culpa.split.html.md
+
+# culpa.split
+
+Generalised binary splitting: find the items that fail on their own, near the bound.
+
+Hwang’s generalised binary splitting (1972) finds `d` defectives among `n`
+items in at most `log2 C(n, d) + d - 1` tests, within `d - 1` of the
+information-theoretic bound. It alternates two moves:
+
+1. **Pool**: test a pool of `2**a` items, with `a = floor(log2((n - d + 1) / d))`
+   (big pools while defectives are rare, single items once they are not). A pool
+   that passes clears all its members at once.
+2. **Halve**: a pool that fails holds at least one culprit; halve it, keeping the
+   failing half (the passing half is cleared), until one item is left.
+
+`d` is unknown here, so it is re-estimated before every pool from the culprits
+found so far (a Laplace estimate, or the prior rate `p` when given).
+
+Halving *infers* that the second half fails when the first passes. That holds only
+for items that fail on their own: when a pool fails because two of its items
+interact, both halves can pass. So an item the halving only deduced is confirmed
+with a run of its own, and a pool whose failure is not explained by a single item
+is reported back as an **unexplained pool**, for [`culpa.search`](_autosummary/culpa.search.html.md#module-culpa.search) to shrink into
+a minimal failing set of two or more.
+
+```pycon
+>>> from culpa.base import as_oracle
+>>> bad = {'c07', 'c31'}
+>>> found = split_culprits([f'c{i:02d}' for i in range(40)], as_oracle(lambda s: not bad & s))
+>>> sorted(found.culprits), found.runs < 40
+(['c07', 'c31'], True)
+```
+
+### Module Attributes
+
+| [`ALONE_FROM`](_autosummary/culpa.split.html.md#culpa.split.ALONE_FROM)   | no pool pays above it (Ungar 1960).   |
+|---------------------------------------------------------------|---------------------------------------|
+
+### Functions
+
+| [`check_risk`](_autosummary/culpa.split.html.md#culpa.split.check_risk)(risk)                              | `risk` as a dict of probabilities, or a `ValueError` naming the first bad one.     |
+|------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------|
+| [`split_culprits`](_autosummary/culpa.split.html.md#culpa.split.split_culprits)(items, evaluate, \*[, p, ...]) | Find the items of `items` that fail on their own, by generalised binary splitting. |
+
+### Classes
+
+| [`Split`](_autosummary/culpa.split.html.md#culpa.split.Split)([culprits, cleared, unexplained, ...])   | What generalised binary splitting found.   |
+|-------------------------------------------------------------------------------------------------|--------------------------------------------|
+
+### culpa.split.ALONE_FROM *= 0.3819660112501051*
+
+no pool pays above it
+(Ungar 1960).
+
+* **Type:**
+  An item at least this likely to be broken is tested alone
+
+### *class* culpa.split.Split(culprits=list(), cleared=list(), unexplained=list(), runs=0, error='', errored=False, refuted=list())
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+What generalised binary splitting found.
+
+#### error *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *= ''*
+
+Why the search stopped early (a budget or an ERROR); empty when it finished.
+
+#### errored *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= False*
+
+True when `error` is an ERROR verdict, not a budget.
+
+#### refuted *: [List](https://docs.python.org/3/library/typing.html#typing.List)[[frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]*
+
+evidence of a flaky oracle.
+
+* **Type:**
+  Culprits the `confirm` oracle did not reproduce
+
+#### unexplained *: [List](https://docs.python.org/3/library/typing.html#typing.List)[[frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]*
+
+interactions (or flakes) to shrink.
+
+* **Type:**
+  Failing sets no single item explains
+
+### culpa.split.check_risk(risk)
+
+`risk` as a dict of probabilities, or a `ValueError` naming the first bad one.
+
+A risk is a *probability* that the item is broken, because the search acts on its
+value (at [`ALONE_FROM`](_autosummary/culpa.split.html.md#culpa.split.ALONE_FROM) an item is tested alone). Scores of another scale
+(lines of code, a fault-localisation rank) must be calibrated first, for example
+with [`culpa.spectrum.Spectrum.as_risk()`](_autosummary/culpa.spectrum.html.md#culpa.spectrum.Spectrum.as_risk).
+
+```pycon
+>>> check_risk({'a': 0.2})
+{'a': 0.2}
+>>> check_risk({'a': 12})
+Traceback (most recent call last):
+...
+ValueError: risk['a'] is 12: a risk is a probability, between 0 and 1. Calibrate scores first (Spectrum.as_risk).
+```
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### culpa.split.split_culprits(items, evaluate, `*`, p=None, risk=None, background=frozenset({}), confirm_singles=True, confirm=None, max_runs=None, max_seconds=None, on_event=None)
+
+Find the items of `items` that fail on their own, by generalised binary splitting.
+
+* **Parameters:**
+  * **items** ([`Iterable`](https://docs.python.org/3/library/typing.html#typing.Iterable)[[`Hashable`](https://docs.python.org/3/library/typing.html#typing.Hashable)]) – The candidates.
+  * **evaluate** ([`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)], [`OutcomeLike`](_autosummary/culpa.base.html.md#culpa.base.OutcomeLike)]) – The oracle. Each test is `evaluate(background | pool)`.
+  * **p** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`float`](https://docs.python.org/3/builtins/functions.html#float)]) – Prior probability that an item is broken. `None`: estimated as it goes.
+  * **risk** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Mapping`](https://docs.python.org/3/library/typing.html#typing.Mapping)[[`Hashable`](https://docs.python.org/3/library/typing.html#typing.Hashable), [`float`](https://docs.python.org/3/builtins/functions.html#float)]]) – `item -> probability it is broken` (see [`check_risk()`](_autosummary/culpa.split.html.md#culpa.split.check_risk)). Items at
+    or above [`ALONE_FROM`](_autosummary/culpa.split.html.md#culpa.split.ALONE_FROM) are tested alone; the rest are pooled, least
+    risky first.
+  * **background** ([`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)) – Items always present (already known good).
+  * **confirm_singles** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – Run an item the halving only *deduced* (its half was never
+    seen failing on its own) before calling it a culprit (default True).
+    Without it an interaction inside a pool is misreported as a culprit; with
+    it, the last set seen failing is reported as unexplained.
+  * **confirm** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)], [`OutcomeLike`](_autosummary/culpa.base.html.md#culpa.base.OutcomeLike)]]) – An oracle that really runs a set again (for flaky oracles). When
+    given, every culprit, deduced or seen, is run alone once more through it
+    before it is believed; one that passes there is reported as unexplained.
+  * **max_runs** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`int`](https://docs.python.org/3/builtins/functions.html#int)]) – Budgets; the answer so far is returned when one trips.
+  * **max_seconds** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`float`](https://docs.python.org/3/builtins/functions.html#float)]) – Budgets; the answer so far is returned when one trips.
+  * **on_event** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)], [`None`](https://docs.python.org/3/builtins/constants.html#None)]]) – `(event_name, payload)` progress callback: `'split_run'` after
+    each run, `'culprit'` and `'unexplained'` as they are found.
+* **Return type:**
+  [`Split`](_autosummary/culpa.split.html.md#culpa.split.Split)
+
+```pycon
+>>> from culpa.base import as_oracle
+>>> pair = {'a', 'b'}                     # fail only together
+>>> s = split_culprits('abcdefgh', as_oracle(lambda x: not pair <= x), p=0.1)
+>>> s.culprits, [set_key(u) for u in s.unexplained]
+([], [('a', 'b')])
+```
+
+A culprit next to an interaction is still found:
+
+```pycon
+>>> s = split_culprits('abcdefgh', as_oracle(lambda x: not (pair <= x or 'g' in x)), p=0.01)
+>>> s.culprits
+['g']
+```
+
+
+# about-this-build.html.md
+
+# About this build
+
+This documentation was built on **2026-12-20 17:38 UTC** from commit 9ef8893 on branch main, for **culpa 0.0.1** (from pyproject.toml).
+
+#### NOTE
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+
+## Source
+
+|                     |                                          |
+|---------------------|------------------------------------------|
+| Commit              | 9ef8893136517550f01149830c2f6516b09f17e6 |
+| Branch              | main                                     |
+| Tags at this commit | none                                     |
+| Working tree        | clean                                    |
+| Remote              | https://github.com/i2mint/culpa          |
+
+## Continuous integration
+
+|              |                                                                               |
+|--------------|-------------------------------------------------------------------------------|
+| Repository   | i2mint/culpa                                                                  |
+| Run          | 50657758617                                                                   |
+| Ref          | refs/heads/main                                                               |
+| Event commit | 9ef8893136517550f01149830c2f6516b09f17e6 (in the history of the built commit) |
+
+## Tools
+
+|          |         |
+|----------|---------|
+| epythet  | 0.2.26  |
+| Sphinx   | 9.1.1   |
+| docutils | 0.22.4  |
+| Python   | 3.12.16 |
+
+## Configuration as resolved
+
+|               |                                         |
+|---------------|-----------------------------------------|
+| theme         | auto (Sphinx theme sphinxawesome_theme) |
+| accent        | #00658b                                 |
+| api_generator | autosummary                             |
+| ignore        | tests/, scrap/, examples/               |
+| agent_outputs | true                                    |
+| aggregates    | md                                      |
+| ai_artifacts  | true                                    |
+
+## Package on PyPI
+
+culpa is not on PyPI.
+
+## Reproduce
+
+```bash
+git clone https://github.com/i2mint/culpa && cd culpa
+git checkout 9ef8893136517550f01149830c2f6516b09f17e6
+pip install "epythet==0.2.26"
+epythet quickstart . --ignore tests/ scrap/ examples/
+```
+
+The same data, for machines: build_info.json (schema version 1).
+
+

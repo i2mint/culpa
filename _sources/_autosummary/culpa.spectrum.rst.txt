@@ -1,0 +1,18 @@
+culpa.spectrum
+==============
+
+.. automodule:: culpa.spectrum
+
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      read_spectrum
+   
+   .. rubric:: Classes
+
+   .. autosummary::
+   
+      Spectrum
+   

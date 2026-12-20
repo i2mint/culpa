@@ -1,0 +1,144 @@
+# culpa.base
+
+The vocabulary: items, sets of items, verdicts, and what an oracle returns.
+
+An **item** is anything that can be included in, or left out of, what gets tested:
+a code change, a pull request, a migrated module, a configuration flag. A **set**
+is a `frozenset` of items. The **oracle** is the expensive thing: given a set, it
+integrates exactly those items and says whether the result is good.
+
+The search only ever reads `outcome.verdict`. Everything else an oracle may know
+is optional and read with `getattr`, so any record with a `verdict` attribute is
+an outcome, including richer records of a host package (mergeset’s `Evaluation`
+is one):
+
+- `cached`: `True` when the answer came from a log, not a real run (costs nothing);
+- `note`: why an `ERROR` happened;
+- `suspects`: the items the failure itself implicates (a stack trace naming a
+  module, a merge conflict naming a change), searched first;
+- `duration`: seconds the run took, read by [`culpa.cost`](culpa.cost.html.md#module-culpa.cost).
+
+### Module Attributes
+
+| [`Item`](#culpa.base.Item)     | ids sort.                 |
+|-----------------------------------------------------------|---------------------------|
+| [`ItemSet`](#culpa.base.ItemSet)  | A set of items.           |
+| [`Evaluate`](#culpa.base.Evaluate) | a set in, an outcome out. |
+
+### Functions
+
+| [`as_oracle`](#culpa.base.as_oracle)(predicate)   | Turn a plain `set -> bool` (True means good) into an oracle.   |
+|-------------------------------------------------------------------------|----------------------------------------------------------------|
+| [`item_set`](#culpa.base.item_set)(items)        | Normalize any iterable of items into a `frozenset`.            |
+| [`set_key`](#culpa.base.set_key)(items)         | A stable, hashable, JSON-friendly key for a set.               |
+
+### Classes
+
+| [`Outcome`](#culpa.base.Outcome)(subset, verdict[, duration, note, ...])   | A plain outcome record, for oracles that have nothing richer to return.   |
+|----------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------|
+| [`OutcomeLike`](#culpa.base.OutcomeLike)(\*args, \*\*kwargs)                   | Anything with a `verdict`: the one attribute the search requires.         |
+| [`Verdict`](#culpa.base.Verdict)(\*values)                                 | Outcome of evaluating a set.                                              |
+
+### Exceptions
+
+| [`CulpaError`](#culpa.base.CulpaError)   | Base class for errors this package raises deliberately.   |
+|---------------------------------------------------------------|-----------------------------------------------------------|
+
+### *exception* culpa.base.CulpaError
+
+Bases: [`Exception`](https://docs.python.org/3/builtins/exceptions.html#Exception)
+
+Base class for errors this package raises deliberately.
+
+### culpa.base.Evaluate
+
+a set in, an outcome out.
+
+* **Type:**
+  The oracle
+
+alias of `Callable`[[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)], [`OutcomeLike`](#culpa.base.OutcomeLike)]
+
+### culpa.base.Item
+
+ids sort.
+
+* **Type:**
+  One thing that can be in or out of a tested set. Strings in practice
+
+alias of [`Hashable`](https://docs.python.org/3/library/typing.html#typing.Hashable)
+
+### culpa.base.ItemSet
+
+A set of items. Always a `frozenset`, so it can key a cache.
+
+### *class* culpa.base.Outcome(subset, verdict, duration=0.0, note='', suspects=None, cached=False)
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+A plain outcome record, for oracles that have nothing richer to return.
+
+```pycon
+>>> Outcome(frozenset('ab'), Verdict.FAIL).ok
+False
+```
+
+#### *property* ok *: [bool](https://docs.python.org/3/builtins/functions.html#bool)*
+
+True iff the set evaluated as good.
+
+### *class* culpa.base.OutcomeLike(\*args, \*\*kwargs)
+
+Bases: [`Protocol`](https://docs.python.org/3/library/typing.html#typing.Protocol)
+
+Anything with a `verdict`: the one attribute the search requires.
+
+### *class* culpa.base.Verdict(\*values)
+
+Bases: [`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Enum`](https://docs.python.org/3/library/enum.html#enum.Enum)
+
+Outcome of evaluating a set.
+
+### culpa.base.as_oracle(predicate)
+
+Turn a plain `set -> bool` (True means good) into an oracle.
+
+```pycon
+>>> ev = as_oracle(lambda s: 'x' not in s)
+>>> ev(frozenset('ab')).verdict, ev(frozenset('ax')).verdict
+(<Verdict.PASS: 'pass'>, <Verdict.FAIL: 'fail'>)
+```
+
+* **Return type:**
+  [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)], [`OutcomeLike`](#culpa.base.OutcomeLike)]
+
+### culpa.base.item_set(items)
+
+Normalize any iterable of items into a `frozenset`.
+
+```pycon
+>>> item_set(['b', 'a', 'b']) == frozenset({'a', 'b'})
+True
+```
+
+* **Return type:**
+  [`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)
+
+### culpa.base.set_key(items)
+
+A stable, hashable, JSON-friendly key for a set.
+
+```pycon
+>>> set_key({'b', 'a'})
+('a', 'b')
+```
+
+Ids of mixed types, which do not compare, are ordered by their `str`:
+
+```pycon
+>>> set_key({2, 'a'})
+(2, 'a')
+```
+
+* **Return type:**
+  [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)

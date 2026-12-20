@@ -1,0 +1,36 @@
+culpa.base
+==========
+
+.. automodule:: culpa.base
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      Item
+      ItemSet
+      Evaluate
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      as_oracle
+      item_set
+      set_key
+   
+   .. rubric:: Classes
+
+   .. autosummary::
+   
+      Outcome
+      OutcomeLike
+      Verdict
+   
+   .. rubric:: Exceptions
+
+   .. autosummary::
+   
+      CulpaError
+   

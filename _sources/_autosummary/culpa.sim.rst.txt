@@ -1,0 +1,18 @@
+culpa.sim
+=========
+
+.. automodule:: culpa.sim
+
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      measure
+   
+   .. rubric:: Classes
+
+   .. autosummary::
+   
+      World
+   

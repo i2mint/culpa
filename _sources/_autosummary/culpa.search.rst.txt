@@ -1,0 +1,32 @@
+culpa.search
+============
+
+.. automodule:: culpa.search
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      SHRINKS
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      combine_components
+      confirm_conflict
+      find_maximal_good_sets
+      halve_first
+      independent_components
+      minimal_hitting_sets
+      ordered
+      quickxplain
+      shrink_linear
+   
+   .. rubric:: Classes
+
+   .. autosummary::
+   
+      SearchState
+   

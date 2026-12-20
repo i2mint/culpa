@@ -1,0 +1,220 @@
+# culpa.plan
+
+How many runs a localisation will cost, and how big each increment should be.
+
+One idea organises the whole question. Validating `n` items in increments of
+`k` (integrate `k`, run the oracle, localise inside the increment if it fails)
+is **Dorfman pooling with pool size k**:
+
+- `k = n` is the big bang: integrate everything, test once, bisect on failure;
+- `k = 1` is the one-at-a-time strangler: one item, one run;
+- anything between is an incremental migration with slices of `k` items.
+
+So “big bang or incremental?” is “which `k`?”, and group testing answers it from
+the probability `p` that an item is broken. Expected runs per item:
+
+- one at a time: `1`;
+- Dorfman (test the pool, then each member if it failed):
+  `1/k + 1 - (1-p)**k` [Dorfman 1943];
+- pool then split (each failing pool searched adaptively, see [`split_per_item()`](#culpa.plan.split_per_item)):
+  `min(1, (1 - h(q)) / k + h(p) + p / 2)` with `q = 1 - (1-p)**k`. Pool size
+  barely matters once the search is adaptive (the minimum is where `q` is near
+  1/2, a few percent below the big bang), so the big bang costs about the fewest
+  runs; smaller increments pay for wall-clock time on parallel machines, or when a
+  failing increment is localised by testing each member alone (Dorfman), as a
+  strangler does;
+- pool then bisect with one culprit per pool, both halves run, as fitted to an
+  industrial CI system within about four points: `(1 + (1-(1-p)**k) 2 log2 k) / k`
+  [Najafi, Rigby & Shang 2019];
+- any adaptive scheme needs at least the entropy `h(p) = -p log2 p - (1-p) log2 (1-p)`
+  [information-theoretic bound].
+
+Pooling of any kind beats one-at-a-time only while `p < (3 - sqrt 5)/2 ≈ 0.382`
+[Ungar 1960]; Dorfman’s own break-even is `1 - 3**(-1/3) ≈ 0.307`, and its best
+pool is about `1 + 1/sqrt(p)` [Samuels 1978].
+
+**Tiers move p.** A cheap per-item check that catches a fraction `q` of the broken
+items (compiling each unit alone, a unit-level differential test) costs `c` per
+item and leaves a residual `p' = p (1 - q)` for the expensive oracle. That is
+usually what makes a big bang affordable: [`funnel()`](#culpa.plan.funnel) prices it.
+
+**Interactions** (items that fail only together) are invisible to per-item checks
+and to one-at-a-time testing of isolated items; each costs about `2 log2 n` extra
+runs to isolate once integration exposes it (QuickXplain, conflict of size 2).
+
+All functions return *expected* runs from closed forms; [`culpa.sim.measure()`](culpa.sim.html.md#culpa.sim.measure)
+measures the package’s own search on random worlds when the closed form’s
+assumptions (independent items, one culprit per failing pool) are in doubt.
+
+### Module Attributes
+
+| [`POOLING_CEILING`](#culpa.plan.POOLING_CEILING)    | No pooling scheme beats one-at-a-time at or above this failure rate (Ungar 1960).   |
+|---------------------------------------------------------------------|-------------------------------------------------------------------------------------|
+| [`DORFMAN_BREAK_EVEN`](#culpa.plan.DORFMAN_BREAK_EVEN) | Dorfman two-stage pooling beats one-at-a-time below this rate.                      |
+
+### Functions
+
+| [`best_increment`](#culpa.plan.best_increment)(p, \*[, n, scheme])                | The increment size `k` that minimises expected runs per item (`1` = one at a time).   |
+|----------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------|
+| [`big_bang_runs`](#culpa.plan.big_bang_runs)(n, p, \*[, interactions])           | Expected runs to localise everything when all `n` items are integrated at once.       |
+| [`dorfman_per_item`](#culpa.plan.dorfman_per_item)(p, k)                            | Expected runs per item: test pools of `k`, then every member of a failing pool.       |
+| [`entropy`](#culpa.plan.entropy)(p)                                        | Binary entropy in bits: the least expected runs per item any adaptive search needs.   |
+| [`funnel`](#culpa.plan.funnel)(n, p, \*[, run_cost, tiers, interactions]) | Price big bang, increments and one-at-a-time, after optional per-item tiers.          |
+| [`split_per_item`](#culpa.plan.split_per_item)(p, k)                              | Expected runs per item to localise pools of `k` by adaptive splitting.                |
+
+### Classes
+
+| [`Option`](#culpa.plan.Option)(name, increment, oracle_runs, cost[, ...])   | One way to validate the items, priced.            |
+|------------------------------------------------------------------------------------------------------|---------------------------------------------------|
+| [`Plan`](#culpa.plan.Plan)(n, p, residual_p, options)                     | The options compared, cheapest first, and why.    |
+| [`Tier`](#culpa.plan.Tier)(name, cost, catch)                             | A per-item check run before the expensive oracle. |
+
+### culpa.plan.DORFMAN_BREAK_EVEN *= 0.30663872564936523*
+
+Dorfman two-stage pooling beats one-at-a-time below this rate.
+
+### *class* culpa.plan.Option(name, increment, oracle_runs, cost, notes=list())
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+One way to validate the items, priced.
+
+### culpa.plan.POOLING_CEILING *= 0.3819660112501051*
+
+No pooling scheme beats one-at-a-time at or above this failure rate (Ungar 1960).
+
+### *class* culpa.plan.Plan(n, p, residual_p, options)
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+The options compared, cheapest first, and why.
+
+#### *property* best *: [Option](#culpa.plan.Option)*
+
+The cheapest option.
+
+#### table()
+
+The options as a small text table.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### *class* culpa.plan.Tier(name, cost, catch)
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+A per-item check run before the expensive oracle.
+
+`cost`: one item’s check, in the same unit as the oracle’s run cost.
+`catch`: the fraction of broken items it detects (its sensitivity).
+
+### culpa.plan.best_increment(p, `*`, n=None, scheme='dorfman')
+
+The increment size `k` that minimises expected runs per item (`1` = one at a time).
+
+```pycon
+>>> [best_increment(p, scheme='dorfman') for p in (0.001, 0.01, 0.05, 0.2, 0.4)]
+[32, 11, 5, 3, 1]
+>>> best_increment(0.0001, n=500, scheme='dorfman')
+101
+```
+
+* **Return type:**
+  [`int`](https://docs.python.org/3/builtins/functions.html#int)
+
+### culpa.plan.big_bang_runs(n, p, `*`, interactions=0.0)
+
+Expected runs to localise everything when all `n` items are integrated at once.
+
+The `k = n` case of [`split_per_item()`](#culpa.plan.split_per_item), plus about `2 log2 n` runs for
+each expected interaction (QuickXplain on a conflict of two), and one final run of
+the kept set as a whole.
+
+```pycon
+>>> round(big_bang_runs(200, 0.1), 1)
+105.8
+```
+
+* **Return type:**
+  [`float`](https://docs.python.org/3/builtins/functions.html#float)
+
+### culpa.plan.dorfman_per_item(p, k)
+
+Expected runs per item: test pools of `k`, then every member of a failing pool.
+
+```pycon
+>>> round(dorfman_per_item(0.01, 11), 3)
+0.196
+```
+
+* **Return type:**
+  [`float`](https://docs.python.org/3/builtins/functions.html#float)
+
+### culpa.plan.entropy(p)
+
+Binary entropy in bits: the least expected runs per item any adaptive search needs.
+
+```pycon
+>>> round(entropy(0.5), 3), round(entropy(0.01), 4)
+(1.0, 0.0808)
+```
+
+* **Return type:**
+  [`float`](https://docs.python.org/3/builtins/functions.html#float)
+
+### culpa.plan.funnel(n, p, `*`, run_cost=1.0, tiers=(), interactions=0.0)
+
+Price big bang, increments and one-at-a-time, after optional per-item tiers.
+
+Three options, after the tiers have lowered `p` to its residual:
+
+- **big bang, then localise**: everything at once, localised by adaptive
+  splitting ([`big_bang_runs()`](#culpa.plan.big_bang_runs), what `culpa.localize.localize()` does);
+- **increments of k**: slices of `k` items, a failing slice localised by
+  testing each member alone (Dorfman), at the best `k`. This is the strangler
+  with slices; it costs more runs than the big bang but fewer than one at a
+  time, and it is what to do when a run cannot be made of an arbitrary subset;
+- **one at a time**: `n` runs.
+
+* **Parameters:**
+  * **n** ([`int`](https://docs.python.org/3/builtins/functions.html#int)) – Items to validate (modules, changes).
+  * **p** ([`float`](https://docs.python.org/3/builtins/functions.html#float)) – Probability that an item is broken before any check.
+  * **run_cost** ([`float`](https://docs.python.org/3/builtins/functions.html#float)) – Cost of one run of the expensive oracle (minutes, euros: any unit).
+  * **tiers** ([`Sequence`](https://docs.python.org/3/library/typing.html#typing.Sequence)[[`Tier`](#culpa.plan.Tier)]) – Cheap per-item checks run first, each lowering the residual `p`.
+  * **interactions** ([`float`](https://docs.python.org/3/builtins/functions.html#float)) – Expected number of pairs that fail only together.
+* **Return type:**
+  [`Plan`](#culpa.plan.Plan)
+
+```pycon
+>>> plan = funnel(500, 0.45, run_cost=60, tiers=[Tier('compile', 0.05, 0.9)])
+>>> plan.best.name, round(plan.residual_p, 3)
+('big bang, then localise', 0.045)
+>>> funnel(500, 0.45, run_cost=60).best.name
+'one at a time'
+>>> [funnel(200, p).best.name for p in (0.9, 1.0)]
+['one at a time', 'one at a time']
+```
+
+### culpa.plan.split_per_item(p, k)
+
+Expected runs per item to localise pools of `k` by adaptive splitting.
+
+Information accounting: the `k` items carry `k h(p)` bits; the pool’s own
+run yields `h(q)` of them (`q = 1 - (1-p)**k`, the chance the pool fails);
+the search inside a failing pool needs the rest, plus a confirming run for each
+culprit the halving only deduced (about half of them). Per item:
+`(1 - h(q)) / k + h(p) + p / 2`. Pool size barely matters once
+the search is adaptive (it is smallest where `q = 1/2`, Hwang’s choice of pool),
+and [`culpa.split.split_culprits()`](culpa.split.html.md#culpa.split.split_culprits) measures within a few percent of it on
+random worlds (`n = 200`, `p` from 0.005 to 0.3).
+
+```pycon
+>>> round(split_per_item(0.1, 200), 3)
+0.524
+>>> split_per_item(0.9, 200)     # above the ceiling: no better than one at a time
+1.0
+```
+
+* **Return type:**
+  [`float`](https://docs.python.org/3/builtins/functions.html#float)

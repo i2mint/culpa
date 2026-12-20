@@ -1,0 +1,86 @@
+# culpa
+
+Find what broke, with as few expensive test runs as possible.
+
+You have many items (code changes, pull requests, migrated modules, feature flags) and an expensive oracle: integrate a set of them and run the tests. `culpa` integrates everything, runs the oracle once, and only if it fails, finds the **culprits** (items that fail on their own) and the **interactions** (items that fail only together), and the largest set you can keep.
+
+```default
+pip install culpa
+```
+
+No dependencies.
+
+```python
+from culpa import localize
+
+def evaluate(subset):            # your expensive oracle: True means the tests pass
+    ...
+
+found = localize(modules, evaluate)
+found.culprits        # [frozenset({'radar'}), ...]   fail on their own
+found.interactions    # [frozenset({'alerts', 'forecast'})]  fail only together
+found.kept            # the largest set that passed, as a whole
+found.runs            # how many oracle runs it cost
+print(found.summary())
+```
+
+The oracle may return a bool, or any object with a `verdict` (`Verdict.PASS`, `FAIL`, `ERROR`), which can also carry `suspects` (items the failure names, searched first) and `note` (why an `ERROR`):
+
+```python
+from culpa import localize
+
+broken = {'m3', 'm8'}
+found = localize([f'm{i}' for i in range(10)], lambda s: not broken & s)
+sorted(found.dropped)   # ['m3', 'm8']
+```
+
+## How many runs it costs
+
+For `n` items each broken with probability `p`, no adaptive search can need fewer than `n h(p)` runs on average, where `h(p) = -p log2 p - (1-p) log2(1-p)` is the binary entropy. `culpa`’s default strategy (generalised binary splitting, then conflict shrinking for interactions) measures within about 15 to 90% of that bound (the gap is largest when almost nothing is broken, where a handful of fixed runs dominate) on simulated worlds (the splitting phase alone is on the bound; the rest is the first run of everything, confirmations, and the final run of the kept set):
+
+| n = 200                                              |   p = 0.005 |   0.02 |   0.05 |   0.1 |   0.2 |   0.3 |
+|------------------------------------------------------|-------------|--------|--------|-------|-------|-------|
+| information bound                                    |           9 |     28 |     57 |    94 |   144 |   176 |
+| `culpa.localize` (default, `p` estimated as it goes) |          17 |     40 |     73 |   116 |   172 |   205 |
+| `culpa.localize(..., p=p)` (`p` known)               |          14 |     36 |     69 |   112 |   169 |   204 |
+| conflict search only (`strategy='conflicts'`)        |          13 |     50 |    123 |   234 |   432 |   609 |
+| one at a time                                        |         200 |    200 |    200 |   200 |   200 |   200 |
+
+Above `p ≈ 0.38` nothing beats testing one at a time (Ungar’s ceiling). So the lever is to **lower p before the expensive oracle**, with cheap per-item checks.
+
+## Tiers: cheap checks first
+
+```python
+from culpa import localize, tiered
+
+found = localize(modules, tiered(compiles, unit_tests, end_to_end))
+```
+
+`tiered` runs its oracles cheapest first and stops at the first that does not pass. Each tier must be a sound filter for the next (a set that does not compile fails its end-to-end tests too), so the expensive tier runs only on sets every cheaper one passed. Items a cheap per-item check already flagged go in `known_culprits=` and cost no runs at all.
+
+## Big bang or increments?
+
+Validating `n` items in increments of `k` is pooling with pool size `k`: `k = n` is the big bang, `k = 1` is one at a time, and anything between is an incremental migration. `culpa.plan` prices the options:
+
+```python
+from culpa.plan import funnel, Tier
+
+plan = funnel(500, p=0.3, run_cost=45, tiers=[Tier('compile alone', cost=0.02, catch=0.7)])
+print(plan.table())
+plan.best.name   # 'big bang, then localise'
+```
+
+With an adaptive search the pool size barely matters below the ceiling, so the big bang costs about the fewest runs. Increments win when a failing increment can only be localised by testing each member alone, when runs happen in parallel and wall-clock time matters more than run count, or when the blast radius of a failure in production is the real cost. `culpa.sim.World` and `culpa.sim.measure` price any strategy on simulated worlds before you spend real runs.
+
+## More
+
+- `risk=` (item → probability it is broken, between 0 and 1): risky items are tested alone, the rest pooled. Scores of another scale must be calibrated first: `read_spectrum(...).as_risk(p)` does it for coverage-based scores.
+- `confirm=` an oracle that really re-runs: each minimal failing set, culprits included, is confirmed once, for flaky tests. One confirmation cuts false culprits by about two thirds on a simulated oracle failing 15% of good runs at random, not to zero; a posterior over repeated runs is the planned next step.
+- `all_conflicts=True`: every minimal failing set, not only those standing between you and one maximal good set; the result’s `conflicts_complete` says whether the search finished. By default `exhausted` means the kept set is maximal (it ran as a whole and passed, and adding back any dropped item fails).
+- `depends_on=` prerequisites (item → the item it needs): only closed sets are tested.
+- `max_runs=`, `max_seconds=`: budgets; a partial answer is returned and says it is partial.
+- `culpa.search`: the conflict search itself (QuickXplain, Reiter’s minimal hitting sets, maximal good sets), extracted from [mergeset](https://github.com/i2mint/mergeset), which uses it to find which pull requests can land together.
+
+License: MIT (see `LICENSE`; the repository-level licence covers every file).
+
+The research behind the design, with references, is in [docs/research/general](docs/research/general): start with [the synthesis](docs/research/general/culprit-search-synthesis.md), which also gives the decision rule with a worked example.

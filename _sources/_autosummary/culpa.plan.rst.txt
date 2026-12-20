@@ -1,0 +1,32 @@
+culpa.plan
+==========
+
+.. automodule:: culpa.plan
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      POOLING_CEILING
+      DORFMAN_BREAK_EVEN
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      best_increment
+      big_bang_runs
+      dorfman_per_item
+      entropy
+      funnel
+      split_per_item
+   
+   .. rubric:: Classes
+
+   .. autosummary::
+   
+      Option
+      Plan
+      Tier
+   

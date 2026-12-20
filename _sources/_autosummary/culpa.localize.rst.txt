@@ -1,0 +1,6 @@
+culpa.localize
+==============
+
+.. currentmodule:: culpa
+
+.. autofunction:: localize

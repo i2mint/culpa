@@ -1,0 +1,28 @@
+# culpa
+
+> Find what broke with as few expensive test runs as possible: cost-aware group testing and conflict search over an expensive oracle.
+
+## Pages
+
+- [culpa](index.html.md): Find what broke, with as few expensive test runs as possible.
+- [API reference](api.html.md): | culpa | culpa: find what broke, with as few expensive test runs as possible. |
+- [culpa](_autosummary/culpa.html.md): culpa: find what broke, with as few expensive test runs as possible.
+- [culpa.base](_autosummary/culpa.base.html.md): The vocabulary: items, sets of items, verdicts, and what an oracle returns.
+- [culpa.batching](_autosummary/culpa.batching.html.md): How many changes to search together, given how often integration fails.
+- [culpa.cost](_autosummary/culpa.cost.html.md): What an evaluation costs — per validation tier, and per change.
+- [culpa.localize](_autosummary/culpa.localize.html.md): Test all items together; when that fails, find the culprits and interactions.
+- [culpa.plan](_autosummary/culpa.plan.html.md): How many runs a localisation will cost, and how big each increment should be.
+- [culpa.prereq](_autosummary/culpa.prereq.html.md): Stacked changes: when the candidates are not independent.
+- [culpa.search](_autosummary/culpa.search.html.md): The search: from expensive yes/no evaluations to maximal good sets.
+- [culpa.sim](_autosummary/culpa.sim.html.md): Simulated worlds: known culprits, interactions and flakes, to measure a strategy.
+- [culpa.spectrum](_autosummary/culpa.spectrum.html.md): Read one big run of many scenarios as many tests at once.
+- [culpa.split](_autosummary/culpa.split.html.md): Generalised binary splitting: find the items that fail on their own, near the bound.
+- [About this build](about-this-build.html.md): This documentation was built on 2026-12-20 17:38 UTC from commit 9ef8893 on branch main, for culpa 0...
+
+## Optional
+
+- [culpa.md](culpa.md): Complete documentation in a single file.
+
+## Build
+
+- [build_info.json](build_info.json): build provenance (commit, version, tool versions, whether the docs match the package)

@@ -1,0 +1,25 @@
+culpa.split
+===========
+
+.. automodule:: culpa.split
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      ALONE_FROM
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      check_risk
+      split_culprits
+   
+   .. rubric:: Classes
+
+   .. autosummary::
+   
+      Split
+   

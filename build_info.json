@@ -1,0 +1,73 @@
+{
+  "schema_version": 1,
+  "built_at": "2026-12-20T17:38:52Z",
+  "package": {
+    "name": "culpa",
+    "version": "0.0.1",
+    "display_name": "culpa",
+    "source": "pyproject.toml"
+  },
+  "git": {
+    "available": true,
+    "commit": "9ef8893136517550f01149830c2f6516b09f17e6",
+    "short_commit": "9ef8893",
+    "branch": "main",
+    "tags": [],
+    "dirty": false,
+    "remote_url": "https://github.com/i2mint/culpa",
+    "commit_url": "https://github.com/i2mint/culpa/commit/9ef8893136517550f01149830c2f6516b09f17e6",
+    "error": null
+  },
+  "ci": {
+    "provider": "github",
+    "repository": "i2mint/culpa",
+    "sha": "9ef8893136517550f01149830c2f6516b09f17e6",
+    "sha_in_history": true,
+    "ref": "refs/heads/main",
+    "ref_name": "main",
+    "run_id": "50657758617",
+    "run_url": "https://github.com/i2mint/culpa/actions/runs/50657758617",
+    "server_url": "https://github.com"
+  },
+  "tools": {
+    "epythet": "0.2.26",
+    "sphinx": "9.1.1",
+    "docutils": "0.22.4",
+    "python": "3.12.16"
+  },
+  "config": {
+    "theme": "auto",
+    "html_theme": "sphinxawesome_theme",
+    "accent": "#00658b",
+    "mode": "auto",
+    "api_generator": "autosummary",
+    "ignore": [
+      "tests/",
+      "scrap/",
+      "examples/"
+    ],
+    "agent_outputs": true,
+    "aggregates": [
+      "md"
+    ],
+    "ai_artifacts": true,
+    "provenance": true,
+    "docs_dir": "docsrc"
+  },
+  "site": {
+    "modules_documented": 11,
+    "objects_documented": 98
+  },
+  "pypi": {
+    "checked": true,
+    "latest": null,
+    "relation": "unknown",
+    "error": null
+  },
+  "reproduce": "git clone https://github.com/i2mint/culpa && cd culpa\ngit checkout 9ef8893136517550f01149830c2f6516b09f17e6\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
+  "warnings": [],
+  "alignment": {
+    "aligned": true,
+    "notes": []
+  }
+}
