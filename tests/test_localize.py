@@ -1,0 +1,254 @@
+"""Localisation against worlds whose truth is known."""
+
+import pytest
+
+from culpa import Outcome, Verdict, World, localize, tiered, split_culprits
+from culpa.base import as_oracle
+from itertools import combinations
+
+from culpa.plan import big_bang_runs, entropy, funnel
+
+
+@pytest.mark.parametrize("strategy", ["split", "conflicts"])
+@pytest.mark.parametrize("seed", range(25))
+def test_finds_every_culprit_and_keeps_a_passing_set(strategy, seed):
+    w = World.random(60, p=0.06, pair_rate=0.0008, seed=seed)
+    found = localize(w.items, w.oracle, strategy=strategy)
+    assert not found.error
+    assert {next(iter(c)) for c in found.culprits} == set(w.culprits)
+    # The kept set really passes, and nothing outside it was dropped for nothing.
+    assert not w.truly_fails(found.kept)
+    for c in found.interactions:
+        assert any(i <= c for i in w.interactions) or w.truly_fails(c)
+    for item in found.dropped:
+        assert w.truly_fails(found.kept | {item})
+
+
+def test_split_is_near_the_information_bound():
+    n, p = 200, 0.05
+    runs = []
+    for seed in range(30):
+        w = World.random(n, p, seed=seed)
+        localize(w.items, w.oracle, p=p)
+        runs.append(w.runs)
+    mean = sum(runs) / len(runs)
+    assert n * entropy(p) * 0.9 < mean < n * entropy(p) * 1.4
+    assert abs(mean - big_bang_runs(n, p)) / mean < 0.15
+
+
+def test_split_beats_the_conflict_search_when_many_items_are_broken():
+    def mean_runs(strategy):
+        total = 0
+        for seed in range(15):
+            w = World.random(100, p=0.15, seed=seed)
+            localize(w.items, w.oracle, strategy=strategy)
+            total += w.runs
+        return total / 15
+
+    assert mean_runs("split") < 0.6 * mean_runs("conflicts")
+
+
+def test_everything_passes_in_one_run():
+    w = World.random(100, p=0.0, seed=0)
+    found = localize(w.items, w.oracle)
+    assert found.runs == 1 and found.kept == frozenset(w.items) and found.exhausted
+
+
+def test_an_interaction_inside_a_pool_is_not_called_a_culprit():
+    pair = frozenset({"c", "d"})
+    split = split_culprits("abcdefgh", as_oracle(lambda s: not pair <= s), p=0.05)
+    assert split.culprits == []
+    assert split.unexplained and pair <= split.unexplained[0]
+    found = localize("abcdefgh", as_oracle(lambda s: not pair <= s))
+    assert found.culprits == [] and found.interactions == [pair]
+
+
+def test_risky_items_are_tested_alone():
+    seen = []
+
+    def ev(s):
+        seen.append(frozenset(s))
+        return Outcome(frozenset(s), Verdict.FAIL if "x" in s else Verdict.PASS)
+
+    split_culprits(["a", "b", "x", "c"], ev, risk={"x": 0.9})
+    assert seen[0] == frozenset({"x"})
+
+
+def test_known_culprits_cost_nothing():
+    ev = as_oracle(lambda s: "z" not in s)
+    found = localize("abcz", ev, known_culprits=["z"])
+    assert found.runs == 1 and [set(c) for c in found.culprits] == [{"z"}]
+
+
+def test_an_error_stops_and_says_so():
+    def ev(s):
+        if len(s) == 2:
+            return Outcome(frozenset(s), Verdict.ERROR, note="no runner")
+        return Outcome(frozenset(s), Verdict.FAIL if "a" in s else Verdict.PASS)
+
+    found = localize("abcd", ev)
+    assert "no runner" in found.error and not found.exhausted
+
+
+def test_a_budget_stops_with_a_partial_answer():
+    w = World.random(80, p=0.1, seed=3)
+    found = localize(w.items, w.oracle, max_runs=10)
+    assert found.runs <= 10 and not found.exhausted
+
+
+def test_tiered_runs_the_expensive_tier_only_on_survivors():
+    ran = []
+    cheap = as_oracle(lambda s: ran.append("cheap") or "x" not in s)
+    dear = as_oracle(lambda s: ran.append("dear") or "y" not in s)
+    found = localize("abxy", tiered(cheap, dear))
+    assert {next(iter(c)) for c in found.culprits} == {"x", "y"}
+    assert ran.count("dear") < ran.count("cheap")
+
+
+def test_flaky_failures_are_confirmed_before_believed():
+    # A world whose oracle sometimes fails a good set.
+    w = World.random(40, p=0.05, false_fail=0.05, seed=11)
+    found = localize(w.items, w.oracle, confirm=w.oracle, use_cache=True)
+    assert set(w.culprits) <= {next(iter(c)) for c in found.culprits} | set(
+        found.dropped
+    )
+
+
+def test_prerequisites_are_respected():
+    # 'b' needs 'a'; 'a' is broken, so 'b' cannot be kept without it.
+    ev = as_oracle(lambda s: "a" not in s)
+    found = localize("abc", ev, depends_on={"b": "a"}, strategy="conflicts")
+    assert "a" in found.dropped and "b" in found.dropped and "c" in found.kept
+
+
+# --- Regressions from the first adversarial review -------------------------------
+
+
+def test_a_culprit_next_to_an_interaction_is_still_found():
+    pair = {"a", "b"}
+    s = split_culprits(
+        "abcdefgh", as_oracle(lambda x: not (pair <= x or "g" in x)), p=0.01
+    )
+    assert s.culprits == ["g"]
+    assert all(u <= frozenset("abcdefh") for u in s.unexplained)
+
+
+def test_split_confirms_its_culprits_on_a_flaky_oracle():
+    false_culprits = 0
+    for seed in range(200):
+        w = World.random(12, p=0.0, seed=seed, false_fail=0.15)
+        w.culprits = frozenset({w.items[3]})
+        found = localize(w.items, w.oracle, confirm=w.oracle)
+        false_culprits += any(next(iter(c)) != w.items[3] for c in found.culprits)
+    assert false_culprits <= 30  # was 85 of 300 before confirm reached the split
+
+
+def test_confirm_may_be_a_bool_oracle():
+    found = localize("abc", lambda s: "b" not in s, confirm=lambda s: "b" not in s)
+    assert [sorted(c) for c in found.culprits] == [["b"]]
+
+
+def test_an_error_on_the_first_run_costs_one_run():
+    calls = []
+
+    def ev(s):
+        calls.append(s)
+        return Outcome(frozenset(s), Verdict.ERROR, note="runner down")
+
+    found = localize("abcd", ev)
+    assert len(calls) == 1 and found.error == "runner down" and not found.exhausted
+
+
+def test_known_conflicts_outside_the_items_are_ignored():
+    found = localize("ab", lambda s: "b" not in s, known_conflicts=[{"z"}])
+    assert [sorted(c) for c in found.culprits] == [["b"]]
+
+
+def test_a_budget_reports_the_callers_budget():
+    w = World.random(80, p=0.2, seed=5)
+    found = localize(w.items, w.oracle, max_runs=4)
+    assert "max_runs (4)" in found.stopped_because and found.runs <= 4
+    assert not found.exhausted and not found.error
+
+
+def test_risk_must_be_a_probability():
+    with pytest.raises(ValueError, match="probability"):
+        localize("ab", lambda s: True, risk={"a": 12})
+
+
+def test_mixed_id_types_do_not_crash():
+    found = localize([1, "a", 2], lambda s: 2 not in s)
+    assert [sorted(c, key=str) for c in found.culprits] == [[2]]
+
+
+def test_the_plan_never_prefers_a_big_bang_above_the_ceiling():
+    for p in (0.4, 0.6, 0.9, 1.0):
+        assert funnel(200, p).best.name == "one at a time"
+
+
+def _brute_force(items, fails):
+    """Every minimal failing set, by enumeration."""
+    failing = [
+        frozenset(c)
+        for r in range(1, len(items) + 1)
+        for c in combinations(items, r)
+        if fails(frozenset(c))
+    ]
+    return {c for c in failing if not any(o < c for o in failing)}
+
+
+@pytest.mark.parametrize("strategy", ["split", "conflicts"])
+def test_all_conflicts_matches_brute_force(strategy):
+    import random
+
+    for seed in range(60):
+        rng = random.Random(seed)
+        items = [f"x{i}" for i in range(rng.randint(3, 8))]
+        conflicts = [frozenset({i}) for i in items if rng.random() < 0.15]
+        for size in (2, 3):
+            for _ in range(rng.randint(0, 2)):
+                conflicts.append(frozenset(rng.sample(items, size)))
+
+        def fails(s, conflicts=conflicts):
+            return any(c <= s for c in conflicts)
+
+        truth = _brute_force(items, fails)
+        found = localize(
+            items, lambda s: not fails(s), strategy=strategy, all_conflicts=True
+        )
+        assert set(found.conflicts) == truth, (seed, truth, found.conflicts)
+        assert found.conflicts_complete and found.exhausted
+        assert not fails(found.kept)
+        assert all(fails(found.kept | {i}) for i in found.dropped)
+
+
+def test_kept_is_the_cheapest_set_to_drop_when_weighted():
+    # 'a' and 'b' conflict; dropping 'a' costs 10, dropping 'b' costs 1.
+    cost = {"a": 10, "b": 1, "c": 1}
+    for all_conflicts in (False, True):
+        found = localize(
+            "abc",
+            lambda s: not {"a", "b"} <= s,
+            weight=cost.get,
+            all_conflicts=all_conflicts,
+        )
+        assert found.dropped == {"b"}, all_conflicts
+
+
+def test_a_time_budget_is_named_as_such():
+    import time
+
+    def slow(s):
+        time.sleep(0.02)
+        return "x" not in s
+
+    found = localize(
+        [f"i{k}" for k in range(40)] + ["x"], slow, max_runs=1000, max_seconds=0.05
+    )
+    assert "max_seconds" in found.stopped_because
+
+
+def test_a_culprit_refuted_by_confirm_is_reported_as_a_flake():
+    flaky = iter([False, False, False, False, False, True] + [True] * 50)
+    found = localize("ab", lambda s: next(flaky), confirm=lambda s: True)
+    assert found.suspected_flakes
