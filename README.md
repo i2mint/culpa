@@ -13,14 +13,16 @@ No dependencies.
 ```python
 from culpa import localize
 
-def evaluate(subset):            # your expensive oracle: True means the tests pass
+
+def evaluate(subset):  # your expensive oracle: True means the tests pass
     ...
 
+
 found = localize(modules, evaluate)
-found.culprits        # [frozenset({'radar'}), ...]   fail on their own
-found.interactions    # [frozenset({'alerts', 'forecast'})]  fail only together
-found.kept            # the largest set that passed, as a whole
-found.runs            # how many oracle runs it cost
+found.culprits  # [frozenset({'radar'}), ...]   fail on their own
+found.interactions  # [frozenset({'alerts', 'forecast'})]  fail only together
+found.kept  # the largest set that passed, as a whole
+found.runs  # how many oracle runs it cost
 print(found.summary())
 ```
 
@@ -29,9 +31,9 @@ The oracle may return a bool, or any object with a `verdict` (`Verdict.PASS`, `F
 ```python
 from culpa import localize
 
-broken = {'m3', 'm8'}
-found = localize([f'm{i}' for i in range(10)], lambda s: not broken & s)
-sorted(found.dropped)   # ['m3', 'm8']
+broken = {"m3", "m8"}
+found = localize([f"m{i}" for i in range(10)], lambda s: not broken & s)
+sorted(found.dropped)  # ['m3', 'm8']
 ```
 
 ## How many runs it costs
@@ -65,9 +67,11 @@ Validating `n` items in increments of `k` is pooling with pool size `k`: `k = n`
 ```python
 from culpa.plan import funnel, Tier
 
-plan = funnel(500, p=0.3, run_cost=45, tiers=[Tier('compile alone', cost=0.02, catch=0.7)])
+plan = funnel(
+    500, p=0.3, run_cost=45, tiers=[Tier("compile alone", cost=0.02, catch=0.7)]
+)
 print(plan.table())
-plan.best.name   # 'big bang, then localise'
+plan.best.name  # 'big bang, then localise'
 ```
 
 With an adaptive search the pool size barely matters below the ceiling, so the big bang costs about the fewest runs. Increments win when a failing increment can only be localised by testing each member alone, when runs happen in parallel and wall-clock time matters more than run count, or when the blast radius of a failure in production is the real cost. `culpa.sim.World` and `culpa.sim.measure` price any strategy on simulated worlds before you spend real runs.

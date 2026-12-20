@@ -78,7 +78,9 @@ def optimal_nested(N, p):
             qm = q**m
             best = math.inf
             for x in range(1, m):
-                a = q**x * (1 - q ** (m - x)) / (1 - qm)  # P(x-subset negative | set positive)
+                a = (
+                    q**x * (1 - q ** (m - x)) / (1 - qm)
+                )  # P(x-subset negative | set positive)
                 v = a * Hv(m - x, n) + (1 - a) * Hv(x, n + m - x)
                 if v < best:
                     best = v
@@ -256,7 +258,7 @@ def main():
         dp, _ = best_partition(100, lambda k: dorfman_prime_group_total(k, q))
         st, _ = best_partition(100, lambda k: sterrett_group_total(k, q))
         r1 = optimal_nested(100, p)
-        print(f"  p={p}: D'={dp:.3f}  S={st:.3f}  R1={r1:.3f}  H={100*h2(p):.3f}")
+        print(f"  p={p}: D'={dp:.3f}  S={st:.3f}  R1={r1:.3f}  H={100 * h2(p):.3f}")
 
     n = 500
     print(f"\nWorked example, n = {n}")
@@ -266,7 +268,7 @@ def main():
         dorf, dsz = best_partition(n, lambda k: dorfman_group_total(k, q))
         dprime, _ = best_partition(n, lambda k: dorfman_prime_group_total(k, q))
         ster, ssz = best_partition(n, lambda k: sterrett_group_total(k, q))
-        k_samuels = 1 + int(p ** -0.5)
+        k_samuels = 1 + int(p**-0.5)
         li = {s: li_s_stage(p, s) for s in (2, 3, 4, 5, 6)}
         s_li = min(li, key=lambda s: li[s][0])
         r1 = optimal_nested(n, p)
@@ -274,22 +276,35 @@ def main():
         s_al = int(math.log2(m_best))
         print(f"\n p = {p}  (E[d] = {d_bar:g})")
         print(f"  one at a time                 : {n}")
-        print(f"  Dorfman, optimal partition    : {dorf:.1f}  (group sizes {dsz}; Samuels k* in {{{k_samuels},{k_samuels+1}}})")
-        print(f"  Dorfman approx n*2*sqrt(p)    : {n*2*math.sqrt(p):.1f}")
+        print(
+            f"  Dorfman, optimal partition    : {dorf:.1f}  (group sizes {dsz}; Samuels k* in {{{k_samuels},{k_samuels + 1}}})"
+        )
+        print(f"  Dorfman approx n*2*sqrt(p)    : {n * 2 * math.sqrt(p):.1f}")
         print(f"  Dorfman D' optimal partition  : {dprime:.1f}")
         print(f"  Sterrett optimal partition    : {ster:.1f}  (group sizes {ssz})")
         for s in sorted(li):
-            print(f"  Li {s}-stage (infinite pop.)   : {n*li[s][0]:.1f}  k={li[s][1]}")
-        print(f"  Li approx e*n*p*ln(1/p)       : {n*math.e*p*math.log(1/p):.1f}  (best s found: {s_li}; ln(1/p) = {math.log(1/p):.1f})")
-        print(f"  Aldridge BS m=2^s closed form : {n*aldridge_bs_rate(p, s_al):.1f}  (m = {m_best})")
+            print(
+                f"  Li {s}-stage (infinite pop.)   : {n * li[s][0]:.1f}  k={li[s][1]}"
+            )
+        print(
+            f"  Li approx e*n*p*ln(1/p)       : {n * math.e * p * math.log(1 / p):.1f}  (best s found: {s_li}; ln(1/p) = {math.log(1 / p):.1f})"
+        )
+        print(
+            f"  Aldridge BS m=2^s closed form : {n * aldridge_bs_rate(p, s_al):.1f}  (m = {m_best})"
+        )
         print(f"  Aldridge BS m=2^s simulated   : {sim['fixed_m_bs']:.1f}")
         print(f"  Hwang GBS, d known (oracle)   : {sim['gbs_known_d']:.1f}")
         print(f"  repeated BS from whole set    : {sim['repeated_bs']:.1f}")
         print(f"  zig-zag-style, d and p unknown: {sim['zigzag']:.1f}")
         print(f"  optimal nested R1 (exact DP)  : {r1:.1f}")
-        print(f"  lower bound n*h(p)            : {n*h2(p):.1f}")
-        print(f"  log2 C(n, E[d])               : {math.log2(math.comb(n, round(d_bar))):.1f}")
-        e_lb = sum(math.comb(n, d) * p**d * q ** (n - d) * math.log2(math.comb(n, d)) for d in range(n + 1))
+        print(f"  lower bound n*h(p)            : {n * h2(p):.1f}")
+        print(
+            f"  log2 C(n, E[d])               : {math.log2(math.comb(n, round(d_bar))):.1f}"
+        )
+        e_lb = sum(
+            math.comb(n, d) * p**d * q ** (n - d) * math.log2(math.comb(n, d))
+            for d in range(n + 1)
+        )
         print(f"  E_d[log2 C(n,d)] (d known)    : {e_lb:.1f}")
 
 
@@ -320,11 +335,15 @@ def parallel_blocks_bs(n, p, m, reps=4000, seed=1):
 
 def parallel_main():
     n = 500
-    print("\nParallel blocks of m, repeated binary splitting inside each block (n = 500)")
+    print(
+        "\nParallel blocks of m, repeated binary splitting inside each block (n = 500)"
+    )
     for p in (0.005, 0.02, 0.10):
         for m in (8, 16, 32, 64, 128):
             t, r = parallel_blocks_bs(n, p, m)
-            print(f"  p={p:<6} m={m:<4} blocks={math.ceil(n/m):<3} tests={t:6.1f}  rounds={r:5.1f}")
+            print(
+                f"  p={p:<6} m={m:<4} blocks={math.ceil(n / m):<3} tests={t:6.1f}  rounds={r:5.1f}"
+            )
 
 
 if __name__ == "__main__":
