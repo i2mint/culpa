@@ -54,6 +54,9 @@ def picire_shrink(
         background: ItemSet = frozenset(),
     ) -> ItemSet:
         background = frozenset(background)
+        candidates = list(candidates)
+        if not candidates:
+            return frozenset()
 
         def test(config, _content, _config_id):
             verdict = evaluate(background | frozenset(config)).verdict
@@ -61,10 +64,23 @@ def picire_shrink(
 
         options = dict(dd_options)
         if parallel:
-            options["proc_num"] = proc_num if proc_num is not None else options.get("proc_num", 1)
+            if proc_num is not None:
+                options["proc_num"] = proc_num
         dd_class = picire.ParallelDD if parallel else picire.DD
         dd = dd_class(test, cache=picire.CacheRegistry.registry["config"](), **options)
-        return frozenset(dd(list(candidates)))
+        try:
+            return frozenset(dd(candidates))
+        except picire.ReductionError as e:
+            cause = e.__cause__
+            # picire asserts that its start fails; quickxplain hands back the whole
+            # candidate set when it does not (a wrong hint is how this happens), and so do we.
+            if isinstance(cause, AssertionError) and "first configuration" in str(cause):
+                return frozenset(candidates)
+            # Otherwise picire wrapped whatever the test raised (culpa's abort on an
+            # ERROR verdict included): give the caller its own exception back.
+            if cause is not None:
+                raise cause from None
+            raise
 
     shrink.__name__ = "picire_shrink"
     return shrink
