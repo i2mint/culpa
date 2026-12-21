@@ -208,6 +208,16 @@ SHRINKS = {
 }
 
 
+def _register_optional_shrinks() -> None:
+    """Add the optional backends; each imports its third-party package only when used."""
+    from culpa.picire_backend import lazy_picire_shrink
+
+    SHRINKS["picire"] = lazy_picire_shrink
+
+
+_register_optional_shrinks()
+
+
 # --------------------------------------------------------------------------
 # Hitting sets (Reiter's HS-tree, best-first by weight)
 # --------------------------------------------------------------------------
