@@ -114,3 +114,47 @@ def test_parallel_mode_finds_the_same_conflict():
     items, culprit, evaluate = _world(24, 2, 5)
     assert picire_shrink(parallel=True, proc_num=2)(evaluate, items) == culprit
     assert picire_shrink(parallel=True)(evaluate, items) == culprit
+
+
+def test_parallel_mode_never_loses_an_error_next_to_a_failure():
+    """A slow ERROR running beside a quick FAIL must still abort the search (picire drops such errors)."""
+    pytest.importorskip("picire")
+    import time
+
+    from culpa.picire_backend import picire_shrink
+
+    def evaluate(subset):
+        subset = frozenset(subset)
+        if len(subset) == 4:  # the whole start set: fails
+            return Outcome(subset, Verdict.FAIL)
+        if subset == {1, 2}:
+            time.sleep(0.05)
+            return Outcome(subset, Verdict.ERROR)
+        return Outcome(subset, Verdict.FAIL if {3, 4} <= subset else Verdict.PASS)
+
+    for _ in range(5):
+        result = find_maximal_good_sets(
+            [1, 2, 3, 4], evaluate, shrink=picire_shrink(parallel=True, proc_num=4)
+        )
+        assert result.error
+
+
+def test_parallel_default_uses_pictires_worker_count(monkeypatch):
+    pytest.importorskip("picire")
+    import picire
+
+    from culpa.picire_backend import picire_shrink
+
+    seen = {}
+    real = picire.ParallelDD
+
+    def spy(test, **options):
+        seen.update(options)
+        return real(test, **options)
+
+    monkeypatch.setattr(picire, "ParallelDD", spy)
+    items, culprit, evaluate = _world(8, 1, 0)
+    picire_shrink(parallel=True)(evaluate, items)
+    assert "proc_num" not in seen
+    picire_shrink(parallel=True, proc_num=3)(evaluate, items)
+    assert seen["proc_num"] == 3
