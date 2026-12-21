@@ -70,7 +70,9 @@ def picire_shrink(
                 # errors of workers still running when another one reports a failure.
                 raised.append(e)
                 return picire.Outcome.PASS
-            return picire.Outcome.FAIL if verdict is Verdict.FAIL else picire.Outcome.PASS
+            return (
+                picire.Outcome.FAIL if verdict is Verdict.FAIL else picire.Outcome.PASS
+            )
 
         options = dict(dd_options)
         if parallel:
@@ -87,7 +89,9 @@ def picire_shrink(
             # picire asserts that each run starts from a failing configuration;
             # quickxplain hands back the whole candidate set when it does not (a wrong
             # hint is how this happens), and so do we.
-            if isinstance(cause, AssertionError) and "first configuration" in str(cause):
+            if isinstance(cause, AssertionError) and "first configuration" in str(
+                cause
+            ):
                 return frozenset(candidates)
             if cause is not None:
                 raise cause from None
