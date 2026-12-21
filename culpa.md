@@ -1,4 +1,4 @@
-> built 2026-12-20 17:38 UTC from 9ef8893 (main) · culpa 0.0.1. Details: build_info.json
+> built 2026-12-21 19:13 UTC from fcbf8c9 (main) · culpa 0.0.2. Details: build_info.json
 
 # index.html.md
 
@@ -17,14 +17,16 @@ No dependencies.
 ```python
 from culpa import localize
 
-def evaluate(subset):            # your expensive oracle: True means the tests pass
+
+def evaluate(subset):  # your expensive oracle: True means the tests pass
     ...
 
+
 found = localize(modules, evaluate)
-found.culprits        # [frozenset({'radar'}), ...]   fail on their own
-found.interactions    # [frozenset({'alerts', 'forecast'})]  fail only together
-found.kept            # the largest set that passed, as a whole
-found.runs            # how many oracle runs it cost
+found.culprits  # [frozenset({'radar'}), ...]   fail on their own
+found.interactions  # [frozenset({'alerts', 'forecast'})]  fail only together
+found.kept  # the largest set that passed, as a whole
+found.runs  # how many oracle runs it cost
 print(found.summary())
 ```
 
@@ -33,9 +35,9 @@ The oracle may return a bool, or any object with a `verdict` (`Verdict.PASS`, `F
 ```python
 from culpa import localize
 
-broken = {'m3', 'm8'}
-found = localize([f'm{i}' for i in range(10)], lambda s: not broken & s)
-sorted(found.dropped)   # ['m3', 'm8']
+broken = {"m3", "m8"}
+found = localize([f"m{i}" for i in range(10)], lambda s: not broken & s)
+sorted(found.dropped)  # ['m3', 'm8']
 ```
 
 ## How many runs it costs
@@ -69,9 +71,11 @@ Validating `n` items in increments of `k` is pooling with pool size `k`: `k = n`
 ```python
 from culpa.plan import funnel, Tier
 
-plan = funnel(500, p=0.3, run_cost=45, tiers=[Tier('compile alone', cost=0.02, catch=0.7)])
+plan = funnel(
+    500, p=0.3, run_cost=45, tiers=[Tier("compile alone", cost=0.02, catch=0.7)]
+)
 print(plan.table())
-plan.best.name   # 'big bang, then localise'
+plan.best.name  # 'big bang, then localise'
 ```
 
 With an adaptive search the pool size barely matters below the ceiling, so the big bang costs about the fewest runs. Increments win when a failing increment can only be localised by testing each member alone, when runs happen in parallel and wall-clock time matters more than run count, or when the blast radius of a failure in production is the real cost. `culpa.sim.World` and `culpa.sim.measure` price any strategy on simulated worlds before you spend real runs.
@@ -127,17 +131,18 @@ splitting, near the information bound) followed by conflict shrinking
 
 ### Modules
 
-| [`base`](_autosummary/culpa.base.html.md#module-culpa.base)                                           | The vocabulary: items, sets of items, verdicts, and what an oracle returns.          |
-|-------------------------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------|
-| [`batching`](_autosummary/culpa.batching.html.md#module-culpa.batching)                                   | How many changes to search together, given how often integration fails.              |
-| [`cost`](_autosummary/culpa.cost.html.md#module-culpa.cost)                                           | What an evaluation costs — per validation tier, and per change.                      |
-| [`localize`](_autosummary/culpa.localize.html.md#culpa.localize)(items, evaluate, \*[, strategy, p, ...]) | Test all `items` together; when that fails, find the culprits and interactions.      |
-| [`plan`](_autosummary/culpa.plan.html.md#module-culpa.plan)                                           | How many runs a localisation will cost, and how big each increment should be.        |
-| [`prereq`](_autosummary/culpa.prereq.html.md#module-culpa.prereq)                                       | Stacked changes: when the candidates are not independent.                            |
-| [`search`](_autosummary/culpa.search.html.md#module-culpa.search)                                       | The search: from expensive yes/no evaluations to maximal good sets.                  |
-| [`sim`](_autosummary/culpa.sim.html.md#module-culpa.sim)                                             | Simulated worlds: known culprits, interactions and flakes, to measure a strategy.    |
-| [`spectrum`](_autosummary/culpa.spectrum.html.md#module-culpa.spectrum)                                   | Read one big run of many scenarios as many tests at once.                            |
-| [`split`](_autosummary/culpa.split.html.md#module-culpa.split)                                         | Generalised binary splitting: find the items that fail on their own, near the bound. |
+| [`base`](_autosummary/culpa.base.html.md#module-culpa.base)                                           | The vocabulary: items, sets of items, verdicts, and what an oracle returns.                          |
+|-------------------------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------|
+| [`batching`](_autosummary/culpa.batching.html.md#module-culpa.batching)                                   | How many changes to search together, given how often integration fails.                              |
+| [`cost`](_autosummary/culpa.cost.html.md#module-culpa.cost)                                           | What an evaluation costs — per validation tier, and per change.                                      |
+| [`localize`](_autosummary/culpa.localize.html.md#culpa.localize)(items, evaluate, \*[, strategy, p, ...]) | Test all `items` together; when that fails, find the culprits and interactions.                      |
+| [`picire_backend`](_autosummary/culpa.picire_backend.html.md#module-culpa.picire_backend)                       | An optional `shrink=` backend: delta debugging by [picire](https://github.com/renatahodovan/picire). |
+| [`plan`](_autosummary/culpa.plan.html.md#module-culpa.plan)                                           | How many runs a localisation will cost, and how big each increment should be.                        |
+| [`prereq`](_autosummary/culpa.prereq.html.md#module-culpa.prereq)                                       | Stacked changes: when the candidates are not independent.                                            |
+| [`search`](_autosummary/culpa.search.html.md#module-culpa.search)                                       | The search: from expensive yes/no evaluations to maximal good sets.                                  |
+| [`sim`](_autosummary/culpa.sim.html.md#module-culpa.sim)                                             | Simulated worlds: known culprits, interactions and flakes, to measure a strategy.                    |
+| [`spectrum`](_autosummary/culpa.spectrum.html.md#module-culpa.spectrum)                                   | Read one big run of many scenarios as many tests at once.                                            |
+| [`split`](_autosummary/culpa.split.html.md#module-culpa.split)                                         | Generalised binary splitting: find the items that fail on their own, near the bound.                 |
 
 
 # _autosummary/culpa.base.html.md
@@ -756,6 +761,55 @@ Test all `items` together; when that fails, find the culprits and interactions.
   A `Localization`.
 
 
+# _autosummary/culpa.picire_backend.html.md
+
+# culpa.picire_backend
+
+An optional `shrink=` backend: delta debugging by [picire](https://github.com/renatahodovan/picire).
+
+Install with `pip install culpa[picire]`. Nothing here imports picire until a shrink is
+built, so culpa itself keeps no dependencies. Pick it by name (`shrink="picire"` through
+[`culpa.search.SHRINKS`](_autosummary/culpa.search.html.md#culpa.search.SHRINKS)) or build it with options:
+
+```default
+from culpa.picire_backend import picire_shrink
+find_maximal_good_sets(items, evaluate, shrink=picire_shrink(parallel=True, proc_num=4))
+```
+
+picire’s ddmin is 1-minimal like culpa’s own shrinks, but it needs about twice as many
+evaluations as [`culpa.search.quickxplain()`](_autosummary/culpa.search.html.md#culpa.search.quickxplain) when run one at a time (measured on random
+32-item worlds: 16.7 runs against 8.1). It pays only when evaluations can run in parallel
+and wall-clock time matters more than the number of runs. `parallel=True` uses *threads*,
+so `evaluate` must be thread-safe, and the search’s own counters (evaluation count,
+budget) are not locked: treat the parallel mode as experimental until culpa guards them.
+
+### Functions
+
+| [`lazy_picire_shrink`](_autosummary/culpa.picire_backend.html.md#culpa.picire_backend.lazy_picire_shrink)(evaluate, candidates, \*)   | The default-options picire shrink, importing picire on first use (the `SHRINKS['picire']` entry).   |
+|-------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------|
+| [`picire_shrink`](_autosummary/culpa.picire_backend.html.md#culpa.picire_backend.picire_shrink)(\*[, parallel, proc_num])        | A culpa `shrink` function that runs picire's delta debugging.                                       |
+
+### culpa.picire_backend.lazy_picire_shrink(evaluate, candidates, `*`, background=frozenset({}))
+
+The default-options picire shrink, importing picire on first use (the `SHRINKS['picire']` entry).
+
+* **Return type:**
+  [`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)
+
+### culpa.picire_backend.picire_shrink(`*`, parallel=False, proc_num=None, \*\*dd_options)
+
+A culpa `shrink` function that runs picire’s delta debugging.
+
+* **Parameters:**
+  * **parallel** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – Use `picire.ParallelDD` (threads; `evaluate` must be thread-safe).
+  * **proc_num** ([`int`](https://docs.python.org/3/builtins/functions.html#int) | [`None`](https://docs.python.org/3/builtins/constants.html#None)) – Worker count for the parallel mode (picire’s default when `None`).
+  * **\*\*dd_options** ([`Any`](https://docs.python.org/3/library/typing.html#typing.Any)) – Passed to picire’s `DD` / `ParallelDD` constructor.
+* **Return type:**
+  [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[`...`](https://docs.python.org/3/builtins/constants.html#Ellipsis), [`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]
+
+Raises `ImportError` with the install hint when picire is missing.
+
+
 # _autosummary/culpa.plan.html.md
 
 # culpa.plan
@@ -1203,7 +1257,7 @@ docstrings below still cite as the record of why each choice was made.
 | [`SearchState`](_autosummary/culpa.search.html.md#culpa.search.SearchState)([conflicts, maximal_good_sets, ...])   | Everything the search accumulated.   |
 |-----------------------------------------------------------------------------------------------------|--------------------------------------|
 
-### culpa.search.SHRINKS *= {'halve': <function halve_first>, 'linear': <function shrink_linear>, 'quickxplain': <function quickxplain>}*
+### culpa.search.SHRINKS *= {'halve': <function halve_first>, 'linear': <function shrink_linear>, 'picire': <function lazy_picire_shrink>, 'quickxplain': <function quickxplain>}*
 
 The conflict-shrinking strategies, by the name a CLI or a config gives them.
 
@@ -1836,7 +1890,7 @@ A culprit next to an interaction is still found:
 
 # About this build
 
-This documentation was built on **2026-12-20 17:38 UTC** from commit 9ef8893 on branch main, for **culpa 0.0.1** (from pyproject.toml).
+This documentation was built on **2026-12-21 19:13 UTC** from commit fcbf8c9 on branch main, for **culpa 0.0.2** (from pyproject.toml).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -1845,7 +1899,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 9ef8893136517550f01149830c2f6516b09f17e6 |
+| Commit              | fcbf8c9a21a01372cf1cc7b763362c9622687ebb |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -1856,9 +1910,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | i2mint/culpa                                                                  |
-| Run          | 50657758617                                                                   |
+| Run          | 50877588417                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | 9ef8893136517550f01149830c2f6516b09f17e6 (in the history of the built commit) |
+| Event commit | fcbf8c9a21a01372cf1cc7b763362c9622687ebb (in the history of the built commit) |
 
 ## Tools
 
@@ -1883,13 +1937,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-culpa is not on PyPI.
+Latest release: 0.0.2, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/culpa && cd culpa
-git checkout 9ef8893136517550f01149830c2f6516b09f17e6
+git checkout fcbf8c9a21a01372cf1cc7b763362c9622687ebb
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

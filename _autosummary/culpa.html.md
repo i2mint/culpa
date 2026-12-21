@@ -25,14 +25,15 @@ splitting, near the information bound) followed by conflict shrinking
 
 ### Modules
 
-| [`base`](culpa.base.html.md#module-culpa.base)                                           | The vocabulary: items, sets of items, verdicts, and what an oracle returns.          |
-|-------------------------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------|
-| [`batching`](culpa.batching.html.md#module-culpa.batching)                                   | How many changes to search together, given how often integration fails.              |
-| [`cost`](culpa.cost.html.md#module-culpa.cost)                                           | What an evaluation costs — per validation tier, and per change.                      |
-| [`localize`](culpa.localize.html.md#culpa.localize)(items, evaluate, \*[, strategy, p, ...]) | Test all `items` together; when that fails, find the culprits and interactions.      |
-| [`plan`](culpa.plan.html.md#module-culpa.plan)                                           | How many runs a localisation will cost, and how big each increment should be.        |
-| [`prereq`](culpa.prereq.html.md#module-culpa.prereq)                                       | Stacked changes: when the candidates are not independent.                            |
-| [`search`](culpa.search.html.md#module-culpa.search)                                       | The search: from expensive yes/no evaluations to maximal good sets.                  |
-| [`sim`](culpa.sim.html.md#module-culpa.sim)                                             | Simulated worlds: known culprits, interactions and flakes, to measure a strategy.    |
-| [`spectrum`](culpa.spectrum.html.md#module-culpa.spectrum)                                   | Read one big run of many scenarios as many tests at once.                            |
-| [`split`](culpa.split.html.md#module-culpa.split)                                         | Generalised binary splitting: find the items that fail on their own, near the bound. |
+| [`base`](culpa.base.html.md#module-culpa.base)                                           | The vocabulary: items, sets of items, verdicts, and what an oracle returns.                          |
+|-------------------------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------|
+| [`batching`](culpa.batching.html.md#module-culpa.batching)                                   | How many changes to search together, given how often integration fails.                              |
+| [`cost`](culpa.cost.html.md#module-culpa.cost)                                           | What an evaluation costs — per validation tier, and per change.                                      |
+| [`localize`](culpa.localize.html.md#culpa.localize)(items, evaluate, \*[, strategy, p, ...]) | Test all `items` together; when that fails, find the culprits and interactions.                      |
+| [`picire_backend`](culpa.picire_backend.html.md#module-culpa.picire_backend)                       | An optional `shrink=` backend: delta debugging by [picire](https://github.com/renatahodovan/picire). |
+| [`plan`](culpa.plan.html.md#module-culpa.plan)                                           | How many runs a localisation will cost, and how big each increment should be.                        |
+| [`prereq`](culpa.prereq.html.md#module-culpa.prereq)                                       | Stacked changes: when the candidates are not independent.                                            |
+| [`search`](culpa.search.html.md#module-culpa.search)                                       | The search: from expensive yes/no evaluations to maximal good sets.                                  |
+| [`sim`](culpa.sim.html.md#module-culpa.sim)                                             | Simulated worlds: known culprits, interactions and flakes, to measure a strategy.                    |
+| [`spectrum`](culpa.spectrum.html.md#module-culpa.spectrum)                                   | Read one big run of many scenarios as many tests at once.                                            |
+| [`split`](culpa.split.html.md#module-culpa.split)                                         | Generalised binary splitting: find the items that fail on their own, near the bound.                 |

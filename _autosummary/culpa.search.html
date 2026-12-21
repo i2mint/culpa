@@ -88,6 +88,7 @@
 <li class="toctree-l3"><a class="reference internal" href="culpa.batching.html">culpa.batching</a></li>
 <li class="toctree-l3"><a class="reference internal" href="culpa.cost.html">culpa.cost</a></li>
 <li class="toctree-l3"><a class="reference internal" href="culpa.localize.html">culpa.localize</a></li>
+<li class="toctree-l3"><a class="reference internal" href="culpa.picire_backend.html">culpa.picire_backend</a></li>
 <li class="toctree-l3"><a class="reference internal" href="culpa.plan.html">culpa.plan</a></li>
 <li class="toctree-l3"><a class="reference internal" href="culpa.prereq.html">culpa.prereq</a></li>
 <li class="toctree-l3 current"><a class="current reference internal" href="#">culpa.search</a></li>
@@ -192,7 +193,7 @@ docstrings below still cite as the record of why each choice was made.</p>
 </table>
 <dl class="py data">
 <dt class="sig sig-object py" id="culpa.search.SHRINKS">
-<span class="sig-prename descclassname"><span class="pre">culpa.search.</span></span><span class="sig-name descname"><span class="pre">SHRINKS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">{'halve':</span> <span class="pre">&lt;function</span> <span class="pre">halve_first&gt;,</span> <span class="pre">'linear':</span> <span class="pre">&lt;function</span> <span class="pre">shrink_linear&gt;,</span> <span class="pre">'quickxplain':</span> <span class="pre">&lt;function</span> <span class="pre">quickxplain&gt;}</span></span><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#culpa.search.SHRINKS" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#culpa.search.SHRINKS'">¶</a></dt>
+<span class="sig-prename descclassname"><span class="pre">culpa.search.</span></span><span class="sig-name descname"><span class="pre">SHRINKS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">{'halve':</span> <span class="pre">&lt;function</span> <span class="pre">halve_first&gt;,</span> <span class="pre">'linear':</span> <span class="pre">&lt;function</span> <span class="pre">shrink_linear&gt;,</span> <span class="pre">'picire':</span> <span class="pre">&lt;function</span> <span class="pre">lazy_picire_shrink&gt;,</span> <span class="pre">'quickxplain':</span> <span class="pre">&lt;function</span> <span class="pre">quickxplain&gt;}</span></span><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#culpa.search.SHRINKS" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#culpa.search.SHRINKS'">¶</a></dt>
 <dd><p>The conflict-shrinking strategies, by the name a CLI or a config gives them.</p>
 </dd></dl>
 <dl class="py class">
@@ -527,7 +528,7 @@ is not actually slower.</p>
 </div>
 </footer>
 </div>
-<script src="../_static/documentation_options.js?v=d45e8c67"></script>
+<script src="../_static/documentation_options.js?v=e3a6060d"></script>
 <script src="../_static/doctools.js?v=fd6eb6e6"></script>
 <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

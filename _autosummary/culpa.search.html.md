@@ -45,7 +45,7 @@ docstrings below still cite as the record of why each choice was made.
 | [`SearchState`](#culpa.search.SearchState)([conflicts, maximal_good_sets, ...])   | Everything the search accumulated.   |
 |-----------------------------------------------------------------------------------------------------|--------------------------------------|
 
-### culpa.search.SHRINKS *= {'halve': <function halve_first>, 'linear': <function shrink_linear>, 'quickxplain': <function quickxplain>}*
+### culpa.search.SHRINKS *= {'halve': <function halve_first>, 'linear': <function shrink_linear>, 'picire': <function lazy_picire_shrink>, 'quickxplain': <function quickxplain>}*
 
 The conflict-shrinking strategies, by the name a CLI or a config gives them.
 

@@ -11,13 +11,14 @@
 - [culpa.batching](_autosummary/culpa.batching.html.md): How many changes to search together, given how often integration fails.
 - [culpa.cost](_autosummary/culpa.cost.html.md): What an evaluation costs — per validation tier, and per change.
 - [culpa.localize](_autosummary/culpa.localize.html.md): Test all items together; when that fails, find the culprits and interactions.
+- [culpa.picire_backend](_autosummary/culpa.picire_backend.html.md): An optional shrink= backend: delta debugging by picire.
 - [culpa.plan](_autosummary/culpa.plan.html.md): How many runs a localisation will cost, and how big each increment should be.
 - [culpa.prereq](_autosummary/culpa.prereq.html.md): Stacked changes: when the candidates are not independent.
 - [culpa.search](_autosummary/culpa.search.html.md): The search: from expensive yes/no evaluations to maximal good sets.
 - [culpa.sim](_autosummary/culpa.sim.html.md): Simulated worlds: known culprits, interactions and flakes, to measure a strategy.
 - [culpa.spectrum](_autosummary/culpa.spectrum.html.md): Read one big run of many scenarios as many tests at once.
 - [culpa.split](_autosummary/culpa.split.html.md): Generalised binary splitting: find the items that fail on their own, near the bound.
-- [About this build](about-this-build.html.md): This documentation was built on 2026-12-20 17:38 UTC from commit 9ef8893 on branch main, for culpa 0...
+- [About this build](about-this-build.html.md): This documentation was built on 2026-12-21 19:13 UTC from commit fcbf8c9 on branch main, for culpa 0...
 
 ## Optional
 

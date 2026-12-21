@@ -1,0 +1,13 @@
+culpa.picire\_backend
+=====================
+
+.. automodule:: culpa.picire_backend
+
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      lazy_picire_shrink
+      picire_shrink
+   
