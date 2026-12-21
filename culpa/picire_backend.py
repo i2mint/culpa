@@ -1,0 +1,77 @@
+"""An optional ``shrink=`` backend: delta debugging by `picire <https://github.com/renatahodovan/picire>`_.
+
+Install with ``pip install culpa[picire]``. Nothing here imports picire until a shrink is
+built, so culpa itself keeps no dependencies. Pick it by name (``shrink="picire"`` through
+:data:`culpa.search.SHRINKS`) or build it with options::
+
+    from culpa.picire_backend import picire_shrink
+    find_maximal_good_sets(items, evaluate, shrink=picire_shrink(parallel=True, proc_num=4))
+
+picire's ddmin is 1-minimal like culpa's own shrinks, but it needs about twice as many
+evaluations as :func:`culpa.search.quickxplain` when run one at a time (measured on random
+32-item worlds: 16.7 runs against 8.1). It pays only when evaluations can run in parallel
+and wall-clock time matters more than the number of runs. ``parallel=True`` uses *threads*,
+so ``evaluate`` must be thread-safe, and the speculative runs it wastes are counted by the
+search like any other.
+"""
+
+from __future__ import annotations
+
+from typing import Any, Callable, Sequence
+
+from culpa.base import Item, ItemSet, Verdict
+from culpa.search import Evaluate
+
+INSTALL_HINT = "the picire backend needs picire: pip install 'culpa[picire]'"
+
+
+def _import_picire():
+    try:
+        import picire
+    except ImportError as e:  # pragma: no cover - exercised by monkeypatching
+        raise ImportError(INSTALL_HINT) from e
+    return picire
+
+
+def picire_shrink(
+    *, parallel: bool = False, proc_num: int | None = None, **dd_options: Any
+) -> Callable[..., ItemSet]:
+    """A culpa ``shrink`` function that runs picire's delta debugging.
+
+    Args:
+        parallel: Use ``picire.ParallelDD`` (threads; ``evaluate`` must be thread-safe).
+        proc_num: Worker count for the parallel mode (picire's default when ``None``).
+        **dd_options: Passed to picire's ``DD`` / ``ParallelDD`` constructor.
+
+    Raises ``ImportError`` with the install hint when picire is missing.
+    """
+    picire = _import_picire()
+
+    def shrink(
+        evaluate: Evaluate,
+        candidates: Sequence[Item],
+        *,
+        background: ItemSet = frozenset(),
+    ) -> ItemSet:
+        background = frozenset(background)
+
+        def test(config, _content, _config_id):
+            verdict = evaluate(background | frozenset(config)).verdict
+            return picire.Outcome.FAIL if verdict is Verdict.FAIL else picire.Outcome.PASS
+
+        options = dict(dd_options)
+        if parallel:
+            options["proc_num"] = proc_num if proc_num is not None else options.get("proc_num", 1)
+        dd_class = picire.ParallelDD if parallel else picire.DD
+        dd = dd_class(test, cache=picire.CacheRegistry.registry["config"](), **options)
+        return frozenset(dd(list(candidates)))
+
+    shrink.__name__ = "picire_shrink"
+    return shrink
+
+
+def lazy_picire_shrink(
+    evaluate: Evaluate, candidates: Sequence[Item], *, background: ItemSet = frozenset()
+) -> ItemSet:
+    """The default-options picire shrink, importing picire on first use (the ``SHRINKS['picire']`` entry)."""
+    return picire_shrink()(evaluate, candidates, background=background)

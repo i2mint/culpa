@@ -46,7 +46,11 @@ Repository = "https://github.com/i2mint/culpa"
 Documentation = "https://i2mint.github.io/culpa"
 
 [project.optional-dependencies]
+picire = [
+    "picire>=26.11",
+]
 dev = [
+    "picire>=26.11",
     "pytest>=7.0",
     "pytest-cov>=4.0",
     "ruff>=0.1.0",
