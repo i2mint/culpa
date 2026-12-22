@@ -33,6 +33,7 @@ from typing import (
     Optional,
     Sequence,
     Set,
+    Tuple,
 )
 
 from culpa.base import (
@@ -45,7 +46,8 @@ from culpa.base import (
     runs_of,
     set_key,
 )
-from culpa.hitting import HittingSets, minimal_hitting_sets  # noqa: F401 (re-exported)
+from culpa.hitting import MAX_CHECKS, HittingSets
+from culpa.hitting import minimal_hitting_sets  # noqa: F401 (re-exported)
 from culpa.prereq import (
     Dependencies,
     close_down,
@@ -249,9 +251,11 @@ class SearchState:
     #: False when the search stopped before it knew whether its last good set could
     #: still grow (possible with ``depends_on`` only).
     maximality_proven: bool = True
-    #: False when so many conflicts overlap that the ways to resolve them were no longer
-    #: tried cheapest first (:mod:`culpa.hitting`): the sets found are maximal, but
-    #: another may drop less. True again once every way was tried (``exhausted``).
+    #: Whether no other good set can drop less than the cheapest one found. False when so
+    #: many conflicts overlap that the ways to resolve them were no longer tried cheapest
+    #: first (``max_checks``), or when prerequisites (``depends_on``) made the last set
+    #: found drop more than its conflicts ask for. True once every way was tried
+    #: (``exhausted``).
     cheapest_proven: bool = True
     stopped_because: str = ""
     #: Set when an evaluation could not be performed at all. The results below
@@ -281,6 +285,7 @@ def find_maximal_good_sets(
     max_evaluations: Optional[int] = None,
     max_seconds: Optional[float] = None,
     max_sets: Optional[int] = None,
+    max_checks: Optional[int] = MAX_CHECKS,
     shrink: Callable[..., ItemSet] = quickxplain,
     suspects: Optional[Callable[[Outcome, ItemSet], ItemSet]] = None,
     narrow: Optional[Callable[[Outcome, ItemSet], Optional[Evaluate]]] = None,
@@ -305,6 +310,9 @@ def find_maximal_good_sets(
         max_evaluations, max_seconds, max_sets: Budgets. Whichever trips first
             stops the search; partial results are always returned. Seconds are also
             looked at while choosing the next set to run, never during a run.
+        max_checks: Work the whole search may spend on comparing ways to resolve the
+            conflicts, to try the cheapest first (:mod:`culpa.hitting`); past it, a cheap
+            one is tried and ``cheapest_proven`` is ``False``. ``None``: no limit.
         shrink: Conflict-minimization strategy (:func:`quickxplain` by default).
         suspects: ``(failed evaluation, the set) -> the changes it implicates``.
             Lets the search shrink within the implicated changes instead of
@@ -615,33 +623,45 @@ def find_maximal_good_sets(
 
     def check_time() -> None:
         if max_seconds is not None and time.time() - started >= max_seconds:
-            raise _OutOfTime
+            raise _OutOfTime(f"max_seconds ({max_seconds}) reached")
 
     # Complements of minimal hitting sets are the only candidates worth trying.
     # The conflict list grows as we go, so the enumeration is restarted each
     # time it changes; `tried` keeps the restarts from re-proposing old ideas.
     tried: Set[ItemSet] = set()
     hitting_sets, hitting = None, []  # the enumeration, and the conflicts it hits
+    checks = 0  # spent on the enumerations before this one
     while True:
         reason = budget_exceeded()
         if reason:
             state.stopped_because = reason
             break
-        if hitting_sets is None or hitting != state.conflicts:
-            hitting = list(state.conflicts)
-            hitting_sets = HittingSets(hitting, weight=weight, on_step=check_time)
         try:
-            candidate = _next_candidate(
+            if hitting_sets is None or hitting != state.conflicts:
+                hitting = list(state.conflicts)
+                checks += hitting_sets.checks if hitting_sets else 0
+                hitting_sets = HittingSets(
+                    hitting,
+                    weight=weight,
+                    max_checks=_checks_left(max_checks, checks),
+                    on_step=check_time,
+                )
+            candidate, dropped = _next_candidate(
                 hitting_sets, all_changes, state, tried, parents
             )
-        except _OutOfTime:
-            continue  # the budget says so, at the top of the loop
+        except _OutOfTime as stop:
+            state.stopped_because = str(stop)
+            break
         if candidate is None:
             state.exhausted = state.cheapest_proven = True  # nothing left untried
             state.stopped_because = "search space exhausted"
             break
         tried.add(candidate)
-        state.cheapest_proven = hitting_sets.in_order
+        # What comes later costs at least `dropped`: more proves nothing when
+        # prerequisites made this candidate drop more than that.
+        state.cheapest_proven = (
+            hitting_sets.in_order and candidate == all_changes - dropped
+        )
         try:
             result = counted_evaluate(candidate)
             if result.verdict is Verdict.PASS:
@@ -735,8 +755,9 @@ def _next_candidate(
     state: SearchState,
     tried: Set[ItemSet],
     parents: Dependencies,
-) -> Optional[ItemSet]:
-    """The next not-yet-tried complement of a minimal hitting set, cheapest first.
+) -> Tuple[Optional[ItemSet], ItemSet]:
+    """The next not-yet-tried complement of a minimal hitting set, cheapest first, and
+    that hitting set; ``None`` instead of the complement when there is no other.
 
     With stacked changes the complement is additionally narrowed to its largest
     downward-closed subset: dropping a change means dropping everything built on
@@ -750,8 +771,18 @@ def _next_candidate(
             continue
         if any(candidate <= good for good in state.maximal_good_sets):
             continue
-        return candidate
-    return None
+        return candidate, hitting_set
+    return None, frozenset()
+
+
+def _checks_left(total: Optional[int], spent: int) -> Optional[int]:
+    """What one more enumeration may spend of the search's ``total`` checks: the rest, or a
+    hundredth of it when little is left, so that small groups of conflicts keep their order.
+
+    >>> _checks_left(1000, 300), _checks_left(1000, 5000), _checks_left(None, 5000)
+    (700, 10, None)
+    """
+    return None if total is None else max(total - spent, total // 100)
 
 
 def _grow_within_known(

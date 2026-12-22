@@ -12,7 +12,8 @@ worst case. Three things keep it usable (i2mint/culpa#10):
   least that the conflicts they leave must still cost, so few of them are opened.
 - **A limit.** After ``max_checks`` of work on one component, the *order* is given
   up, not the enumeration: a greedy hitting set comes first, then all the others depth
-  first, which needs almost no memory. :attr:`HittingSets.in_order` turns ``False``.
+  first, which opens nothing it does not need. :attr:`HittingSets.in_order` turns
+  ``False``.
 """
 
 from __future__ import annotations
@@ -24,8 +25,8 @@ from typing import Callable, Dict, Iterable, Iterator, List, Optional, Sequence,
 from culpa.base import Item, ItemSet, set_key
 
 #: Work spent on one component before cheapest-first is given up, counted in conflicts
-#: checked against a partial set: under a second, and a few megabytes.
-MAX_CHECKS = 500_000
+#: checked against a partial set: about a second, and some tens of megabytes.
+MAX_CHECKS = 5_000_000
 
 
 def minimal_hitting_sets(
@@ -33,7 +34,7 @@ def minimal_hitting_sets(
     *,
     weight: Optional[Callable[[Item], float]] = None,
     limit: Optional[int] = None,
-    max_checks: Optional[int] = MAX_CHECKS,
+    max_checks: Optional[int] = None,
 ) -> Iterator[ItemSet]:
     """Yield each minimal hitting set of ``conflicts``, cheapest total weight first.
 
@@ -46,7 +47,9 @@ def minimal_hitting_sets(
         weight: ``item -> cost of having it in the hitting set``, 0 or more (default 1).
         limit: Stop after this many.
         max_checks: Work allowed per group of overlapping conflicts before the order is
-            given up; ``None`` never gives it up. :class:`HittingSets` says whether it was.
+            given up. ``None`` (default) never gives it up, however long it takes: the
+            first answer is the cheapest. With a limit, use :class:`HittingSets`, which
+            says whether the order still holds.
 
     >>> hs = minimal_hitting_sets([frozenset({'a', 'b'}), frozenset({'b', 'c'})])
     >>> [sorted(h) for h in itertools.islice(hs, 3)]
@@ -61,7 +64,8 @@ class HittingSets:
     """The minimal hitting sets of ``conflicts``, one at a time: an iterator.
 
     ``on_step()`` is called at each step of the work, which can be long between two
-    answers: raise in it to stop (a time budget). The other arguments are those of
+    answers: raise in it to stop (a time budget); the iterator is then spent, and ends
+    without having given every answer. The other arguments are those of
     :func:`minimal_hitting_sets`.
 
     >>> pairs = [frozenset(p) for p in ('ab', 'bc', 'xy')]
@@ -87,14 +91,17 @@ class HittingSets:
         #: False once a component went past ``max_checks``: what was yielded since then
         #: may cost more than what is still to come.
         self.in_order = True
+        #: Work done so far, in the unit of ``max_checks``, over all components.
+        self.checks = 0
         self._on_step = on_step
         self._max_checks = max_checks
         weight = weight or (lambda _: 1.0)
-        streams = [
-            _Replay(self._of_component(component, weight))
-            for component in _components(conflicts)
-        ]
-        self._answers = self._combined(streams)
+        self._answers = self._combined(
+            [
+                self._of_component(component, weight)
+                for component in _components(conflicts, on_step=on_step)
+            ]
+        )
 
     def __iter__(self) -> Iterator[ItemSet]:
         return self
@@ -102,28 +109,53 @@ class HittingSets:
     def __next__(self) -> ItemSet:
         return next(self._answers)
 
-    def _combined(self, streams: Sequence["_Replay"]) -> Iterator[ItemSet]:
-        """One answer from each stream, in every combination, cheapest total first.
+    def _combined(
+        self, components: Sequence[Iterator[Tuple[float, ItemSet]]]
+    ) -> Iterator[ItemSet]:
+        """One answer from each component, in every combination, cheapest total first.
 
-        A combination is the tuple of the ranks taken. It is reached from one other only
-        (its last non-zero rank, less one), so none comes twice.
+        A combination is written as its components that are not at their first answer:
+        ``((component, rank), ...)``. With the components sorted by what their second
+        answer adds, each combination is reached from exactly one other, no dearer than
+        it, and leads to three at most: so few are held, and none comes twice.
         """
+        if len(components) == 1:  # nothing to combine, nothing to keep
+            yield from (found for _, found in components[0])
+            return
+        streams = [_Replay(answers) for answers in components]
+        yield frozenset().union(*(stream[0][1] for stream in streams))
+        several = []
+        for stream in streams:
+            self._on_step()
+            if stream.has(1):
+                several.append(stream)
+        several.sort(key=lambda stream: stream[1][0] - stream[0][0])
+        fixed = [stream[0] for stream in streams if not stream.has(1)]
+        base = frozenset().union(*(found for _, found in fixed))
+        spent = sum(cost for cost, _ in fixed)
 
-        def total(ranks: Tuple[int, ...]) -> float:
-            return sum(stream[rank][0] for stream, rank in zip(streams, ranks))
+        def picked(combination) -> List[Tuple[float, ItemSet]]:
+            ranks = dict(combination)
+            return [stream[ranks.get(k, 0)] for k, stream in enumerate(several)]
+
+        def entry(combination) -> tuple:
+            total = spent + sum(cost for cost, _ in picked(combination))
+            return total, next(counter), combination
 
         counter = itertools.count()
-        start = (0,) * len(streams)
-        heap = [(total(start), next(counter), start)]
+        heap = [entry(((0, 1),))] if several else []
         while heap:
-            _, _, ranks = heapq.heappop(heap)
-            yield frozenset().union(*(s[r][1] for s, r in zip(streams, ranks)))
-            last = max((k for k, rank in enumerate(ranks) if rank), default=0)
-            for k in range(last, len(streams)):
-                self._on_step()
-                if streams[k].has(ranks[k] + 1):
-                    more = ranks[:k] + (ranks[k] + 1,) + ranks[k + 1 :]
-                    heapq.heappush(heap, (total(more), next(counter), more))
+            self._on_step()
+            _, _, combination = heapq.heappop(heap)
+            yield base.union(*(found for _, found in picked(combination)))
+            *before, (k, rank) = combination
+            before = tuple(before)
+            if several[k].has(rank + 1):
+                heapq.heappush(heap, entry(before + ((k, rank + 1),)))
+            if k + 1 < len(several):
+                if rank == 1:
+                    heapq.heappush(heap, entry(before + ((k + 1, 1),)))
+                heapq.heappush(heap, entry(combination + ((k + 1, 1),)))
 
     def _of_component(
         self, conflicts: Sequence[ItemSet], weight: Callable[[Item], float]
@@ -177,14 +209,16 @@ class HittingSets:
                 continue
             for child in children(node):
                 heapq.heappush(heap, child)
-            checks += len(masks) * len(list(_bits(node[-1])))
+            work = len(masks) * bin(node[-1]).count("1")
+            checks += work
+            self.checks += work
         if not heap:
             return
 
         self.in_order = False
         first = None
         if not found_any:
-            first = _greedy(masks, costs)
+            first = _greedy(masks, costs, on_step=self._on_step)
             yield answer(first)
         stack = sorted(heap, reverse=True)
         del heap
@@ -218,29 +252,38 @@ class _Replay:
         return self._read[rank]
 
 
-def _components(conflicts: Iterable[ItemSet]) -> List[List[ItemSet]]:
+def _components(
+    conflicts: Iterable[ItemSet], *, on_step: Callable[[], object] = lambda: None
+) -> List[List[ItemSet]]:
     """``conflicts`` in groups that share no item, in the order they were given.
 
     >>> groups = _components([frozenset('ab'), frozenset('xy'), frozenset('bc')])
     >>> [[''.join(sorted(c)) for c in group] for group in groups]
     [['ab', 'bc'], ['xy']]
     """
-    groups: List[Tuple[set, List[ItemSet]]] = []
-    for conflict in map(frozenset, conflicts):
-        if not conflict:
+    conflicts = [c for c in map(frozenset, conflicts) if c]
+    having: Dict[Item, List[int]] = {}
+    for k, conflict in enumerate(conflicts):
+        for item in conflict:
+            having.setdefault(item, []).append(k)
+    groups, seen = [], set()
+    for start in range(len(conflicts)):
+        if start in seen:
             continue
-        touching = [g for g in groups if not conflict.isdisjoint(g[0])]
-        if not touching:
-            groups.append((set(conflict), [conflict]))
-            continue
-        items, members = touching[0]
-        items |= conflict
-        for other in touching[1:]:
-            items |= other[0]
-            members += other[1]
-        members.append(conflict)
-        groups = [g for g in groups if not any(g is t for t in touching[1:])]
-    return [members for _, members in groups]
+        seen.add(start)
+        group, to_follow = [], [start]
+        while to_follow:
+            on_step()
+            k = to_follow.pop()
+            group.append(k)
+            for item in conflicts[k]:
+                # Followed once: an item in many conflicts is not looked at again.
+                for other in having.pop(item, ()):
+                    if other not in seen:
+                        seen.add(other)
+                        to_follow.append(other)
+        groups.append([conflicts[k] for k in sorted(group)])
+    return groups
 
 
 def _bits(mask: int) -> Iterator[int]:
@@ -284,18 +327,48 @@ def _look(
     return pay, branch
 
 
-def _greedy(masks: Sequence[int], costs: Sequence[float]) -> int:
-    """A minimal hitting set by the greedy rule: the most conflicts hit for the cost, first."""
-    taken, unhit = 0, list(masks)
-    while unhit:
-        hits: Dict[int, int] = {}
-        for mask in unhit:
-            for k in _bits(mask):
-                hits[k] = hits.get(k, 0) + 1
-        best = min(hits, key=lambda k: (costs[k] / hits[k], k))
-        taken |= 1 << best
-        unhit = [mask for mask in unhit if not mask & taken]
-    for k in sorted(_bits(taken), key=lambda k: (-costs[k], k)):
-        if all(mask & taken & ~(1 << k) for mask in masks):
-            taken &= ~(1 << k)
-    return taken
+def _greedy(
+    masks: Sequence[int],
+    costs: Sequence[float],
+    *,
+    on_step: Callable[[], object] = lambda: None,
+) -> int:
+    """A minimal hitting set by the greedy rule: the most conflicts hit for the cost, first.
+
+    >>> pairs = [0b011, 0b101]  # item 0 is in both
+    >>> bin(_greedy(pairs, [1, 1, 1])), bin(_greedy(pairs, [5, 1, 1]))
+    ('0b1', '0b110')
+    """
+    having: Dict[int, List[int]] = {}
+    for m, mask in enumerate(masks):
+        for k in _bits(mask):
+            having.setdefault(k, []).append(m)
+    hits = {
+        k: len(found) for k, found in having.items()
+    }  # of the conflicts still unhit
+    times = [0] * len(masks)  # each conflict is hit
+    taken = []
+    heap = [(costs[k] / hits[k], k) for k in hits]
+    heapq.heapify(heap)
+    while heap:
+        on_step()
+        rate, k = heapq.heappop(heap)
+        if not hits[k]:
+            continue
+        if costs[k] / hits[k] != rate:  # some were hit since: it is worth less now
+            heapq.heappush(heap, (costs[k] / hits[k], k))
+            continue
+        taken.append(k)
+        for m in having[k]:
+            if not times[m]:
+                for other in _bits(masks[m]):
+                    hits[other] -= 1
+            times[m] += 1
+    kept = 0
+    for k in sorted(taken, key=lambda k: (-costs[k], k)):
+        if all(times[m] > 1 for m in having[k]):
+            for m in having[k]:
+                times[m] -= 1
+        else:
+            kept |= 1 << k
+    return kept

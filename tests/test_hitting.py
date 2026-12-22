@@ -2,7 +2,8 @@
 
 import random
 import time
-from itertools import chain, combinations
+import tracemalloc
+from itertools import chain, combinations, islice
 
 import pytest
 
@@ -56,11 +57,66 @@ def test_limit_and_nothing_to_hit():
     assert list(minimal_hitting_sets([frozenset()])) == [frozenset()]
 
 
+def overlapping(seed, *, items=22, conflicts=300, largest=8):
+    """Conflicts of ``largest`` items or two fewer, that all hang together."""
+    rng = random.Random(seed)
+    sizes = [rng.randint(largest - 2, largest) for _ in range(conflicts)]
+    return [frozenset(rng.sample(range(items), size)) for size in sizes]
+
+
+def test_the_function_never_gives_up_the_order():
+    """Its callers take the first answer for the cheapest, and cannot see a lost order."""
+    conflicts = overlapping(3)
+    limited = HittingSets(conflicts, max_checks=20_000)
+    assert len(next(limited)) > 7 and not limited.in_order
+    assert len(next(minimal_hitting_sets(conflicts))) == 7
+
+
+def test_the_least_still_to_pay_saves_most_of_the_work():
+    """Ranked by what was paid only, this takes fifty times the checks."""
+    rng = random.Random(1)
+    conflicts = [frozenset(rng.sample(range(40), 4)) for _ in range(40)]
+    found = HittingSets(conflicts, max_checks=300_000)
+    next(found)
+    assert found.in_order and found.checks
+
+
 def test_past_the_limit_a_cheap_minimal_set_comes_first():
-    """One hub in many conflicts: greedy takes it, not one leaf per conflict."""
+    """One hub in many conflicts: greedy takes it, not one leaf per conflict, unless the
+    hub costs more than all of them."""
     star = [frozenset(("hub", f"leaf{i}")) for i in range(30)]
     found = HittingSets(star, max_checks=0)
     assert next(found) == {"hub"} and not found.in_order
+    dear = HittingSets(star, max_checks=0, weight=_dear_hub)
+    assert len(next(dear)) == 30
+
+
+def _dear_hub(item):
+    return 40 if item == "hub" else 1
+
+
+def test_past_the_limit_greedy_answers_before_the_rest():
+    rng = random.Random(3)
+    conflicts = [frozenset(rng.sample("abcdefgh", rng.randint(2, 3))) for _ in range(9)]
+    weight = {item: rng.choice([1, 2, 5]) for item in "abcdefgh"}
+    first, *rest = (
+        sum(map(weight.get, found))
+        for found in HittingSets(conflicts, weight=weight.get, max_checks=0)
+    )
+    assert first == 6 and rest[0] == 14 and min(rest) > 6
+
+
+def test_groups_that_do_not_overlap_are_combined_without_holding_many():
+    """60 pairs apart: 2**60 answers, all of the same cost but for the weights."""
+    pairs = [frozenset((f"a{i}", f"b{i}")) for i in range(60)]
+    weight = {f"b{i}": 1 + i / 100 for i in range(60)}
+    found = HittingSets(pairs, weight=lambda item: weight.get(item, 1))
+    tracemalloc.start()
+    seen = [sum(weight.get(i, 1) for i in h) for h in islice(found, 5_000)]
+    _, peak = tracemalloc.get_traced_memory()
+    tracemalloc.stop()
+    assert all(a <= b + 1e-9 for a, b in zip(seen, seen[1:]))
+    assert peak < 10_000_000
 
 
 def test_on_step_can_stop_the_work():
@@ -94,26 +150,31 @@ def dense_world():
     return World.random(60, 0.0, pair_rate=0.2, seed=0)
 
 
-def test_the_answer_says_when_the_cheapest_is_not_proven(monkeypatch):
-    monkeypatch.setattr(
-        HittingSets.__init__,
-        "__kwdefaults__",
-        {
-            **HittingSets.__init__.__kwdefaults__,
-            "max_checks": 2_000,
-        },
-    )
+def test_the_answer_says_when_the_cheapest_is_not_proven():
     world = dense_world()
-    found = localize(world.items, world.oracle)
+    found = localize(world.items, world.oracle, max_checks=2_000)
     assert found.exhausted and is_maximal(world, found)
     assert not found.cheapest_proven
     assert "Another may drop less" in found.summary()
 
 
+def test_prerequisites_can_make_the_kept_set_drop_more_than_it_must():
+    """Dropping i1 takes i2 with it; dropping i3 alone would do."""
+    world = World(["i0", "i1", "i2", "i3"], interactions=[frozenset(("i1", "i3"))])
+    needs = {"i2": "i1", "i3": "i0"}
+    found = localize(world.items, world.oracle, depends_on=needs)
+    assert found.dropped == {"i1", "i2"} and found.exhausted
+    assert not found.cheapest_proven
+    every = localize(world.items, world.oracle, depends_on=needs, all_conflicts=True)
+    assert every.dropped == {"i3"} and every.cheapest_proven
+
+
 def test_trying_every_way_proves_the_cheapest_after_all():
     world = World(list("abcd"), interactions=[frozenset("ab"), frozenset("bc")])
-    state = find_maximal_good_sets(world.items, world.oracle)
+    state = find_maximal_good_sets(world.items, world.oracle, max_checks=0)
     assert state.exhausted and state.cheapest_proven
+    first = find_maximal_good_sets(world.items, world.oracle, max_checks=0, max_sets=1)
+    assert not first.cheapest_proven
 
 
 def test_seconds_are_looked_at_while_choosing_the_next_set(monkeypatch):
@@ -135,7 +196,24 @@ def test_seconds_are_looked_at_while_choosing_the_next_set(monkeypatch):
     assert state.stopped_because == "max_seconds (0.05) reached"
 
 
-def test_all_conflicts_go_on_after_a_good_set_without_starting_again():
+def test_a_clock_set_back_does_not_make_a_timeout_a_finished_search(monkeypatch):
+    now = iter([0.0, 0.0, 9.0])  # started, the top of the loop, one step: then back
+    monkeypatch.setattr(time, "time", lambda: next(now, 0.0))
+    state = find_maximal_good_sets("ab", None, known_conflicts=["ab"], max_seconds=5)
+    assert not state.exhausted
+    assert state.stopped_because == "max_seconds (5) reached"
+
+
+def test_the_enumeration_starts_again_only_when_a_conflict_was_learned(monkeypatch):
+    started = []
+
+    class Counted(HittingSets):
+        def __init__(self, conflicts, **kwargs):
+            started.append(list(conflicts))
+            super().__init__(conflicts, **kwargs)
+
+    monkeypatch.setattr("culpa.search.HittingSets", Counted)
     world = World(list("abcdef"), interactions=[frozenset("ab"), frozenset("cd")])
     found = localize(world.items, world.oracle, all_conflicts=True)
     assert found.conflicts_complete and len(found.interactions) == 2
+    assert len(started) == len(set(map(tuple, started))) <= 3
