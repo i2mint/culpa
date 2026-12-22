@@ -43,6 +43,7 @@ from culpa.base import (
     Outcome,
     OutcomeLike,
     Verdict,
+    in_order,
     runs_of,
     set_key,
 )
@@ -54,6 +55,7 @@ from culpa.prereq import (
     close_up,
     edges_within,
     largest_closed_subset,
+    prerequisites_first,
 )
 from culpa.split import Split, implicated
 
@@ -186,7 +188,10 @@ def halve_first(
 
 
 def ordered(
-    shrink: Callable[..., ItemSet], key: Callable[[Item], object]
+    shrink: Callable[..., ItemSet],
+    key: Callable[[Item], object],
+    *,
+    depends_on: Optional[Dependencies] = None,
 ) -> Callable[..., ItemSet]:
     """``shrink`` with its candidates sorted by ``key`` first: the order seam.
 
@@ -195,6 +200,9 @@ def ordered(
     keeps the likely culprits together, and the half that holds them is usually the
     one that fails: measured on random worlds, about a third fewer runs when the
     risks are informative, whichever shrink is used (i2mint/mergeset#75).
+
+    With ``depends_on`` (``child -> parent``) an item still comes after the ones it needs:
+    before them, it would be blamed for one that fails alone.
 
     >>> runs = []
     >>> def ev(s):
@@ -207,7 +215,8 @@ def ordered(
     """
 
     def shrink_ordered(evaluate, candidates, *, background=frozenset()):
-        return shrink(evaluate, sorted(candidates, key=key), background=background)
+        arranged = prerequisites_first(sorted(candidates, key=key), depends_on or {})
+        return shrink(evaluate, arranged, background=background)
 
     shrink_ordered.__name__ = getattr(shrink, "__name__", "shrink")
     return shrink_ordered
@@ -349,7 +358,8 @@ def find_maximal_good_sets(
             ``on_event`` by name, and returns a :class:`culpa.split.Split`. The first failure after
             ``split_after`` changes were found failing on their own is split, once, and
             what is left is searched as usual. A failure that ``suspects`` or ``narrow``
-            has a clue for is not: following the clue is cheaper. ``None`` (default): one
+            has a clue for is not: following the clue is cheaper (unless a narrowed
+            check could not be run). ``None`` (default): one
             conflict at a time.
         split_after: How many changes the search must have found failing on their own
             before it splits (default 1, so one broken change costs what it did).
@@ -426,12 +436,28 @@ def find_maximal_good_sets(
             raise _Aborted(subset, why)
         return result
 
+    def shrink_closed(oracle: Evaluate, candidate: Iterable[Item]) -> ItemSet:
+        """``shrink``, blaming no item for a prerequisite that fails without it.
+
+        An item is run with its prerequisites, so they must be candidates too, and come
+        before it: :func:`quickxplain` then stops at them. Another ``shrink`` may split
+        otherwise: when it leaves out a prerequisite, what it found is shrunk again.
+        """
+
+        def arranged(items: Iterable[Item]) -> List[Item]:
+            return prerequisites_first(set_key(close_down(items, parents)), parents)
+
+        conflict = shrink(oracle, arranged(candidate))
+        if shrink is quickxplain or close_down(conflict, parents) == conflict:
+            return conflict
+        return quickxplain(oracle, arranged(conflict))
+
     def explain(oracle: Evaluate, candidate: ItemSet, hint) -> ItemSet:
         """A minimal conflict inside the failing ``candidate``, looked for in ``hint`` first."""
-        conflict = shrink(oracle, sorted(hint or candidate))
+        conflict = shrink_closed(oracle, hint or candidate)
         if hint and conflict and not _is_bad(oracle, conflict):
             # The hint was wrong; fall back to the whole candidate.
-            conflict = shrink(oracle, sorted(candidate))
+            conflict = shrink_closed(oracle, candidate)
         return conflict
 
     def is_minimal_conflict(conflict: ItemSet) -> bool:
@@ -471,6 +497,8 @@ def find_maximal_good_sets(
         except _Aborted as stop:
             # Narrowing tries sets the plain search may never need. One that cannot
             # be run says nothing about those, so it costs this shortcut only.
+            nonlocal narrowing_failed
+            narrowing_failed = True
             emit(
                 "narrowing_aborted", {"subset": set_key(stop.subset), "error": stop.why}
             )
@@ -490,7 +518,7 @@ def find_maximal_good_sets(
             {"subset": set_key(found), "candidate": set_key(candidate)},
         )
         if found and _is_bad(counted_evaluate, found):
-            return shrink(counted_evaluate, sorted(found))
+            return shrink_closed(counted_evaluate, found)
         return None
 
     def record_good(candidate: ItemSet) -> None:
@@ -565,7 +593,7 @@ def find_maximal_good_sets(
             conflict,
             candidate,
             run=lambda subset: counted_evaluate(subset, confirm),
-            shrink=shrink,
+            shrink=shrink_closed,
             out_of_budget=lambda: run_budget_spent() is not None,
             on_flake=lambda flaky: suspect_flake(flaky, candidate),
         )
@@ -620,6 +648,7 @@ def find_maximal_good_sets(
 
     found_here: List[ItemSet] = []  # `known_conflicts` apart
     has_split = False
+    narrowing_failed = False  # a narrowed check could not be run: no clue to follow
 
     def check_time() -> None:
         if max_seconds is not None and time.time() - started >= max_seconds:
@@ -668,7 +697,7 @@ def find_maximal_good_sets(
             elif result.verdict is Verdict.FAIL:
                 hint, narrowed = clues(result, candidate)
                 singles = sum(len(c) == 1 for c in found_here)
-                blind = hint is None and narrowed is None
+                blind = hint is None and (narrowed is None or narrowing_failed)
                 if split and blind and not has_split and singles >= split_after:
                     has_split = True
                     if split_candidate(candidate) or run_budget_spent() is not None:
@@ -731,7 +760,7 @@ def confirm_conflict(
         return None
     if out_of_budget():
         return candidate
-    return shrink(run, sorted(candidate))
+    return shrink(run, set_key(candidate))
 
 
 class _Aborted(Exception):
@@ -799,7 +828,7 @@ def _grow_within_known(
     nothing actually objected to, and the "maximal" set would be a set short.
     """
     grown = set(candidate)
-    for extra in sorted(all_changes - candidate):
+    for extra in set_key(all_changes - candidate):
         trial = (
             set(grown)
             | {extra}
@@ -826,7 +855,7 @@ def _keep_maximal(sets: Sequence[ItemSet]) -> List[ItemSet]:
     """Drop any set contained in another; keep a stable, readable order."""
     unique = {frozenset(s) for s in sets}
     maximal = [s for s in unique if not any(s < other for other in unique)]
-    return sorted(maximal, key=lambda s: (-len(s), set_key(s)))
+    return sorted(in_order(maximal), key=lambda s: -len(s))
 
 
 def independent_components(
@@ -871,9 +900,7 @@ def independent_components(
     groups: Dict[Item, Set[Item]] = {}
     for change in changes:
         groups.setdefault(find(change), set()).add(change)
-    return sorted(
-        (frozenset(g) for g in groups.values()), key=lambda s: (-len(s), set_key(s))
-    )
+    return sorted(in_order(map(frozenset, groups.values())), key=lambda s: -len(s))
 
 
 def combine_components(

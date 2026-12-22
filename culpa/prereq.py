@@ -23,7 +23,7 @@ from __future__ import annotations
 
 from typing import Dict, Iterable, List, Mapping, Optional, Sequence, Set
 
-from culpa.base import Item, ItemSet, set_key
+from culpa.base import Item, ItemSet, in_order, set_key  # noqa: F401 (set_key: doctests)
 
 #: ``child -> parent``. A change absent from the mapping has no parent.
 Dependencies = Mapping[Item, Item]
@@ -196,7 +196,7 @@ def stack_roots(parents: Dependencies, changes: Iterable[Item]) -> List[ItemSet]
         while parents.get(root) is not None:
             root = parents[root]
         groups.setdefault(root, set()).add(change)
-    return sorted((frozenset(g) for g in groups.values()), key=lambda s: set_key(s))
+    return in_order(frozenset(g) for g in groups.values())
 
 
 def count_closed_subsets(parents: Dependencies, changes: Iterable[Item]) -> int:
