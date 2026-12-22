@@ -38,7 +38,16 @@ from functools import partial
 from dataclasses import dataclass, field
 from typing import Callable, Dict, Iterable, List, Mapping, Optional, Sequence, Union
 
-from culpa.base import Item, ItemSet, Outcome, OutcomeLike, Verdict, runs_of, set_key
+from culpa.base import (
+    Item,
+    ItemSet,
+    Outcome,
+    OutcomeLike,
+    Verdict,
+    accepting_bools,
+    runs_of,
+    set_key,
+)
 from culpa.clusters import cluster_groups, split_clusters
 from culpa.evidence import Evidence
 from culpa.pooling import PoolSize, as_pool_size
@@ -189,22 +198,6 @@ class _Cached:
 
     def __getattr__(self, name):
         return getattr(self._outcome, name)
-
-
-def accepting_bools(evaluate: Callable[[ItemSet], object]) -> Evaluate:
-    """``evaluate``, with a plain ``True``/``False`` answer read as PASS/FAIL.
-
-    >>> accepting_bools(lambda s: False)(frozenset('a')).verdict
-    <Verdict.FAIL: 'fail'>
-    """
-
-    def evaluate_any(subset: ItemSet) -> OutcomeLike:
-        result = evaluate(subset)
-        if isinstance(result, bool):
-            return Outcome(frozenset(subset), Verdict.PASS if result else Verdict.FAIL)
-        return result
-
-    return evaluate_any
 
 
 def _accepting_bools_many(evaluate_many: EvaluateMany) -> EvaluateMany:
@@ -371,8 +364,8 @@ def localize(
         confirm: An oracle that really runs a set again, used to confirm each minimal
             failing set (culprits included) once before believing it (for flaky
             oracles). A plain bool oracle is accepted. For more than one run, and a
-            confidence for each: ``culpa.until_sure(evaluate)``. It is asked once per
-            set, so what it runs can pass ``max_runs`` by a few.
+            confidence: ``culpa.until_sure(evaluate)``. Its runs are counted, but a
+            budget is not looked at between them.
         all_conflicts: Find every minimal failing set, not only those that stand
             between the items and one maximal good set (default False: cheaper). Sets
             ``conflicts_complete`` when the search finishes.
@@ -419,11 +412,11 @@ def localize(
     if evaluate_many is not None:
         evaluate_many = prepared(_accepting_bools_many(evaluate_many))
     if confirm is not None:
-        confirm = evidence.recording(confirm)
+        confirm = evidence.recording(confirm, confirming=True)
 
     def confidence_in(conflicts: Iterable[ItemSet]) -> Dict[ItemSet, float]:
         """What ``confirm`` said of ``conflicts``, each run with all it needs."""
-        sure = {c: evidence.confidence.get(close_down(c, parents)) for c in conflicts}
+        sure = {c: evidence.confidence_in(close_down(c, parents)) for c in conflicts}
         return {c: chance for c, chance in sure.items() if chance is not None}
 
     known = [frozenset({c}) for c in known_culprits if c in universe]

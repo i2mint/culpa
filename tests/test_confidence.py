@@ -1,9 +1,11 @@
 """Runs until a flake is unlikely: what is claimed is true, and what it costs is counted."""
 
+from types import SimpleNamespace
+
 import pytest
 
 from culpa import Outcome, Verdict, World, localize, until_sure
-from culpa.confidence import FlakeRate, is_real
+from culpa.confidence import FlakeRate, chance_real
 
 
 def _scripted(*verdicts):
@@ -38,18 +40,78 @@ def test_when_the_reruns_are_used_up_the_answer_says_how_little_is_known():
 
 
 def test_flakes_seen_make_it_ask_for_more():
-    calm = until_sure(_scripted(*["pass"] * 200, *["fail"] * 10))
-    flaky = until_sure(_scripted(*["fail", "pass"] * 100, *["fail"] * 10))
-    for _ in range(200):
-        calm("a")
-    for _ in range(100):
-        flaky("a")
-    assert calm("b").runs < flaky("b").runs
+    def reruns_after(*verdicts):
+        """Runs a suspect takes, once 50 good sets were asked about."""
+        sure = until_sure(_scripted(*verdicts * 50, *["fail"] * 10), prior=0.5)
+        for k in range(50):
+            assert sure({f"good{k}"}).verdict is Verdict.PASS
+        return sure({"suspect"}).runs
+
+    assert reruns_after("pass") < reruns_after("fail", "pass")
+
+
+def test_the_flakes_seen_can_be_carried_to_the_next_search():
+    first = until_sure(_scripted(*["pass"] * 200))
+    for k in range(200):
+        answer = first({k})
+    fresh = until_sure(_scripted(*["fail"] * 9))({"x"})
+    told = until_sure(_scripted(*["fail"] * 9), flake_rate=answer.flakes)({"x"})
+    assert told.runs < fresh.runs
+
+
+def test_many_culprits_do_not_make_one_failure_a_proof():
+    sure = until_sure(lambda s: False)
+    for k in range(300):
+        assert sure({k}).runs > 1
+
+
+def test_many_good_suspects_make_it_more_careful():
+    sure = until_sure(_scripted(*["pass"] * 50, *["fail"] * 9), flake_rate=0.1)
+    for k in range(50):
+        sure({k})
+    fresh = until_sure(_scripted(*["fail"] * 9), flake_rate=0.1)
+    assert sure({"x"}).runs > fresh({"x"}).runs
+
+
+def test_what_passed_once_is_never_blamed():
+    sure = until_sure(_scripted("fail", "pass", *["fail"] * 10))
+    assert sure("ab").verdict is Verdict.PASS
+    for subset in ("ab", "a", "b"):
+        answer = sure(subset)
+        assert answer.verdict is Verdict.PASS and answer.cached and answer.runs == 0
+    assert sure("abc").verdict is Verdict.FAIL
+
+
+def test_failures_add_up_when_a_set_is_asked_about_again():
+    sure = until_sure(_scripted(*["fail"] * 9), flake_rate=0.15)
+    first, again = sure("a"), sure("a")
+    assert (first.runs, again.runs) == (3, 1) and again.confidence > first.confidence
+
+
+def test_an_answer_from_a_log_is_no_new_evidence():
+    logged = Outcome("a", Verdict.FAIL, cached=True, note="from the log")
+    asked = []
+    answer = until_sure(lambda s: asked.append(s) or logged)("a")
+    assert len(asked) == 1 and answer.runs == 0 and answer.cached
+    assert answer.confidence == 0.5 and answer.verdict is Verdict.FAIL
+
+
+def test_the_wrapped_outcome_shows_through():
+    class Host:
+        verdict, suspects, duration, note = Verdict.FAIL, frozenset("a"), 2.0, "why"
+        merge = "abc123"
+
+    answer = until_sure(lambda s: Host(), flake_rate=0.15)("ab")
+    assert (answer.merge, answer.note, answer.suspects) == ("abc123", "why", {"a"})
+    assert answer.duration == 6.0 and not hasattr(answer, "nothing")
 
 
 def test_an_error_is_passed_on():
-    answer = until_sure(_scripted("fail", "error"))("a")
+    broken = Outcome("a", Verdict.ERROR, note="no disk")
+    outcomes = [Outcome("a", Verdict.FAIL), broken]
+    answer = until_sure(lambda s: outcomes.pop(0))("a")
     assert answer.verdict is Verdict.ERROR and answer.runs == 2
+    assert answer.note == "no disk" and answer.confidence is None
 
 
 @pytest.mark.parametrize(
@@ -74,7 +136,7 @@ def test_every_run_is_counted(strategy):
         sure = until_sure(world.oracle)
         found = localize(world.items, world.oracle, strategy=strategy, confirm=sure)
         assert found.runs == found.rounds == world.runs
-        assert set(found.confidence) == set(found.conflicts)
+        assert set(found.confidence) <= set(found.conflicts)
 
 
 @pytest.mark.parametrize("false_fail", [0.05, 0.15, 0.3])
@@ -108,4 +170,56 @@ def test_a_plain_confirmation_claims_nothing():
 def test_two_failures_in_a_row_say_more_than_one_twice():
     rate = FlakeRate()
     assert rate.all_fail(0) == 1 and rate.all_fail(2) > rate.mean**2
-    assert is_real(0.5, 0) == 1 and is_real(0, 0) == 0
+    assert chance_real(0.5, 0) == 1 and chance_real(0, 0) == 0
+
+
+def test_a_plain_bool_check_is_accepted():
+    def evaluate(subset):
+        return "b" not in subset
+
+    found = localize("abcd", evaluate, confirm=until_sure(evaluate))
+    assert found.dropped == {"b"} and found.confidence[frozenset("b")] > 0.99
+
+
+@pytest.mark.parametrize("runs", [None, [1], {"a": 1}, -3, True, "2"])
+@pytest.mark.parametrize("confidence", [None, "high", {}, 87, -1, True])
+def test_attributes_of_the_caller_with_the_same_names_do_no_harm(runs, confidence):
+    def evaluate(subset):
+        verdict = Verdict.FAIL if "b" in subset else Verdict.PASS
+        return SimpleNamespace(verdict=verdict, runs=runs, confidence=confidence)
+
+    plain = localize("abcd", lambda s: "b" not in s, confirm=lambda s: "b" not in s)
+    found = localize("abcd", evaluate, confirm=evaluate)
+    assert found.runs == plain.runs and not found.confidence
+    assert found.summary() == plain.summary()
+
+
+def test_only_a_confirmation_gives_confidence():
+    def evaluate(subset):
+        verdict = Verdict.FAIL if "b" in subset else Verdict.PASS
+        return SimpleNamespace(verdict=verdict, confidence=0.9)
+
+    assert not localize("abcd", evaluate).confidence
+    assert localize("abcd", evaluate, confirm=evaluate).confidence
+
+
+def test_a_conflict_that_passed_once_has_no_confidence():
+    for seed in range(300):
+        world = World.random(12, 0.1, pair_rate=0.02, false_fail=0.3, seed=seed)
+        passed = set()
+
+        def evaluate(subset):
+            outcome = world.oracle(subset)
+            if outcome.verdict is Verdict.PASS:
+                passed.add(frozenset(subset))
+            return outcome
+
+        found = localize(world.items, evaluate, confirm=until_sure(evaluate))
+        for conflict in found.confidence:
+            assert not any(conflict <= good for good in passed)
+
+
+def test_the_summary_never_rounds_a_probability_up():
+    sure = SimpleNamespace(verdict=Verdict.FAIL, confidence=0.99999)
+    found = localize("ab", lambda s: "b" not in s, confirm=lambda s: sure)
+    assert "at least 99.9% sure" in found.summary()

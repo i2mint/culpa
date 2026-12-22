@@ -22,7 +22,7 @@
 | unequal priors | ordered risk partitions [13], ProbDD [14] | `risk=`: risky items alone, the rest pooled by risk | done (simple rule) |
 | tiers of unequal cost | series-system testing order `c/q` [9] | `tiered(...)`, `known_culprits=` | done; ordering is the caller's |
 | one run, many scenarios | COMP and DD decoding [1], Ochiai [10] | `spectrum.read_spectrum` | done |
-| flaky oracle | one-sided noise, confirmation [11] | `confirm=` | done (confirm once); posterior: open |
+| flaky oracle | one-sided noise, confirmation [11] | `confirm=` | done (`until_sure`: reruns to a posterior); steering the search by it: open, [#19](https://github.com/i2mint/culpa/issues/19) |
 | parallel machines | tests-versus-rounds menu [1] | not yet | open |
 | expected cost, the decision | Dorfman [6], Ungar [5], Najafi et al. [15], information bound [1] | `plan.funnel`, `plan.big_bang_runs` | done |
 
@@ -53,7 +53,7 @@ So the tiers turn the answer from "one at a time" into "big bang": 25% fewer min
 
 ## Open questions
 
-- A Bayesian posterior over culprits with one-sided noise, and information gain per unit cost as the next-test rule (report 02 gives the closed forms; Google's finder is the model [11]).
+- A Bayesian posterior carried through the search (`until_sure` has one for each suspect it reruns), and information gain per unit cost as the next-test rule (report 02 gives the closed forms; Google's finder is the model [11]).
 - The tests-versus-rounds menu for `M` parallel machines (report 01, §3).
 - A pool-size rule with the proven competitive bound (1.431 times the optimum for a known `d`, report 01, §1): `'zigzag'` is a simplification without one.
 - A learned clustered prior (beta-binomial, or latent shared causes along the dependency graph): `clusters=` takes groups the caller knows. And a measurement of how translation failures co-occur. No study reports one.

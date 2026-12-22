@@ -36,7 +36,14 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Callable, Dict, Iterable, List, NamedTuple, Optional, Sequence, Set
 
-from culpa.base import Evaluate, Item, ItemSet, OutcomeLike, Verdict
+from culpa.base import (
+    Evaluate,
+    Item,
+    ItemSet,
+    OutcomeLike,
+    Verdict,
+    confidence_of,
+)
 from culpa.prereq import Dependencies, close_down, close_up
 
 
@@ -68,11 +75,14 @@ class Evidence:
 
     passed: Set[ItemSet] = field(default_factory=set)
     failed: Set[ItemSet] = field(default_factory=set)
-    #: How sure an oracle was that a set it saw failing really fails, when it said so.
+    #: How sure ``confirm`` was that a set really fails, when it said so.
     confidence: Dict[ItemSet, float] = field(default_factory=dict)
 
-    def recording(self, evaluate: Evaluate) -> Evaluate:
-        """``evaluate``, with every answer it gives remembered here."""
+    def recording(self, evaluate: Evaluate, *, confirming: bool = False) -> Evaluate:
+        """``evaluate``, with every answer it gives remembered here.
+
+        ``confirming``: it is the oracle that runs suspects again, so how sure it is counts.
+        """
 
         def evaluate_and_record(subset: ItemSet) -> OutcomeLike:
             outcome = evaluate(subset)
@@ -80,7 +90,7 @@ class Evidence:
                 self.passed.add(frozenset(subset))
             elif outcome.verdict is Verdict.FAIL:
                 self.failed.add(frozenset(subset))
-                sure = getattr(outcome, "confidence", None)
+                sure = confidence_of(outcome) if confirming else None
                 if sure is not None:
                     self.confidence[frozenset(subset)] = sure
             return outcome
@@ -98,6 +108,16 @@ class Evidence:
             return outcomes
 
         return evaluate_and_record
+
+    def confidence_in(self, failure: ItemSet) -> Optional[float]:
+        """How sure ``confirm`` was of ``failure``; ``None`` for one that also passed.
+
+        >>> a, b = frozenset('a'), frozenset('b')
+        >>> evidence = Evidence(passed={a}, confidence={a: 0.99, b: 0.99})
+        >>> evidence.confidence_in(a), evidence.confidence_in(b)
+        (None, 0.99)
+        """
+        return None if self._flaked(failure) else self.confidence.get(failure)
 
     def _flaked(self, failure: ItemSet) -> bool:
         """Did ``failure`` pass, alone or inside a larger set?"""
