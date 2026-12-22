@@ -454,7 +454,8 @@ def find_maximal_good_sets(
             # that keeps going past one reports confident nonsense: every
             # untestable set looks bad (or, inside a shrink, not bad, which
             # records a wrong conflict), and "0 of 15 mergeable, complete" is
-            # the result. Stop, wherever in the search it happened.
+            # the result. Stop, wherever in the search it happened (in a narrowing,
+            # that one only: the full check then decides).
             why = getattr(result, "note", "") or "an evaluation could not be performed"
             raise _Aborted(subset, why)
         return result
@@ -740,7 +741,7 @@ def confirm_conflict(
 
 
 class _Aborted(Exception):
-    """An evaluation could not be performed (ADR 0017); ends the search."""
+    """An evaluation could not be performed (ADR 0017); ends the search, or a narrowing."""
 
     def __init__(self, subset: ItemSet, why: str):
         super().__init__(why)
