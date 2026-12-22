@@ -39,7 +39,7 @@ from typing import (
     Tuple,
 )
 
-from culpa.base import Item, ItemSet, Outcome, OutcomeLike, Verdict, set_key
+from culpa.base import Evaluate, Item, ItemSet, Outcome, OutcomeLike, Verdict, set_key
 from culpa.prereq import (
     Dependencies,
     close_down,
@@ -47,8 +47,7 @@ from culpa.prereq import (
     edges_within,
     largest_closed_subset,
 )
-
-Evaluate = Callable[[ItemSet], OutcomeLike]
+from culpa.split import Split, implicated
 
 
 # --------------------------------------------------------------------------
@@ -293,6 +292,9 @@ class SearchState:
     narrowed_evaluations: int = 0
     elapsed: float = 0.0
     exhausted: bool = False  # search space fully covered (not budget-truncated)
+    #: False when the search stopped before it knew whether its last good set could
+    #: still grow (possible with ``depends_on`` only).
+    maximality_proven: bool = True
     stopped_because: str = ""
     #: Set when an evaluation could not be performed at all. The results below
     #: are not wrong so much as unfinished, and must not be presented as an
@@ -325,6 +327,8 @@ def find_maximal_good_sets(
     suspects: Optional[Callable[[Outcome, ItemSet], ItemSet]] = None,
     narrow: Optional[Callable[[Outcome, ItemSet], Optional[Evaluate]]] = None,
     confirm: Optional[Evaluate] = None,
+    split: Optional[Callable[..., Split]] = None,
+    split_after: int = 1,
     on_event: Optional[Callable[[str, dict], None]] = None,
 ) -> SearchState:
     """Enumerate maximal good subsets of ``changes``, cheapest-dropped first.
@@ -368,6 +372,15 @@ def find_maximal_good_sets(
             searched afresh (if that passes too, it is a good set; if it fails
             again the failure was real and is shrunk with fresh runs). ``None``
             (the default here) records a conflict on its first failure.
+        split: How to look for several broken changes at once:
+            :func:`culpa.split.split_culprits`, or a function called like it (a
+            ``partial`` with another ``pool_size=``). The first failure after
+            ``split_after`` changes were found failing on their own is split, once, and
+            what is left is searched as usual. A failure that ``suspects`` or ``narrow``
+            has a clue for is not: following the clue is cheaper. ``None`` (default): one
+            conflict at a time.
+        split_after: How many changes the search must have found failing on their own
+            before it splits (default 1, so one broken change costs what it did).
         on_event: ``(event_name, payload)`` progress callback.
 
     Returns:
@@ -497,22 +510,64 @@ def find_maximal_good_sets(
         return None
 
     def record_good(candidate: ItemSet) -> None:
-        """``candidate`` passed: grow it within what is known, and keep it."""
-        grown = _grow_within_known(candidate, all_changes, state, parents)
+        """``candidate`` passed: grow it as far as nothing objects, and keep it.
+
+        Only prerequisites leave room to grow: dropping an item drops all that needs it,
+        whether or not a conflict names it. A growth that fails hides a conflict not seen
+        yet, so it is explained, and what is left is tried again.
+        """
         try:
-            grown_passes = (
-                grown != candidate and counted_evaluate(grown).verdict is Verdict.PASS
-            )
+            while (
+                grown := _grow_within_known(candidate, all_changes, state, parents)
+            ) != candidate:
+                if run_budget_spent() is not None:
+                    state.maximality_proven = False
+                    break
+                result = counted_evaluate(grown)
+                if result.verdict is not Verdict.PASS:
+                    conflict = explain_failure(grown, *clues(result, grown))
+                    if conflict:
+                        record_conflict(conflict)
+                        continue
+                    if conflict is not None:  # nothing explains it: keep what passed
+                        state.maximality_proven = False
+                        break
+                candidate = grown
+                tried.add(grown)
+                break
         except _Aborted:
             # `candidate` itself passed: keep it in the partial answer.
+            state.maximality_proven = False
             state.maximal_good_sets.append(candidate)
             emit("maximal_good_set", {"subset": set_key(candidate)})
             raise
-        if grown_passes:
-            candidate = grown
-            tried.add(grown)
         state.maximal_good_sets.append(candidate)
         emit("maximal_good_set", {"subset": set_key(candidate)})
+
+    def clues(result: OutcomeLike, candidate: ItemSet) -> tuple:
+        """What the failure itself says: the items it implicates, a cheaper check."""
+        return (
+            implicated(result, candidate, suspects),
+            narrow(result, candidate) if narrow and len(candidate) > 2 else None,
+        )
+
+    def explain_failure(
+        candidate: ItemSet, hint: Optional[ItemSet], narrowed: Optional[Evaluate]
+    ) -> Optional[ItemSet]:
+        """A minimal conflict in the failing ``candidate``; ``None`` if it was a flake."""
+        conflict = None
+        if narrowed is not None:
+            conflict = _explain_narrowed(narrowed, candidate, hint)
+        if conflict is None:
+            conflict = explain(counted_evaluate, candidate, hint)
+        return confirmed(conflict, candidate)
+
+    def suspect_flake(flaky: ItemSet, candidate: ItemSet) -> None:
+        if (
+            flaky not in state.suspected_flakes
+        ):  # splitting and shrinking can both see it
+            state.suspected_flakes.append(flaky)
+            emit("flake", {"subset": set_key(flaky), "candidate": set_key(candidate)})
 
     def confirmed(conflict: ItemSet, candidate: ItemSet) -> Optional[ItemSet]:
         """:func:`confirm_conflict` with this search's counted runs and budget."""
@@ -524,14 +579,49 @@ def find_maximal_good_sets(
             run=lambda subset: counted_evaluate(subset, confirm),
             shrink=shrink,
             out_of_budget=lambda: run_budget_spent() is not None,
-            on_flake=lambda flaky: (
-                state.suspected_flakes.append(flaky),
-                emit(
-                    "flake", {"subset": set_key(flaky), "candidate": set_key(candidate)}
-                ),
-            ),
+            on_flake=lambda flaky: suspect_flake(flaky, candidate),
         )
 
+    def record_conflict(conflict: ItemSet) -> None:
+        state.add_conflict(conflict)
+        found_here.append(conflict)
+        emit("conflict", {"subset": set_key(conflict)})
+
+    def split_candidate(candidate: ItemSet) -> bool:
+        """Record the items of ``candidate`` that fail alone; False when there are none."""
+        by_name = {str(item): item for item in candidate}
+        before = len(found_here)
+
+        def record(name: str, payload: dict) -> None:
+            # As they are found, so that an ERROR later on loses none of them.
+            if name == "culprit":
+                record_conflict(frozenset({by_name[payload["item"]]}))
+            elif name != "split_run":  # `counted_evaluate` has told of the runs
+                emit(name, payload)
+
+        spent = state.evaluations
+        found = split(
+            sorted(candidate, key=str),
+            counted_evaluate,
+            depends_on=parents,
+            suspects=suspects,
+            confirm=(
+                (lambda subset: counted_evaluate(subset, confirm)) if confirm else None
+            ),
+            max_runs=None if max_evaluations is None else max_evaluations - spent,
+            max_seconds=(
+                None
+                if max_seconds is None
+                else max(0.0, max_seconds - (time.time() - started))
+            ),
+            on_event=record,
+        )
+        for flaky in found.refuted:
+            suspect_flake(flaky, candidate)
+        return len(found_here) > before
+
+    found_here: List[ItemSet] = []  # `known_conflicts` apart
+    has_split = False
     # Complements of minimal hitting sets are the only candidates worth trying.
     # The conflict list grows as we go, so the enumeration is restarted each
     # time it changes; `tried` keeps the restarts from re-proposing old ideas.
@@ -552,25 +642,18 @@ def find_maximal_good_sets(
             if result.verdict is Verdict.PASS:
                 record_good(candidate)
             elif result.verdict is Verdict.FAIL:
-                hint = _suspects(result, candidate)
-                if not hint and suspects is not None:
-                    hint = suspects(result, candidate) or frozenset()
-                conflict = None
-                narrowed = (
-                    narrow(result, candidate)
-                    if narrow is not None and len(candidate) > 2
-                    else None
-                )
-                if narrowed is not None:
-                    conflict = _explain_narrowed(narrowed, candidate, hint)
-                if conflict is None:
-                    conflict = explain(counted_evaluate, candidate, hint)
-                conflict = confirmed(conflict, candidate)
+                hint, narrowed = clues(result, candidate)
+                singles = sum(len(c) == 1 for c in found_here)
+                blind = hint is None and narrowed is None
+                if split and blind and not has_split and singles >= split_after:
+                    has_split = True
+                    if split_candidate(candidate) or run_budget_spent() is not None:
+                        continue
+                conflict = explain_failure(candidate, hint, narrowed)
                 if conflict is None:  # it did not reproduce: the candidate is good
                     record_good(candidate)
-                    continue
-                state.add_conflict(conflict)
-                emit("conflict", {"subset": set_key(conflict)})
+                else:
+                    record_conflict(conflict)
         except _Aborted as stop:
             state.error = stop.why
             state.stopped_because = f"aborted: {stop.why}"
@@ -635,21 +718,6 @@ class _Aborted(Exception):
 
 def _is_bad(evaluate: Evaluate, subset: ItemSet) -> bool:
     return evaluate(subset).verdict is Verdict.FAIL
-
-
-def _suspects(result: OutcomeLike, candidate: ItemSet) -> Optional[ItemSet]:
-    """Narrow the shrink to the items the failure itself implicates.
-
-    The oracle returns more than a bit: a merge failure names the changes it choked
-    on, a stack trace names a module. An outcome that carries ``suspects`` is
-    searched there first; a hint that names everything, or nothing, is no hint.
-    """
-    named = getattr(result, "suspects", None)
-    if named:
-        implicated = frozenset(named) & candidate
-        if implicated and implicated != candidate:
-            return implicated
-    return None
 
 
 def _next_candidate(

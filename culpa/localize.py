@@ -40,7 +40,7 @@ from culpa.base import Item, ItemSet, Outcome, OutcomeLike, Verdict, set_key
 from culpa.clusters import cluster_groups, split_clusters
 from culpa.evidence import Evidence
 from culpa.pooling import PoolSize, as_pool_size
-from culpa.prereq import Dependencies, edges_within
+from culpa.prereq import Dependencies, edges_within, largest_closed_subset
 from culpa.search import (
     Evaluate,
     find_maximal_good_sets,
@@ -296,8 +296,8 @@ def localize(
             check, such as compiling each unit alone, found them): free conflicts.
         known_conflicts: Sets already known to fail together.
         depends_on: ``item -> the item it needs`` (prerequisites): only sets closed
-            under it are tested, see :mod:`culpa.prereq`. Splitting tests arbitrary
-            pools, so with prerequisites the ``'conflicts'`` search is used.
+            under it are tested, see :mod:`culpa.prereq`. What needs a culprit goes with
+            it, unrun.
         weight: ``item -> cost of dropping it`` (higher means keep it).
         confirm: An oracle that really runs a set again, used to confirm each minimal
             failing set (culprits included) once before believing it (for flaky
@@ -330,9 +330,12 @@ def localize(
     known = [frozenset({c}) for c in known_culprits if c in universe]
     known += [k for k in (frozenset(c) & universe for c in known_conflicts) if k]
     split = split_culprits
+    if parents:
+        split = partial(split_culprits, depends_on=parents)
     if clusters is not None:
         groups = cluster_groups(universe, clusters)  # refuses overlaps before any run
-        split = partial(split_clusters, clusters=groups)
+        if not parents:
+            split = partial(split_clusters, clusters=groups)
     split_runs = 0
     flakes: List[ItemSet] = []
     started = time.monotonic()
@@ -377,9 +380,8 @@ def localize(
             suspected_flakes=list(flakes),
         )
 
-    # Splitting tests arbitrary pools, which prerequisites forbid: search conflicts.
-    if strategy == "split" and not depends_on:
-        candidates = universe - frozenset().union(*known) if known else universe
+    if strategy == "split":
+        candidates = largest_closed_subset(universe.difference(*known), parents)
         if max_runs is not None and max_runs < 1:
             return unfinished(f"aborted: max_runs ({max_runs}) reached")
         first = oracle(candidates)
@@ -432,7 +434,7 @@ def localize(
     )
     runs = split_runs + state.evaluations
     flakes += state.suspected_flakes
-    if state.error or not state.maximal_good_sets:
+    if state.error or not (state.maximal_good_sets and state.maximality_proven):
         return unfinished(
             state.stopped_because,
             error=state.error,

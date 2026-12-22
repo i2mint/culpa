@@ -33,11 +33,20 @@ from __future__ import annotations
 import math
 import time
 from dataclasses import dataclass, field
-from typing import Callable, Iterable, List, Mapping, Optional, Union
+from typing import Callable, Iterable, List, Mapping, Optional, Tuple, Union
 
-from culpa.base import Item, ItemSet, Verdict, set_key
+from culpa.base import Evaluate, Item, ItemSet, OutcomeLike, Verdict, set_key
 from culpa.pooling import PoolSize, PoolState, as_pool_size, next_pool_size
-from culpa.search import Evaluate
+from culpa.prereq import (
+    Dependencies,
+    close_down,
+    descendants,
+    edges_within,
+    prerequisites_first,
+)
+
+#: ``(failed evaluation, the set) -> the items it implicates``.
+Suspects = Callable[[OutcomeLike, ItemSet], Iterable[Item]]
 
 #: An item at least this likely to be broken is tested alone: no pool pays above it
 #: (Ungar 1960).
@@ -59,6 +68,8 @@ class Split:
     errored: bool = False
     #: Culprits the ``confirm`` oracle did not reproduce: evidence of a flaky oracle.
     refuted: List[ItemSet] = field(default_factory=list)
+    #: Items that need a culprit (``depends_on``): never run, as they cannot pass.
+    blocked: List[Item] = field(default_factory=list)
 
 
 class _Stop(Exception):
@@ -101,6 +112,8 @@ def split_culprits(
     pool_size: Union[None, str, PoolSize] = None,
     risk: Optional[Mapping[Item, float]] = None,
     background: ItemSet = frozenset(),
+    depends_on: Optional[Dependencies] = None,
+    suspects: Optional[Suspects] = None,
     confirm_singles: bool = True,
     confirm: Optional[Evaluate] = None,
     max_runs: Optional[int] = None,
@@ -121,6 +134,12 @@ def split_culprits(
             or above :data:`ALONE_FROM` are tested alone; the rest are pooled, least
             risky first.
         background: Items always present (already known good).
+        depends_on: ``item -> the item it needs``. A pool is run with everything it
+            needs, an item is tested after what it needs, and one that needs a culprit
+            is not tested at all: it goes to ``Split.blocked``.
+        suspects: ``(failed evaluation, the set) -> the items it implicates``. They are
+            tested first, in place of the first half. A wrong hint costs one run. An
+            outcome's own ``suspects`` attribute is tried before.
         confirm_singles: Run an item the halving only *deduced* (its half was never
             seen failing on its own) before calling it a culprit (default True).
             Without it an interaction inside a pool is misreported as a culprit; with
@@ -143,23 +162,28 @@ def split_culprits(
     >>> s = split_culprits('abcdefgh', as_oracle(lambda x: not (pair <= x or 'g' in x)), p=0.01)
     >>> s.culprits
     ['g']
+
+    An item that needs a culprit is not run:
+
+    >>> s = split_culprits('abc', as_oracle(lambda x: 'a' not in x), depends_on={'b': 'a'})
+    >>> s.culprits, s.blocked, s.cleared
+    (['a'], ['b'], ['c'])
     """
     background = frozenset(background)
     rule = as_pool_size(pool_size, p=p)
     risk = check_risk(risk)
     pending: List[Item] = list(items)
+    parents = edges_within(depends_on or {}, pending)
+    alone = frozenset(i for i in pending if risk.get(i, 0.0) >= ALONE_FROM)
     if risk:
-        alone = [i for i in pending if risk.get(i, 0.0) >= ALONE_FROM]
         pooled = sorted(
-            (i for i in pending if risk.get(i, 0.0) < ALONE_FROM),
+            (i for i in pending if i not in alone),
             key=lambda i: (risk.get(i, 0.0), str(i)),
         )
-        pending = alone + pooled
-        n_alone = len(alone)
-    else:
-        n_alone = 0
+        pending = [i for i in pending if i in alone] + pooled
+    pending = prerequisites_first(pending, parents)
     result = Split()
-    n_pooled = len(pending) - n_alone
+    n_pooled = len(pending) - len(alone)
     pooled_culprits = 0
     failures: List[bool] = []  # one per pool, single risky items apart
     started = time.monotonic()
@@ -168,13 +192,16 @@ def split_culprits(
         if on_event is not None:
             on_event(name, payload)
 
-    def run(oracle: Evaluate, pool: Iterable[Item]) -> bool:
-        """True when ``background | pool`` fails."""
+    def closed(pool: Iterable[Item]) -> ItemSet:
+        return close_down(pool, parents) if parents else frozenset(pool)
+
+    def run(oracle: Evaluate, pool: Iterable[Item]) -> OutcomeLike:
+        """What ``background | pool`` gives, with everything the pool needs."""
         if max_runs is not None and result.runs >= max_runs:
             raise _Stop(f"max_runs ({max_runs}) reached")
         if max_seconds is not None and time.monotonic() - started >= max_seconds:
             raise _Stop(f"max_seconds ({max_seconds}) reached")
-        subset = background | frozenset(pool)
+        subset = background | closed(pool)
         outcome = oracle(subset)
         if not getattr(outcome, "cached", False):
             result.runs += 1
@@ -187,51 +214,69 @@ def split_culprits(
                 getattr(outcome, "note", "") or "an evaluation could not be performed",
                 errored=True,
             )
-        return outcome.verdict is Verdict.FAIL
+        return outcome
 
-    def fails(pool: Iterable[Item]) -> bool:
-        return run(evaluate, pool)
+    def fails(oracle: Evaluate, pool: Iterable[Item]) -> bool:
+        return run(oracle, pool).verdict is Verdict.FAIL
+
+    def take_pool() -> List[Item]:
+        """The next pool, removed from ``pending``: one risky item, or several others."""
+        size = 1
+        if pending[0] not in alone:
+            state = PoolState(
+                total=n_pooled,
+                remaining=sum(i not in alone for i in pending),
+                culprits=pooled_culprits,
+                failures=tuple(failures),
+            )
+            size = next_pool_size(rule, state)
+            risky = (k for k, i in enumerate(pending[:size]) if i in alone)
+            size = next(risky, size)
+        pool = pending[:size]
+        del pending[:size]
+        return pool
+
+    def halve(group: List[Item], outcome: OutcomeLike) -> Tuple[Item, ItemSet, bool]:
+        """Halve the failing ``group`` down to one item.
+
+        Returns that item, the last set seen failing, and whether the item's own
+        failure was only deduced. Halves that pass are cleared; the other half of one
+        that fails is not, and goes back to ``pending``.
+        """
+        witnessed, deduced = closed(group), False
+        hint = implicated(outcome, witnessed, suspects)
+        while len(group) > 1:
+            # A hint is used up by the half it names: it says nothing about the rest.
+            half, rest = _cut(group, closed(hint) if hint else frozenset())
+            outcome = run(evaluate, half)
+            if outcome.verdict is Verdict.FAIL:
+                pending[:0] = rest
+                group, witnessed, deduced = half, closed(half), False
+                hint = implicated(outcome, witnessed, suspects)
+            else:
+                result.cleared.extend(half)
+                group, deduced = rest, True
+        return group[0], witnessed, deduced
 
     try:
         while pending:
-            pooled_now = n_alone == 0
-            if pooled_now:
-                state = PoolState(
-                    total=n_pooled,
-                    remaining=len(pending),
-                    culprits=pooled_culprits,
-                    failures=tuple(failures),
-                )
-                size = next_pool_size(rule, state)
-            else:
-                size = 1
-                n_alone -= 1
-            pool, pending = pending[:size], pending[size:]
-            pool_failed = fails(pool)
-            if pooled_now:
+            is_pooled = pending[0] not in alone
+            pool = take_pool()
+            outcome = run(evaluate, pool)
+            pool_failed = outcome.verdict is Verdict.FAIL
+            if is_pooled:
                 failures.append(pool_failed)
             if not pool_failed:
                 result.cleared.extend(pool)
                 continue
-            # Halve inside the failing pool. ``witnessed`` is the last set seen failing.
-            group, witnessed = list(pool), frozenset(pool)
-            inferred = False  # is the group's failure seen, or only deduced?
-            while len(group) > 1:
-                half = group[: len(group) // 2]
-                if fails(half):
-                    pending = group[len(group) // 2 :] + pending  # not cleared: retest
-                    group, witnessed, inferred = half, frozenset(half), False
-                else:
-                    result.cleared.extend(half)
-                    group, inferred = group[len(group) // 2 :], True
-            (suspect,) = group
+            suspect, witnessed, deduced = halve(pool, outcome)
             if confirm is not None:
-                believed = run(confirm, [suspect])
-            elif inferred and confirm_singles:
-                believed = fails([suspect])
+                believed = fails(confirm, [suspect])
+            elif deduced and confirm_singles:
+                believed = fails(evaluate, [suspect])
             else:
                 believed = True
-            if not believed and confirm is not None and not inferred:
+            if not believed and confirm is not None and not deduced:
                 result.refuted.append(frozenset({suspect}))
             if not believed:
                 # No single item explains the last failure seen: an interaction (or
@@ -242,9 +287,49 @@ def split_culprits(
                 emit("unexplained", {"subset": set_key(map(str, witnessed))})
                 continue
             result.culprits.append(suspect)
-            pooled_culprits += pooled_now
+            pooled_culprits += is_pooled
+            if parents:
+                above = descendants(suspect, parents)
+                blocked = [i for i in pending if i in above]
+                result.blocked.extend(blocked)
+                n_pooled -= sum(i not in alone for i in blocked)
+                pending = [i for i in pending if i not in above]
             emit("culprit", {"item": str(suspect)})
     except _Stop as stop:
         result.error = stop.why
         result.errored = stop.errored
     return result
+
+
+def _cut(group: List[Item], first: ItemSet) -> Tuple[List[Item], List[Item]]:
+    """``group`` in two: the members in ``first``, or its first half when that is no cut.
+
+    >>> _cut(list('abcd'), frozenset('bx')), _cut(list('abcd'), frozenset())
+    ((['b'], ['a', 'c', 'd']), (['a', 'b'], ['c', 'd']))
+    """
+    named = [i for i in group if i in first]
+    if named and len(named) < len(group):
+        return named, [i for i in group if i not in first]
+    middle = len(group) // 2
+    return group[:middle], group[middle:]
+
+
+def implicated(
+    outcome: OutcomeLike, subset: ItemSet, suspects: Optional[Suspects] = None
+) -> Optional[ItemSet]:
+    """The members of the failing ``subset`` its failure points at, or ``None``.
+
+    An oracle may return more than a bit: a merge failure names the changes it choked
+    on, a stack trace names a module. The outcome's own ``suspects`` attribute is read
+    first, then the ``suspects`` function is asked. An outcome that names everything, or
+    nothing, gives no hint.
+
+    >>> from culpa.base import Outcome
+    >>> failed = Outcome('abc', Verdict.FAIL)
+    >>> set_key(implicated(failed, frozenset('abc'), lambda outcome, subset: {'b', 'x'}))
+    ('b',)
+    """
+    named = frozenset(getattr(outcome, "suspects", None) or ()) & subset
+    if suspects is not None and named in (frozenset(), subset):
+        named = frozenset(suspects(outcome, subset) or ()) & subset
+    return named if named and named != subset else None

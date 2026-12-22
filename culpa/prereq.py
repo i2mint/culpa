@@ -89,6 +89,29 @@ def close_down(subset: Iterable[Item], parents: Dependencies) -> ItemSet:
     )
 
 
+def prerequisites_first(items: Iterable[Item], parents: Dependencies) -> List[Item]:
+    """``items`` in their order, except that each comes after the ones it is stacked on.
+
+    So every prefix is closed under the parent relation, seen within ``items``.
+
+    >>> prerequisites_first('dcab', {'c': 'b', 'b': 'a'})
+    ['d', 'a', 'b', 'c']
+    """
+    items = list(items)
+    if not parents:
+        return items
+    here, placed, out = frozenset(items), set(), []
+    for item in items:
+        chain: List[Item] = []
+        current: Optional[Item] = item
+        while current is not None and current not in placed:
+            placed.add(current)
+            chain.append(current)
+            current = parents.get(current)
+        out.extend(i for i in reversed(chain) if i in here)
+    return out
+
+
 def largest_closed_subset(subset: Iterable[Item], parents: Dependencies) -> ItemSet:
     """Drop members whose ancestors are missing — the set you can actually merge.
 

@@ -30,9 +30,8 @@ from __future__ import annotations
 import time
 from typing import Callable, Dict, Iterable, List, Mapping, Optional, Union
 
-from culpa.base import Item, ItemSet, set_key
+from culpa.base import Evaluate, Item, ItemSet, set_key
 from culpa.pooling import PoolSize, PoolState, estimated
-from culpa.search import Evaluate
 from culpa.split import Split, check_risk, split_culprits
 
 
