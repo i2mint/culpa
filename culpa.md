@@ -1,4 +1,4 @@
-> built 2026-12-22 01:52 UTC from 179ee7e (main) · culpa 0.0.6. Details: build_info.json
+> built 2026-12-22 05:11 UTC from 8ee4ab9 (main) · culpa 0.0.7. Details: build_info.json
 
 # index.html.md
 
@@ -1824,8 +1824,11 @@ Enumerate maximal good subsets of `changes`, cheapest-dropped first.
     conflict (it fails, and every set one change smaller passes). The
     narrowed check is used only if it fails on the set and passes on
     the base; otherwise, or if the confirmation fails, the failure is
-    shrunk with `evaluate` (i2mint/mergeset#72). Sets of two changes
-    or fewer are never narrowed: there is nothing to save.
+    shrunk with `evaluate` (i2mint/mergeset#72). So it is after an
+    `ERROR` in any of these runs: narrowing tries sets the plain search
+    may never need, so one that cannot be run ends the shortcut, not the
+    search. Sets of two changes or fewer are never narrowed: there is
+    nothing to save.
   * **confirm** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)], [`OutcomeLike`](_autosummary/culpa.base.html.md#culpa.base.OutcomeLike)]]) – An oracle that really runs the set (never answered from the
     log), used to confirm each minimal conflict once before it is
     recorded (i2mint/mergeset#76). Only a FAIL can be a flake under
@@ -2426,18 +2429,18 @@ An item that needs a culprit is not run:
 
 # About this build
 
-This documentation was built on **2026-12-22 01:52 UTC** from commit 179ee7e on branch main, for **culpa 0.0.6** (from pyproject.toml).
+This documentation was built on **2026-12-22 05:11 UTC** from commit 8ee4ab9 on branch main, for **culpa 0.0.7** (from pyproject.toml).
 
 #### WARNING
 The documentation and the package may be misaligned:
 
-- The documented version (0.0.6) is behind the latest release on PyPI (0.0.7): `pip install culpa` gives newer code than these docs describe.
+- The documented version (0.0.7) is behind the latest release on PyPI (0.0.8): `pip install culpa` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 179ee7ec6323ca5e4b25ba6a3c3313dca3006cbe |
+| Commit              | 8ee4ab9a5937c1beb872fc58bb815e98b0c5ea6c |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -2448,9 +2451,9 @@ The documentation and the package may be misaligned:
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | i2mint/culpa                                                                  |
-| Run          | 50948314282                                                                   |
+| Run          | 50978311561                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | 179ee7ec6323ca5e4b25ba6a3c3313dca3006cbe (in the history of the built commit) |
+| Event commit | 8ee4ab9a5937c1beb872fc58bb815e98b0c5ea6c (in the history of the built commit) |
 
 ## Tools
 
@@ -2475,13 +2478,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: 0.0.7, newer than the documented version (0.0.6).
+Latest release: 0.0.8, newer than the documented version (0.0.7).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/culpa && cd culpa
-git checkout 179ee7ec6323ca5e4b25ba6a3c3313dca3006cbe
+git checkout 8ee4ab9a5937c1beb872fc58bb815e98b0c5ea6c
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
