@@ -1,8 +1,11 @@
 """Localisation against worlds whose truth is known."""
 
+from dataclasses import replace
+
 import pytest
 
-from culpa import Outcome, Verdict, World, localize, tiered, split_culprits
+from culpa import POOL_SIZES, Outcome, PoolState, Verdict, World, localize, measure
+from culpa import split_culprits, tiered
 from culpa.base import as_oracle
 from culpa.evidence import Evidence
 from itertools import combinations
@@ -457,3 +460,110 @@ def test_the_set_kept_so_far_is_the_cheapest_to_drop_the_rest_of():
 
     assert evidence.sort_items("abc").kept == frozenset("ab")
     assert evidence.sort_items("abc", preference=drop_cost).kept == frozenset("c")
+
+
+# --- Pool sizing when p is unknown (#3) --------------------------------------------
+
+
+def _mean_runs(n, p, worlds=40, **kwargs):
+    def strategy(w):
+        localize(w.items, w.oracle, **kwargs)
+
+    return measure(strategy, n=n, p=p, worlds=worlds, seed=0)["mean_runs"]
+
+
+@pytest.mark.parametrize(
+    "pool_size",
+    [*POOL_SIZES, lambda state: 7, lambda state: 0, lambda state: 2.5, lambda s: 1e30],
+)
+def test_every_pool_size_rule_finds_every_culprit(pool_size):
+    for seed in range(20):
+        w = World.random(60, p=0.06, pair_rate=0.0008, seed=seed)
+        found = localize(w.items, w.oracle, pool_size=pool_size)
+        assert {next(iter(c)) for c in found.culprits} == set(w.culprits)
+        assert found.exhausted and not w.truly_fails(found.kept)
+        assert all(w.truly_fails(found.kept | {i}) for i in found.dropped)
+
+
+def test_coarse_starts_save_runs_when_little_is_broken():
+    default = _mean_runs(200, 0.005)
+    assert _mean_runs(200, 0.005, pool_size="gallop") < 0.92 * default
+    assert _mean_runs(200, 0.005, pool_size="zigzag") < 0.88 * default
+
+
+def test_gallop_costs_little_when_much_is_broken():
+    assert _mean_runs(200, 0.3, pool_size="gallop") < 1.03 * _mean_runs(200, 0.3)
+
+
+def test_zigzag_follows_a_broken_stretch_of_neighbours():
+    items = [f"m{i:03d}" for i in range(200)]
+    broken = set(items[90:110])
+
+    def runs(pool_size):
+        return localize(items, lambda s: not broken & s, pool_size=pool_size).runs
+
+    assert runs("zigzag") < 0.6 * runs("estimated")
+
+
+def test_zigzag_never_grows_past_the_whole_set():
+    passes = PoolState(total=20, remaining=1, failures=(False,) * 9)
+    assert POOL_SIZES["zigzag"](passes) == 16
+    assert POOL_SIZES["zigzag"](replace(passes, failures=(False,) * 9 + (True,))) == 8
+
+
+def test_a_rule_sees_the_pools_so_far_and_not_the_risky_items_tested_alone():
+    seen = []
+
+    def two_at_a_time(state):
+        seen.append(state)
+        return 2
+
+    found = split_culprits(
+        "abcdefghx",  # x and c are broken, d and e clash
+        as_oracle(lambda s: not s & {"x", "c"} and not {"d", "e"} <= s),
+        risk={"x": 0.9},
+        pool_size=two_at_a_time,
+    )
+    assert found.culprits == ["x", "c"] and found.unexplained == [frozenset("de")]
+    p, f = False, True
+    assert seen == [
+        PoolState(total=8, remaining=8),
+        PoolState(total=8, remaining=6, failures=(p,)),
+        PoolState(total=8, remaining=5, culprits=1, failures=(p, f)),
+        PoolState(total=8, remaining=3, culprits=1, failures=(p, f, f)),
+        PoolState(total=8, remaining=1, culprits=1, failures=(p, f, f, p)),
+    ]
+
+
+def test_items_known_to_be_risky_do_not_make_the_rest_look_broken():
+    def runs(risk):
+        total = 0
+        for seed in range(20):
+            w = World.random(150, p=0.01, seed=seed)
+            hot = {i: 0.9 for i in w.items[:15]}
+            w.culprits |= set(hot)
+            found = localize(w.items, w.oracle, risk=hot if risk else None)
+            total += found.runs
+        return total / 20
+
+    # 15 runs for the hot ones, then no more than a healthy set of 135 needs.
+    assert runs(risk=True) < 15 + 1.2 * _mean_runs(135, 0.01)
+
+
+@pytest.mark.parametrize("answer", [None, float("inf"), float("nan")])
+def test_a_rule_that_answers_nonsense_is_named(answer):
+    def shrug(state):
+        return answer
+
+    with pytest.raises(ValueError, match=f"shrug answered {answer}"):
+        localize("ab", lambda s: "a" not in s, pool_size=shrug)
+
+
+@pytest.mark.parametrize(
+    "bad", [{"pool_size": "zag"}, {"pool_size": "zigzag", "p": 0.1}]
+)
+def test_a_bad_pool_size_is_refused_before_anything_runs(bad):
+    ran = []
+    with pytest.raises(ValueError, match="pool_size"):
+        localize("ab", lambda s: ran.append(s) or True, **bad)
+    assert not ran

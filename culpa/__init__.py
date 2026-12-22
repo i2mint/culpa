@@ -17,6 +17,7 @@ splitting, near the information bound) followed by conflict shrinking
 - :mod:`culpa.plan`: expected runs, and big bang versus increments;
 - :func:`read_spectrum`: one run of many scenarios read as many tests (coverage);
 - :mod:`culpa.sim`: simulated worlds to price a strategy before spending real runs;
+- :mod:`culpa.pooling`: how big the next pool is, when nobody knows how much is broken;
 - :mod:`culpa.search`, :mod:`culpa.split`: the two searches, usable directly.
 """
 
@@ -34,6 +35,7 @@ from culpa.base import (
 )
 from culpa.localize import Localization, cached, localize, tiered
 from culpa.plan import Plan, Tier, big_bang_runs, best_increment, funnel
+from culpa.pooling import POOL_SIZES, PoolState
 from culpa.search import (
     SHRINKS,
     SearchState,

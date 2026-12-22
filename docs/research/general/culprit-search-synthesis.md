@@ -16,7 +16,7 @@
 
 | need | research | in culpa | status |
 |---|---|---|---|
-| single culprits near the bound | Hwang's generalised binary splitting [2], Aldridge's rate-tuned splitting [1] | `split.split_culprits` | done; `d` unknown uses a Laplace estimate (about 30% above the bound at `p = 0.005`, report 01 recommends a zig-zag rule) |
+| single culprits near the bound | Hwang's generalised binary splitting [2], Aldridge's rate-tuned splitting [1] | `split.split_culprits`, `pooling` | done; for `d` unknown, `pool_size=` picks the rule: a Laplace estimate (default), a zig-zag, or a coarse start that estimates from the first failing pool on |
 | interactions (minimal failing sets of 2+) | QuickXplain [4], hypergraph learning [3], Reiter's duality [12] | `search.find_maximal_good_sets` (from mergeset) | done |
 | what to keep | maximal good set, cheapest hitting set [12] | `Localization.kept`, run as a whole | done |
 | unequal priors | ordered risk partitions [13], ProbDD [14] | `risk=`: risky items alone, the rest pooled by risk | done (simple rule) |
@@ -55,7 +55,7 @@ So the tiers turn the answer from "one at a time" into "big bang": 25% fewer min
 
 - A Bayesian posterior over culprits with one-sided noise, and information gain per unit cost as the next-test rule (report 02 gives the closed forms; Google's finder is the model [11]).
 - The tests-versus-rounds menu for `M` parallel machines (report 01, §3).
-- A zig-zag or competitive pool-size rule for an unknown `p` (report 01, §1).
+- A pool-size rule with the proven competitive bound (1.431 times the optimum for a known `d`, report 01, §1): `'zigzag'` is a simplification without one.
 - A clustered prior (beta-binomial, or latent shared causes along the dependency graph), and a measurement of how translation failures co-occur. No study reports one.
 - The first measured comparison of big bang against increments on a real migration. Record runs, costs, `p` and catch rates per wave, and the formulas above become fitted rather than assumed.
 

@@ -10,8 +10,9 @@ information-theoretic bound. It alternates two moves:
 2. **Halve**: a pool that fails holds at least one culprit; halve it, keeping the
    failing half (the passing half is cleared), until one item is left.
 
-``d`` is unknown here, so it is re-estimated before every pool from the culprits
-found so far (a Laplace estimate, or the prior rate ``p`` when given).
+``d`` is unknown here, so the pool size is a strategy (:mod:`culpa.pooling`): by default
+``d`` is re-estimated before every pool from the culprits found so far (a Laplace
+estimate, or the prior rate ``p`` when given).
 
 Halving *infers* that the second half fails when the first passes. That holds only
 for items that fail on their own: when a pool fails because two of its items
@@ -32,9 +33,10 @@ from __future__ import annotations
 import math
 import time
 from dataclasses import dataclass, field
-from typing import Callable, Iterable, List, Mapping, Optional
+from typing import Callable, Iterable, List, Mapping, Optional, Union
 
 from culpa.base import Item, ItemSet, Verdict, set_key
+from culpa.pooling import PoolSize, PoolState, as_pool_size, next_pool_size
 from culpa.search import Evaluate
 
 #: An item at least this likely to be broken is tested alone: no pool pays above it
@@ -96,6 +98,7 @@ def split_culprits(
     evaluate: Evaluate,
     *,
     p: Optional[float] = None,
+    pool_size: Union[None, str, PoolSize] = None,
     risk: Optional[Mapping[Item, float]] = None,
     background: ItemSet = frozenset(),
     confirm_singles: bool = True,
@@ -110,6 +113,10 @@ def split_culprits(
         items: The candidates.
         evaluate: The oracle. Each test is ``evaluate(background | pool)``.
         p: Prior probability that an item is broken. ``None``: estimated as it goes.
+        pool_size: How big the next pool is, when ``p`` is not known: a name of
+            :data:`culpa.pooling.POOL_SIZES` (``'estimated'``, the default;
+            ``'zigzag'``; ``'gallop'``) or a function of a
+            :class:`culpa.pooling.PoolState`.
         risk: ``item -> probability it is broken`` (see :func:`check_risk`). Items at
             or above :data:`ALONE_FROM` are tested alone; the rest are pooled, least
             risky first.
@@ -138,6 +145,7 @@ def split_culprits(
     ['g']
     """
     background = frozenset(background)
+    rule = as_pool_size(pool_size, p=p)
     risk = check_risk(risk)
     pending: List[Item] = list(items)
     if risk:
@@ -151,7 +159,9 @@ def split_culprits(
     else:
         n_alone = 0
     result = Split()
-    tested = 0
+    n_pooled = len(pending) - n_alone
+    pooled_culprits = 0
+    failures: List[bool] = []  # one per pool, single risky items apart
     started = time.monotonic()
 
     def emit(name: str, payload: dict) -> None:
@@ -182,29 +192,26 @@ def split_culprits(
     def fails(pool: Iterable[Item]) -> bool:
         return run(evaluate, pool)
 
-    def estimated_defectives(remaining: int) -> float:
-        if p is not None:
-            return max(1.0, remaining * p)
-        rate = (len(result.culprits) + 1) / (tested + 2)
-        return max(1.0, remaining * rate)
-
     try:
         while pending:
-            if n_alone > 0:
+            pooled_now = n_alone == 0
+            if pooled_now:
+                state = PoolState(
+                    total=n_pooled,
+                    remaining=len(pending),
+                    culprits=pooled_culprits,
+                    failures=tuple(failures),
+                )
+                size = next_pool_size(rule, state)
+            else:
                 size = 1
                 n_alone -= 1
-            else:
-                d = estimated_defectives(len(pending))
-                n_left = len(pending)
-                if n_left <= 2 * d - 2:
-                    size = 1
-                else:
-                    size = 2 ** max(0, int(math.floor(math.log2((n_left - d + 1) / d))))
-                size = min(size, n_left)
             pool, pending = pending[:size], pending[size:]
-            if not fails(pool):
+            pool_failed = fails(pool)
+            if pooled_now:
+                failures.append(pool_failed)
+            if not pool_failed:
                 result.cleared.extend(pool)
-                tested += len(pool)
                 continue
             # Halve inside the failing pool. ``witnessed`` is the last set seen failing.
             group, witnessed = list(pool), frozenset(pool)
@@ -216,7 +223,6 @@ def split_culprits(
                     group, witnessed, inferred = half, frozenset(half), False
                 else:
                     result.cleared.extend(half)
-                    tested += len(half)
                     group, inferred = group[len(group) // 2 :], True
             (suspect,) = group
             if confirm is not None:
@@ -233,11 +239,10 @@ def split_culprits(
                 # larger failing groups are outside it and stay pending.
                 result.unexplained.append(witnessed)
                 result.cleared = [c for c in result.cleared if c not in witnessed]
-                tested += len(witnessed)
                 emit("unexplained", {"subset": set_key(map(str, witnessed))})
                 continue
             result.culprits.append(suspect)
-            tested += 1
+            pooled_culprits += pooled_now
             emit("culprit", {"item": str(suspect)})
     except _Stop as stop:
         result.error = stop.why
