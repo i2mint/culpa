@@ -241,8 +241,15 @@ def _accepting_bools_many(evaluate_many: EvaluateMany) -> EvaluateMany:
         answers = ask_many(evaluate_many, subsets)
         return [accepting_bools(lambda _: a)(s) for s, a in zip(subsets, answers)]
 
-    evaluate_any.one_by_one = getattr(evaluate_many, "one_by_one", False)
-    return evaluate_any
+    return _like(evaluate_many, evaluate_any)
+
+
+def _like(many: EvaluateMany, wrapper: EvaluateMany) -> EvaluateMany:
+    """``wrapper``, saying of itself what ``many`` says: how many sets it runs at once."""
+    for says in ("one_by_one", "at_once"):
+        if hasattr(many, says):
+            setattr(wrapper, says, getattr(many, says))
+    return wrapper
 
 
 def cached(evaluate: Evaluate) -> Evaluate:
@@ -362,12 +369,13 @@ def localize(
             good). Compose tiers with :func:`tiered`.
         strategy: ``'split'`` (default), ``'conflicts'`` or ``'two-round'``; see the
             module docstring.
-        evaluate_many: For ``'two-round'``: the oracle for a batch of sets,
-            ``[set, ...] -> [outcome, ...]``, such as
+        evaluate_many: For ``'two-round'`` and ``'conflicts'``: the oracle for a batch of
+            sets, ``[set, ...] -> [outcome, ...]``, such as
             ``culpa.in_threads(evaluate, workers=8)``. Default: ``evaluate``, one set
-            after the other. The runs outside the two rounds (everything together,
-            interactions, the kept set) still go through ``evaluate``, and ``confirm``
-            reruns the culprits one after the other.
+            after the other. The two rounds use it, and the search for interactions
+            (see :func:`culpa.search.find_maximal_good_sets`). A run nothing can be
+            batched with (everything together, the kept set) goes through ``evaluate``,
+            and ``confirm`` reruns the culprits one after the other.
         p: Prior probability that an item is broken (``'split'`` sizes its pools from
             it); estimated from the culprits found when ``None``. ``'two-round'`` cannot
             estimate it, and assumes :data:`culpa.rounds.ASSUMED_RATE`.
@@ -421,9 +429,10 @@ def localize(
     if strategy not in STRATEGIES:
         raise ValueError(f"strategy is one of {STRATEGIES}, not {strategy!r}.")
     in_rounds = strategy == "two-round"
-    if evaluate_many is not None and not in_rounds:
+    if evaluate_many is not None and strategy == "split":
         raise ValueError(
-            f"evaluate_many is for strategy='two-round': {strategy!r} runs one set at a time."
+            "evaluate_many is for strategy='two-round' or 'conflicts': "
+            "'split' runs one set at a time."
         )
     if in_rounds and (pool_size is not None or clusters is not None):
         raise ValueError(
@@ -451,8 +460,7 @@ def localize(
     def prepared(many: EvaluateMany) -> EvaluateMany:
         """A batch oracle on the one memory and the one evidence of this search."""
         run = evidence.recording_many(_cached_many(many, memo) if use_cache else many)
-        run.one_by_one = getattr(many, "one_by_one", False)
-        return run
+        return _like(many, run)
 
     oracle = _single(prepared(one_by_one(evaluate)))
     oracle.remembers = memo.__contains__  # empty without `use_cache`, but see `confirm`
@@ -516,6 +524,7 @@ def localize(
         error: str = "",
         conflicts: Optional[Sequence[ItemSet]] = None,
         runs: int = 0,
+        rounds: int = 0,
         flakes: Sequence[ItemSet] = (),
     ) -> Localization:
         """The answer of a search cut short: what the runs so far say, and no more."""
@@ -532,7 +541,7 @@ def localize(
             cleared=verdicts.cleared,
             undecided=verdicts.undecided,
             runs=runs,
-            rounds=split_rounds + runs - split_runs,
+            rounds=rounds,
             stopped_because=why,
             error=error,
             suspected_flakes=list(flakes),
@@ -561,7 +570,9 @@ def localize(
             named = set_key(map(str, candidates))
             on_event("split_run", {"subset": named, "verdict": first.verdict.value})
         if (why := why_unanswered(first)) is not None:
-            return unfinished(f"aborted: {why}", error=why, runs=split_runs)
+            return unfinished(
+                f"aborted: {why}", error=why, runs=split_runs, rounds=split_rounds
+            )
         if first.verdict is Verdict.FAIL:
             found = split(
                 sorted(candidates, key=str),
@@ -584,6 +595,7 @@ def localize(
                     f"aborted: {why}",
                     error=why if found.errored else "",
                     runs=split_runs,
+                    rounds=split_rounds,
                     flakes=flakes,
                 )
     if risk is not None:
@@ -595,6 +607,7 @@ def localize(
     state = find_maximal_good_sets(
         universe,
         oracle,
+        evaluate_many=evaluate_many,
         known_conflicts=known,
         depends_on=depends_on,
         weight=weight,
@@ -608,14 +621,18 @@ def localize(
         on_event=on_event,
     )
     runs = split_runs + state.evaluations
+    rounds = split_rounds + state.rounds
     flakes += state.suspected_flakes
     if not state.error and evidence.fails_empty() and confirm is not None:
         spent = max_runs is not None and runs >= max_runs
         if not spent and remaining_seconds() != 0:
-            runs += runs_of(confirm(frozenset()))
+            again = runs_of(confirm(frozenset()))
+            runs, rounds = runs + again, rounds + again
     if not state.error and evidence.fails_empty():
         why = "the check fails with no item at all, so it says nothing of any item"
-        return unfinished(why, error=why, conflicts=(), runs=runs, flakes=flakes)
+        return unfinished(
+            why, error=why, conflicts=(), runs=runs, rounds=rounds, flakes=flakes
+        )
     if state.error or not (state.maximal_good_sets and state.maximality_proven):
         why = state.stopped_because
         return unfinished(
@@ -623,6 +640,7 @@ def localize(
             error=state.error,
             conflicts=state.conflicts,
             runs=runs,
+            rounds=rounds,
             flakes=flakes,
         )
     conflicts = sorted(state.conflicts, key=_conflict_order)
@@ -632,7 +650,7 @@ def localize(
         interactions=[c for c in conflicts if len(c) > 1],
         kept=min(state.maximal_good_sets, key=drop_cost),
         runs=runs,
-        rounds=split_rounds + state.evaluations,
+        rounds=rounds,
         exhausted=True,
         cheapest_proven=state.cheapest_proven,
         conflicts_complete=all_conflicts and state.exhausted,

@@ -170,7 +170,7 @@ def test_every_item_is_in_as_many_pools_as_asked():
 @pytest.mark.parametrize(
     "options, said",
     [
-        (dict(evaluate_many=lambda s: []), "for strategy='two-round'"),
+        (dict(evaluate_many=lambda s: []), "'split' runs one set at a time"),
         (dict(strategy="two-round", clusters=["ab"]), "for strategy='split'"),
         (dict(strategy="two-round", pool_size="zigzag"), "for strategy='split'"),
         (dict(strategy="two-round", evaluate_many=lambda s: []), "owes one for each"),
