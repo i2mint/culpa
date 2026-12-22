@@ -373,8 +373,10 @@ def find_maximal_good_sets(
             again the failure was real and is shrunk with fresh runs). ``None``
             (the default here) records a conflict on its first failure.
         split: How to look for several broken changes at once:
-            :func:`culpa.split.split_culprits`, or a function called like it (a
-            ``partial`` with another ``pool_size=``). The first failure after
+            :func:`culpa.split.split_culprits`, a ``partial`` of it with another
+            ``pool_size=``, or any function that takes the items, the oracle, and
+            ``depends_on``, ``suspects``, ``confirm``, ``max_runs``, ``max_seconds`` and
+            ``on_event`` by name, and returns a :class:`culpa.split.Split`. The first failure after
             ``split_after`` changes were found failing on their own is split, once, and
             what is left is searched as usual. A failure that ``suspects`` or ``narrow``
             has a clue for is not: following the clue is cheaper. ``None`` (default): one
@@ -528,7 +530,11 @@ def find_maximal_good_sets(
                     conflict = explain_failure(grown, *clues(result, grown))
                     if conflict:
                         record_conflict(conflict)
-                        continue
+                        if confirm is None or run_budget_spent() is None:
+                            continue
+                        # Perhaps recorded unconfirmed, for want of runs.
+                        state.maximality_proven = False
+                        break
                     if conflict is not None:  # nothing explains it: keep what passed
                         state.maximality_proven = False
                         break
@@ -589,36 +595,46 @@ def find_maximal_good_sets(
 
     def split_candidate(candidate: ItemSet) -> bool:
         """Record the items of ``candidate`` that fail alone; False when there are none."""
-        by_name = {str(item): item for item in candidate}
-        before = len(found_here)
+        aborted: List[_Aborted] = []
 
-        def record(name: str, payload: dict) -> None:
-            # As they are found, so that an ERROR later on loses none of them.
-            if name == "culprit":
-                record_conflict(frozenset({by_name[payload["item"]]}))
-            elif name != "split_run":  # `counted_evaluate` has told of the runs
+        def counted(oracle: Evaluate) -> Evaluate:
+            def run(subset: ItemSet) -> OutcomeLike:
+                # An ERROR ends the split, not this function: what it found is kept.
+                try:
+                    return counted_evaluate(subset, oracle)
+                except _Aborted as stop:
+                    aborted.append(stop)
+                    return Outcome(subset, Verdict.ERROR, note=stop.why)
+
+            return run
+
+        def tell(name: str, payload: dict) -> None:
+            if name not in ("split_run", "culprit"):  # told as evaluated, conflict
                 emit(name, payload)
 
-        spent = state.evaluations
         found = split(
             sorted(candidate, key=str),
-            counted_evaluate,
+            counted(evaluate),
             depends_on=parents,
             suspects=suspects,
-            confirm=(
-                (lambda subset: counted_evaluate(subset, confirm)) if confirm else None
+            confirm=counted(confirm) if confirm is not None else None,
+            max_runs=(
+                None if max_evaluations is None else max_evaluations - state.evaluations
             ),
-            max_runs=None if max_evaluations is None else max_evaluations - spent,
             max_seconds=(
                 None
                 if max_seconds is None
                 else max(0.0, max_seconds - (time.time() - started))
             ),
-            on_event=record,
+            on_event=tell,
         )
+        for culprit in found.culprits:
+            record_conflict(frozenset({culprit}))
         for flaky in found.refuted:
             suspect_flake(flaky, candidate)
-        return len(found_here) > before
+        if aborted:
+            raise aborted[0]
+        return bool(found.culprits)
 
     found_here: List[ItemSet] = []  # `known_conflicts` apart
     has_split = False

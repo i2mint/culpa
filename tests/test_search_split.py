@@ -1,6 +1,7 @@
 """Splitting inside the conflict search, and splitting with prerequisites."""
 
 import random
+from dataclasses import dataclass
 from functools import partial
 from itertools import combinations
 
@@ -485,3 +486,122 @@ def test_localize_runs_only_closed_sets_and_nothing_known_to_fail(extra):
     found = localize("abcdef", ev, depends_on=parents, known_culprits=["a"], **extra)
     assert found.kept == {"d", "f"}
     assert ran and not any("a" in s for s in ran)
+
+
+@dataclass(frozen=True, order=True)
+class _Change:
+    repo: str
+    number: int
+
+    def __str__(self):  # not unique
+        return f"#{self.number}"
+
+
+def test_items_that_print_alike_are_told_apart():
+    items = [_Change(repo, n) for repo in "ab" for n in range(4)]
+    broken = {_Change("a", 2), _Change("a", 3)}
+    state = find_maximal_good_sets(
+        items,
+        cached(as_oracle(lambda s: not s & broken)),
+        split=split_culprits,
+        split_after=0,
+    )
+    assert state.maximal_good_sets == [frozenset(items) - broken]
+
+
+def test_a_split_needs_no_events_to_be_heard():
+    def quiet(items, evaluate, *, on_event, **kwargs):
+        return split_culprits(items, evaluate, **kwargs)
+
+    w = World.random(20, 0.3, seed=3)
+    runs = [
+        find_maximal_good_sets(
+            w.items, cached(w.oracle), split=split, split_after=0, max_sets=1
+        ).evaluations
+        for split in (quiet, split_culprits)
+    ]
+    assert runs[0] == runs[1]
+
+
+def test_an_error_while_splitting_loses_no_suspected_flake():
+    ran = []
+
+    def ev(s):
+        ran.append(s)
+        if len(ran) == 6:
+            return Outcome(s, Verdict.ERROR, note="gone")
+        failed = "c" in s or (s == {"a"} and ran.count(s) == 1)
+        return Outcome(s, Verdict.FAIL if failed else Verdict.PASS)
+
+    state = find_maximal_good_sets(
+        "abcdef",
+        cached(ev),
+        split=partial(split_culprits, pool_size=lambda state: 1),
+        split_after=0,
+        confirm=ev,
+    )
+    assert state.error == "gone" and state.suspected_flakes == [frozenset("a")]
+
+
+def test_only_items_found_failing_alone_count_towards_a_split():
+    calls = []
+
+    def split(items, evaluate, **kwargs):
+        calls.append(items)
+        return split_culprits(items, evaluate, **kwargs)
+
+    pairs = [{"a", "b"}, {"c", "d"}, {"e", "f"}]
+    ev = as_oracle(lambda s: not any(pair <= s for pair in pairs) and "z" not in s)
+    find_maximal_good_sets(
+        "abcdefz", cached(ev), split=split, known_conflicts=[frozenset("z")]
+    )
+    assert not calls
+
+
+def test_growing_back_survives_an_error_a_flake_and_a_spent_budget():
+    w, parents = _growing_world()
+    maximal = _maximal_closed_good_sets(w, parents)
+    search = partial(find_maximal_good_sets, w.items, depends_on=parents, max_sets=1)
+    grown = []  # the sets run after {i07} passed: attempts to grow it
+
+    def ev(s, spoil=None):
+        if passed and len(s) > 1:
+            grown.append(s)
+            if spoil is not None and len(grown) == 1:
+                return Outcome(s, spoil, note="gone")
+        if s == {"i07"}:
+            passed.append(s)
+        return w.oracle(s)
+
+    passed = []
+    state = search(cached(partial(ev, spoil=Verdict.ERROR)))
+    assert state.error and state.maximal_good_sets == [frozenset({"i07"})]
+
+    # Every failure is confirmed; one that passes the second time was a flake.
+    once = set()
+
+    def flaky(s):
+        failed = w.truly_fails(s) or (
+            s not in once and s == {"i00", "i01", "i05", "i07"}
+        )
+        once.add(s)
+        return Outcome(s, Verdict.FAIL if failed else Verdict.PASS)
+
+    whole = search(cached(flaky), confirm=flaky)
+    assert set(whole.maximal_good_sets) <= maximal and whole.suspected_flakes
+    for budget in range(whole.evaluations):
+        once.clear()
+        cut = search(cached(flaky), confirm=flaky, max_evaluations=budget)
+        assert not cut.maximality_proven or set(cut.maximal_good_sets) <= maximal
+
+
+def test_a_hint_that_needs_the_whole_pool_falls_back_to_halving():
+    found = split_culprits(
+        "ab",
+        as_oracle(lambda s: "b" not in s),
+        depends_on={"b": "a"},
+        suspects=lambda outcome, s: "b",  # and 'b' cannot run without 'a'
+        pool_size=lambda state: 2,
+        max_runs=9,
+    )
+    assert found.culprits == ["b"] and found.cleared == ["a"] and not found.error
