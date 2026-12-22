@@ -1,4 +1,4 @@
-> built 2026-12-22 01:08 UTC from 2aee2d7 (main) · culpa 0.0.3. Details: build_info.json
+> built 2026-12-22 01:11 UTC from 5697f03 (main) · culpa 0.0.4. Details: build_info.json
 
 # index.html.md
 
@@ -83,6 +83,7 @@ With an adaptive search the pool size barely matters below the ceiling, so the b
 ## More
 
 - `risk=` (item → probability it is broken, between 0 and 1): risky items are tested alone, the rest pooled. Scores of another scale must be calibrated first: `read_spectrum(...).as_risk(p)` does it for coverage-based scores.
+- `pool_size=`: how pools are sized when `p` is unknown. The default estimates `p` as it goes and starts with single items. `'gallop'` starts coarse and estimates from the first failing pool on: about 14% fewer runs at `p = 0.005`, 7% at 0.02, and 1% more at 0.3 (`n = 200`). `'zigzag'` never estimates: the cheapest when only a handful of items are broken, 10% dearer at 0.3 and about 28% at 0.5. Those figures are for items that break independently; when the broken ones are neighbours in name order, `'zigzag'` is the cheapest, from about 12% fewer runs for three in a row to half for twenty. A function of a `culpa.PoolState` is a rule too.
 - `confirm=` an oracle that really re-runs: each minimal failing set, culprits included, is confirmed once, for flaky tests. One confirmation cuts false culprits by about two thirds on a simulated oracle failing 15% of good runs at random, not to zero; a posterior over repeated runs is the planned next step.
 - `all_conflicts=True`: every minimal failing set, not only those standing between you and one maximal good set; the result’s `conflicts_complete` says whether the search finished. By default `exhausted` means the kept set is maximal (it ran as a whole and passed, and adding back any dropped item fails).
 - `depends_on=` prerequisites (item → the item it needs): only closed sets are tested.
@@ -127,6 +128,7 @@ splitting, near the information bound) followed by conflict shrinking
 - [`culpa.plan`](_autosummary/culpa.plan.html.md#module-culpa.plan): expected runs, and big bang versus increments;
 - `read_spectrum()`: one run of many scenarios read as many tests (coverage);
 - [`culpa.sim`](_autosummary/culpa.sim.html.md#module-culpa.sim): simulated worlds to price a strategy before spending real runs;
+- [`culpa.pooling`](_autosummary/culpa.pooling.html.md#module-culpa.pooling): how big the next pool is, when nobody knows how much is broken;
 - [`culpa.search`](_autosummary/culpa.search.html.md#module-culpa.search), [`culpa.split`](_autosummary/culpa.split.html.md#module-culpa.split): the two searches, usable directly.
 
 ### Modules
@@ -139,6 +141,7 @@ splitting, near the information bound) followed by conflict shrinking
 | [`localize`](_autosummary/culpa.localize.html.md#culpa.localize)(items, evaluate, \*[, strategy, p, ...]) | Test all `items` together; when that fails, find the culprits and interactions.                      |
 | [`picire_backend`](_autosummary/culpa.picire_backend.html.md#module-culpa.picire_backend)                       | An optional `shrink=` backend: delta debugging by [picire](https://github.com/renatahodovan/picire). |
 | [`plan`](_autosummary/culpa.plan.html.md#module-culpa.plan)                                           | How many runs a localisation will cost, and how big each increment should be.                        |
+| [`pooling`](_autosummary/culpa.pooling.html.md#module-culpa.pooling)                                     | How big the next pool should be: the strategy generalised binary splitting is given.                 |
 | [`prereq`](_autosummary/culpa.prereq.html.md#module-culpa.prereq)                                       | Stacked changes: when the candidates are not independent.                                            |
 | [`search`](_autosummary/culpa.search.html.md#module-culpa.search)                                       | The search: from expensive yes/no evaluations to maximal good sets.                                  |
 | [`sim`](_autosummary/culpa.sim.html.md#module-culpa.sim)                                             | Simulated worlds: known culprits, interactions and flakes, to measure a strategy.                    |
@@ -836,7 +839,7 @@ Alias for field number 3
 
 # culpa.localize
 
-### culpa.localize(items, evaluate, \*, strategy='split', p=None, risk=None, shrink=<function quickxplain>, known_culprits=(), known_conflicts=(), depends_on=None, weight=None, confirm=None, all_conflicts=False, max_runs=None, max_seconds=None, use_cache=True, on_event=None)
+### culpa.localize(items, evaluate, \*, strategy='split', p=None, pool_size=None, risk=None, shrink=<function quickxplain>, known_culprits=(), known_conflicts=(), depends_on=None, weight=None, confirm=None, all_conflicts=False, max_runs=None, max_seconds=None, use_cache=True, on_event=None)
 
 Test all `items` together; when that fails, find the culprits and interactions.
 
@@ -847,6 +850,10 @@ Test all `items` together; when that fails, find the culprits and interactions.
   * **strategy** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – `'split'` (default) or `'conflicts'`; see the module docstring.
   * **p** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`float`](https://docs.python.org/3/builtins/functions.html#float)]) – Prior probability that an item is broken (`'split'` sizes its pools from
     it); estimated from the culprits found when `None`.
+  * **pool_size** ([`Union`](https://docs.python.org/3/library/typing.html#typing.Union)[[`None`](https://docs.python.org/3/builtins/constants.html#None), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`PoolState`](_autosummary/culpa.pooling.html.md#culpa.pooling.PoolState)], [`int`](https://docs.python.org/3/builtins/functions.html#int)]]) – How `'split'` sizes its pools when `p` is not known:
+    `'estimated'` (default), `'gallop'` (fewer runs when at most about one
+    item in ten is broken), `'zigzag'` (when only a handful are), or a
+    function; see [`culpa.pooling`](_autosummary/culpa.pooling.html.md#module-culpa.pooling).
   * **risk** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Mapping`](https://docs.python.org/3/library/typing.html#typing.Mapping)[[`Hashable`](https://docs.python.org/3/library/typing.html#typing.Hashable), [`float`](https://docs.python.org/3/builtins/functions.html#float)]]) – `item -> probability it is broken`, between 0 and 1 (a
     `ValueError` otherwise). Items at [`culpa.split.ALONE_FROM`](_autosummary/culpa.split.html.md#culpa.split.ALONE_FROM) or above
     are tested alone; the rest are pooled least risky first, and shrinking
@@ -1152,6 +1159,195 @@ random worlds (`n = 200`, `p` from 0.005 to 0.3).
 
 * **Return type:**
   [`float`](https://docs.python.org/3/builtins/functions.html#float)
+
+
+# _autosummary/culpa.pooling.html.md
+
+# culpa.pooling
+
+How big the next pool should be: the strategy generalised binary splitting is given.
+
+Splitting tests a pool, clears it when it passes, and halves it when it fails. The one
+free choice is the pool’s size, and the best size depends on how many items are broken,
+which nobody knows beforehand. A **pool-size rule** makes that choice from what has been
+seen so far: any `PoolState -> int` is one (the answer is clamped to the items left).
+
+- [`estimated()`](_autosummary/culpa.pooling.html.md#culpa.pooling.estimated): Hwang’s size for the rate of broken items estimated so far (a
+  Laplace estimate). It assumes the worst at first, so it starts with single items.
+- [`zigzag()`](_autosummary/culpa.pooling.html.md#culpa.pooling.zigzag): no estimate at all. Double the pool after a pass, halve it after a
+  failure, starting from a quarter of the items [Cheng, Du & Xu 2014, simplified].
+- [`gallop()`](_autosummary/culpa.pooling.html.md#culpa.pooling.gallop): start from an eighth of the items and double until a pool fails, then
+  estimate as [`estimated()`](_autosummary/culpa.pooling.html.md#culpa.pooling.estimated) does.
+
+Which one, when items break independently of each other: `gallop` when little is
+expected to be broken (up to about one item in ten); `zigzag` when it is a handful of
+items at most, whatever the total; `estimated` when much may be broken; and the known
+rate (`p=`) when there is one. When the broken items are *neighbours* in the order they
+are pooled (one package of modules sorted by name), an overall rate describes neither the
+broken stretch nor the healthy rest, and `zigzag`, which follows the last few pools,
+is the cheapest: about 12% fewer runs for three in a row, half for twenty in 200.
+
+Neither [`zigzag()`](_autosummary/culpa.pooling.html.md#culpa.pooling.zigzag) nor [`gallop()`](_autosummary/culpa.pooling.html.md#culpa.pooling.gallop) carries the proven worst-case bound of the
+published competitive algorithms, whose rules are more involved.
+
+```pycon
+>>> state = PoolState(total=64, remaining=64)
+>>> estimated(state), zigzag(state), gallop(state)
+(1, 16, 8)
+```
+
+### Module Attributes
+
+| [`ZIGZAG_HALVINGS`](_autosummary/culpa.pooling.html.md#culpa.pooling.ZIGZAG_HALVINGS)   | the whole set, halved this many times.                         |
+|--------------------------------------------------------------------|----------------------------------------------------------------|
+| [`PoolSize`](_autosummary/culpa.pooling.html.md#culpa.pooling.PoolSize)          | what is known so far in, the size of the next pool out.        |
+| [`POOL_SIZES`](_autosummary/culpa.pooling.html.md#culpa.pooling.POOL_SIZES)        | The pool-size rules, by the name a CLI or a config gives them. |
+
+### Functions
+
+| [`as_pool_size`](_autosummary/culpa.pooling.html.md#culpa.pooling.as_pool_size)([pool_size, p])   | The rule meant by `pool_size` (a name of [`POOL_SIZES`](_autosummary/culpa.pooling.html.md#culpa.pooling.POOL_SIZES), or a rule) and `p`.   |
+|---------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------|
+| [`at_rate`](_autosummary/culpa.pooling.html.md#culpa.pooling.at_rate)(p)                     | Hwang's pool size when each item is broken with the known probability `p`.                                                  |
+| [`estimated`](_autosummary/culpa.pooling.html.md#culpa.pooling.estimated)(state)               | Hwang's pool size for the rate of broken items seen so far (Laplace's estimate).                                            |
+| [`gallop`](_autosummary/culpa.pooling.html.md#culpa.pooling.gallop)(state)                  | Double from a coarse start until a pool fails, then [`estimated()`](_autosummary/culpa.pooling.html.md#culpa.pooling.estimated).           |
+| [`next_pool_size`](_autosummary/culpa.pooling.html.md#culpa.pooling.next_pool_size)(rule, state)    | The size `rule` gives, as a whole number between 1 and the items left.                                                      |
+| [`zigzag`](_autosummary/culpa.pooling.html.md#culpa.pooling.zigzag)(state)                  | Twice the last pool after a pass, half of it after a failure; no estimate.                                                  |
+
+### Classes
+
+| [`PoolState`](_autosummary/culpa.pooling.html.md#culpa.pooling.PoolState)(total, remaining[, culprits, failures])   | What the splitting knows when it sizes its next pool.   |
+|------------------------------------------------------------------------------------------------------|---------------------------------------------------------|
+
+### culpa.pooling.POOL_SIZES *: [Dict](https://docs.python.org/3/library/typing.html#typing.Dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [Callable](https://docs.python.org/3/library/typing.html#typing.Callable)[[[PoolState](_autosummary/culpa.pooling.html.md#culpa.pooling.PoolState)], [int](https://docs.python.org/3/builtins/functions.html#int)]]* *= {'estimated': <function estimated>, 'gallop': <function gallop>, 'zigzag': <function zigzag>}*
+
+The pool-size rules, by the name a CLI or a config gives them.
+
+### culpa.pooling.PoolSize
+
+what is known so far in, the size of the next pool out.
+
+* **Type:**
+  A pool-size rule
+
+alias of `Callable`[[[`PoolState`](_autosummary/culpa.pooling.html.md#culpa.pooling.PoolState)], [`int`](https://docs.python.org/3/builtins/functions.html#int)]
+
+### *class* culpa.pooling.PoolState(total, remaining, culprits=0, failures=())
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+What the splitting knows when it sizes its next pool.
+
+Items tested alone for their risk are not pooled, and are counted nowhere here.
+
+#### culprits *: [int](https://docs.python.org/3/builtins/functions.html#int)* *= 0*
+
+How many of the items no longer left are culprits. The others passed in some
+pool, or belong to a failing pool no single item explains.
+
+#### failures *: [Tuple](https://docs.python.org/3/library/typing.html#typing.Tuple)[[bool](https://docs.python.org/3/builtins/functions.html#bool), ...]* *= ()*
+
+did each one fail?
+
+* **Type:**
+  The pools so far, oldest first
+
+#### *property* settled *: [int](https://docs.python.org/3/builtins/functions.html#int)*
+
+Items no longer left to pool.
+
+#### total *: [int](https://docs.python.org/3/builtins/functions.html#int)*
+
+Items there were to pool at the start, and how many are left.
+
+### culpa.pooling.ZIGZAG_HALVINGS *= 2*
+
+the whole set, halved this many times.
+The set is only split once it failed as a whole, so testing it again says nothing.
+
+* **Type:**
+  Where [`zigzag()`](_autosummary/culpa.pooling.html.md#culpa.pooling.zigzag) and [`gallop()`](_autosummary/culpa.pooling.html.md#culpa.pooling.gallop) start
+
+### culpa.pooling.as_pool_size(pool_size=None, `*`, p=None)
+
+The rule meant by `pool_size` (a name of [`POOL_SIZES`](_autosummary/culpa.pooling.html.md#culpa.pooling.POOL_SIZES), or a rule) and `p`.
+
+```pycon
+>>> as_pool_size() is estimated, as_pool_size('zigzag') is zigzag
+(True, True)
+>>> as_pool_size('zigzag', p=0.1)
+Traceback (most recent call last):
+...
+ValueError: Give p (pools are sized for that rate) or pool_size, not both.
+```
+
+* **Return type:**
+  [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`PoolState`](_autosummary/culpa.pooling.html.md#culpa.pooling.PoolState)], [`int`](https://docs.python.org/3/builtins/functions.html#int)]
+
+### culpa.pooling.at_rate(p)
+
+Hwang’s pool size when each item is broken with the known probability `p`.
+
+```pycon
+>>> at_rate(0.1)(PoolState(total=100, remaining=100))
+8
+```
+
+* **Return type:**
+  [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`PoolState`](_autosummary/culpa.pooling.html.md#culpa.pooling.PoolState)], [`int`](https://docs.python.org/3/builtins/functions.html#int)]
+
+### culpa.pooling.estimated(state)
+
+Hwang’s pool size for the rate of broken items seen so far (Laplace’s estimate).
+
+```pycon
+>>> estimated(PoolState(total=100, remaining=80, culprits=1))
+8
+```
+
+* **Return type:**
+  [`int`](https://docs.python.org/3/builtins/functions.html#int)
+
+### culpa.pooling.gallop(state)
+
+Double from a coarse start until a pool fails, then [`estimated()`](_autosummary/culpa.pooling.html.md#culpa.pooling.estimated).
+
+```pycon
+>>> [gallop(PoolState(64, 64, failures=f)) for f in [(), (False,), (False, False)]]
+[8, 16, 32]
+>>> gallop(PoolState(64, 40, culprits=1, failures=(False, False, True)))
+8
+```
+
+* **Return type:**
+  [`int`](https://docs.python.org/3/builtins/functions.html#int)
+
+### culpa.pooling.next_pool_size(rule, state)
+
+The size `rule` gives, as a whole number between 1 and the items left.
+
+```pycon
+>>> next_pool_size(lambda state: 7.9, PoolState(total=10, remaining=5))
+5
+>>> next_pool_size(lambda state: None, PoolState(total=10, remaining=5))
+Traceback (most recent call last):
+...
+ValueError: The pool_size rule <lambda> answered None, not a number of items.
+```
+
+* **Return type:**
+  [`int`](https://docs.python.org/3/builtins/functions.html#int)
+
+### culpa.pooling.zigzag(state)
+
+Twice the last pool after a pass, half of it after a failure; no estimate.
+
+```pycon
+>>> [zigzag(PoolState(64, 64, failures=f)) for f in [(), (False,), (True, True)]]
+[16, 32, 4]
+```
+
+* **Return type:**
+  [`int`](https://docs.python.org/3/builtins/functions.html#int)
 
 
 # _autosummary/culpa.prereq.html.md
@@ -1885,8 +2081,9 @@ information-theoretic bound. It alternates two moves:
 2. **Halve**: a pool that fails holds at least one culprit; halve it, keeping the
    failing half (the passing half is cleared), until one item is left.
 
-`d` is unknown here, so it is re-estimated before every pool from the culprits
-found so far (a Laplace estimate, or the prior rate `p` when given).
+`d` is unknown here, so the pool size is a strategy ([`culpa.pooling`](_autosummary/culpa.pooling.html.md#module-culpa.pooling)): by default
+`d` is re-estimated before every pool from the culprits found so far (a Laplace
+estimate, or the prior rate `p` when given).
 
 Halving *infers* that the second half fails when the first passes. That holds only
 for items that fail on their own: when a pool fails because two of its items
@@ -1976,7 +2173,7 @@ ValueError: risk['a'] is 12: a risk is a probability, between 0 and 1. Calibrate
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### culpa.split.split_culprits(items, evaluate, `*`, p=None, risk=None, background=frozenset({}), confirm_singles=True, confirm=None, max_runs=None, max_seconds=None, on_event=None)
+### culpa.split.split_culprits(items, evaluate, `*`, p=None, pool_size=None, risk=None, background=frozenset({}), confirm_singles=True, confirm=None, max_runs=None, max_seconds=None, on_event=None)
 
 Find the items of `items` that fail on their own, by generalised binary splitting.
 
@@ -1984,6 +2181,10 @@ Find the items of `items` that fail on their own, by generalised binary splittin
   * **items** ([`Iterable`](https://docs.python.org/3/library/typing.html#typing.Iterable)[[`Hashable`](https://docs.python.org/3/library/typing.html#typing.Hashable)]) – The candidates.
   * **evaluate** ([`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)], [`OutcomeLike`](_autosummary/culpa.base.html.md#culpa.base.OutcomeLike)]) – The oracle. Each test is `evaluate(background | pool)`.
   * **p** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`float`](https://docs.python.org/3/builtins/functions.html#float)]) – Prior probability that an item is broken. `None`: estimated as it goes.
+  * **pool_size** ([`Union`](https://docs.python.org/3/library/typing.html#typing.Union)[[`None`](https://docs.python.org/3/builtins/constants.html#None), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`PoolState`](_autosummary/culpa.pooling.html.md#culpa.pooling.PoolState)], [`int`](https://docs.python.org/3/builtins/functions.html#int)]]) – How big the next pool is, when `p` is not known: a name of
+    [`culpa.pooling.POOL_SIZES`](_autosummary/culpa.pooling.html.md#culpa.pooling.POOL_SIZES) (`'estimated'`, the default;
+    `'zigzag'`; `'gallop'`) or a function of a
+    [`culpa.pooling.PoolState`](_autosummary/culpa.pooling.html.md#culpa.pooling.PoolState).
   * **risk** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Mapping`](https://docs.python.org/3/library/typing.html#typing.Mapping)[[`Hashable`](https://docs.python.org/3/library/typing.html#typing.Hashable), [`float`](https://docs.python.org/3/builtins/functions.html#float)]]) – `item -> probability it is broken` (see [`check_risk()`](_autosummary/culpa.split.html.md#culpa.split.check_risk)). Items at
     or above [`ALONE_FROM`](_autosummary/culpa.split.html.md#culpa.split.ALONE_FROM) are tested alone; the rest are pooled, least
     risky first.
@@ -2023,7 +2224,7 @@ A culprit next to an interaction is still found:
 
 # About this build
 
-This documentation was built on **2026-12-22 01:08 UTC** from commit 2aee2d7 on branch main, for **culpa 0.0.3** (from pyproject.toml).
+This documentation was built on **2026-12-22 01:11 UTC** from commit 5697f03 on branch main, for **culpa 0.0.4** (from pyproject.toml).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -2032,7 +2233,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 2aee2d7232f302edfcfa33607a017b153a6f2234 |
+| Commit              | 5697f030a4340eb27399527579fbfdfc569a9654 |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -2043,9 +2244,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | i2mint/culpa                                                                  |
-| Run          | 50941572848                                                                   |
+| Run          | 50942015509                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | 2aee2d7232f302edfcfa33607a017b153a6f2234 (in the history of the built commit) |
+| Event commit | 5697f030a4340eb27399527579fbfdfc569a9654 (in the history of the built commit) |
 
 ## Tools
 
@@ -2070,13 +2271,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.0.3, the same as the documented version.
+Latest release: 0.0.4, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/culpa && cd culpa
-git checkout 2aee2d7232f302edfcfa33607a017b153a6f2234
+git checkout 5697f030a4340eb27399527579fbfdfc569a9654
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

@@ -1,0 +1,31 @@
+culpa.pooling
+=============
+
+.. automodule:: culpa.pooling
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      ZIGZAG_HALVINGS
+      PoolSize
+      POOL_SIZES
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      as_pool_size
+      at_rate
+      estimated
+      gallop
+      next_pool_size
+      zigzag
+   
+   .. rubric:: Classes
+
+   .. autosummary::
+   
+      PoolState
+   

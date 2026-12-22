@@ -1,6 +1,6 @@
 # culpa.localize
 
-### culpa.localize(items, evaluate, \*, strategy='split', p=None, risk=None, shrink=<function quickxplain>, known_culprits=(), known_conflicts=(), depends_on=None, weight=None, confirm=None, all_conflicts=False, max_runs=None, max_seconds=None, use_cache=True, on_event=None)
+### culpa.localize(items, evaluate, \*, strategy='split', p=None, pool_size=None, risk=None, shrink=<function quickxplain>, known_culprits=(), known_conflicts=(), depends_on=None, weight=None, confirm=None, all_conflicts=False, max_runs=None, max_seconds=None, use_cache=True, on_event=None)
 
 Test all `items` together; when that fails, find the culprits and interactions.
 
@@ -11,6 +11,10 @@ Test all `items` together; when that fails, find the culprits and interactions.
   * **strategy** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – `'split'` (default) or `'conflicts'`; see the module docstring.
   * **p** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`float`](https://docs.python.org/3/builtins/functions.html#float)]) – Prior probability that an item is broken (`'split'` sizes its pools from
     it); estimated from the culprits found when `None`.
+  * **pool_size** ([`Union`](https://docs.python.org/3/library/typing.html#typing.Union)[[`None`](https://docs.python.org/3/builtins/constants.html#None), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`PoolState`](culpa.pooling.html.md#culpa.pooling.PoolState)], [`int`](https://docs.python.org/3/builtins/functions.html#int)]]) – How `'split'` sizes its pools when `p` is not known:
+    `'estimated'` (default), `'gallop'` (fewer runs when at most about one
+    item in ten is broken), `'zigzag'` (when only a handful are), or a
+    function; see [`culpa.pooling`](culpa.pooling.html.md#module-culpa.pooling).
   * **risk** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Mapping`](https://docs.python.org/3/library/typing.html#typing.Mapping)[[`Hashable`](https://docs.python.org/3/library/typing.html#typing.Hashable), [`float`](https://docs.python.org/3/builtins/functions.html#float)]]) – `item -> probability it is broken`, between 0 and 1 (a
     `ValueError` otherwise). Items at [`culpa.split.ALONE_FROM`](culpa.split.html.md#culpa.split.ALONE_FROM) or above
     are tested alone; the rest are pooled least risky first, and shrinking

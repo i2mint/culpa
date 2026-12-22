@@ -121,6 +121,7 @@
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/culpa.localize.html">culpa.localize</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/culpa.picire_backend.html">culpa.picire_backend</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/culpa.plan.html">culpa.plan</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/culpa.pooling.html">culpa.pooling</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/culpa.prereq.html">culpa.prereq</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/culpa.search.html">culpa.search</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/culpa.sim.html">culpa.sim</a></li>
@@ -207,407 +208,415 @@
 </span><span id="line-33">
 </span><span id="line-34"><span class="kn">import</span><span class="w"> </span><span class="nn">time</span>
 </span><span id="line-35"><span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span><span class="p">,</span> <span class="n">field</span>
-</span><span id="line-36"><span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">Dict</span><span class="p">,</span> <span class="n">Iterable</span><span class="p">,</span> <span class="n">List</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">Optional</span><span class="p">,</span> <span class="n">Sequence</span>
+</span><span id="line-36"><span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">Dict</span><span class="p">,</span> <span class="n">Iterable</span><span class="p">,</span> <span class="n">List</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">Optional</span><span class="p">,</span> <span class="n">Sequence</span><span class="p">,</span> <span class="n">Union</span>
 </span><span id="line-37">
 </span><span id="line-38"><span class="kn">from</span><span class="w"> </span><span class="nn">culpa.base</span><span class="w"> </span><span class="kn">import</span> <span class="n">Item</span><span class="p">,</span> <span class="n">ItemSet</span><span class="p">,</span> <span class="n">Outcome</span><span class="p">,</span> <span class="n">OutcomeLike</span><span class="p">,</span> <span class="n">Verdict</span><span class="p">,</span> <span class="n">set_key</span>
 </span><span id="line-39"><span class="kn">from</span><span class="w"> </span><span class="nn">culpa.evidence</span><span class="w"> </span><span class="kn">import</span> <span class="n">Evidence</span>
-</span><span id="line-40"><span class="kn">from</span><span class="w"> </span><span class="nn">culpa.prereq</span><span class="w"> </span><span class="kn">import</span> <span class="n">Dependencies</span><span class="p">,</span> <span class="n">edges_within</span>
-</span><span id="line-41"><span class="kn">from</span><span class="w"> </span><span class="nn">culpa.search</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
-</span><span id="line-42">    <span class="n">Evaluate</span><span class="p">,</span>
-</span><span id="line-43">    <span class="n">find_maximal_good_sets</span><span class="p">,</span>
-</span><span id="line-44">    <span class="n">ordered</span><span class="p">,</span>
-</span><span id="line-45">    <span class="n">quickxplain</span><span class="p">,</span>
-</span><span id="line-46"><span class="p">)</span>
-</span><span id="line-47"><span class="kn">from</span><span class="w"> </span><span class="nn">culpa.split</span><span class="w"> </span><span class="kn">import</span> <span class="n">check_risk</span><span class="p">,</span> <span class="n">split_culprits</span>
-</span><span id="line-48">
-</span><span id="line-49"><span class="c1">#: The localisation strategies, by name.</span>
-</span><span id="line-50"><span class="n">STRATEGIES</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"split"</span><span class="p">,</span> <span class="s2">"conflicts"</span><span class="p">)</span>
-</span><span id="line-51">
+</span><span id="line-40"><span class="kn">from</span><span class="w"> </span><span class="nn">culpa.pooling</span><span class="w"> </span><span class="kn">import</span> <span class="n">PoolSize</span><span class="p">,</span> <span class="n">as_pool_size</span>
+</span><span id="line-41"><span class="kn">from</span><span class="w"> </span><span class="nn">culpa.prereq</span><span class="w"> </span><span class="kn">import</span> <span class="n">Dependencies</span><span class="p">,</span> <span class="n">edges_within</span>
+</span><span id="line-42"><span class="kn">from</span><span class="w"> </span><span class="nn">culpa.search</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+</span><span id="line-43">    <span class="n">Evaluate</span><span class="p">,</span>
+</span><span id="line-44">    <span class="n">find_maximal_good_sets</span><span class="p">,</span>
+</span><span id="line-45">    <span class="n">ordered</span><span class="p">,</span>
+</span><span id="line-46">    <span class="n">quickxplain</span><span class="p">,</span>
+</span><span id="line-47"><span class="p">)</span>
+</span><span id="line-48"><span class="kn">from</span><span class="w"> </span><span class="nn">culpa.split</span><span class="w"> </span><span class="kn">import</span> <span class="n">check_risk</span><span class="p">,</span> <span class="n">split_culprits</span>
+</span><span id="line-49">
+</span><span id="line-50"><span class="c1">#: The localisation strategies, by name.</span>
+</span><span id="line-51"><span class="n">STRATEGIES</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"split"</span><span class="p">,</span> <span class="s2">"conflicts"</span><span class="p">)</span>
 </span><span id="line-52">
-</span><span id="line-53"><span class="nd">@dataclass</span>
-</span><span id="line-54"><span class="k">class</span><span class="w"> </span><span class="nc">Localization</span><span class="p">:</span>
-</span><span id="line-55"><span class="w">    </span><span class="sd">"""What a localisation found, and what it cost."""</span>
-</span><span id="line-56">
-</span><span id="line-57">    <span class="n">items</span><span class="p">:</span> <span class="n">ItemSet</span>
-</span><span id="line-58">    <span class="c1">#: Minimal failing sets of one item: each fails on its own.</span>
-</span><span id="line-59">    <span class="n">culprits</span><span class="p">:</span> <span class="n">List</span><span class="p">[</span><span class="n">ItemSet</span><span class="p">]</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="nb">list</span><span class="p">)</span>
-</span><span id="line-60">    <span class="c1">#: Minimal failing sets of two or more items: they fail only together.</span>
-</span><span id="line-61">    <span class="n">interactions</span><span class="p">:</span> <span class="n">List</span><span class="p">[</span><span class="n">ItemSet</span><span class="p">]</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="nb">list</span><span class="p">)</span>
-</span><span id="line-62">    <span class="c1">#: The largest good set found (the cheapest set of items to drop removed): it ran as</span>
-</span><span id="line-63">    <span class="c1">#: a whole and passed.</span>
-</span><span id="line-64">    <span class="n">kept</span><span class="p">:</span> <span class="n">ItemSet</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">()</span>
-</span><span id="line-65">    <span class="c1">#: Real oracle runs (cache hits are free and not counted).</span>
-</span><span id="line-66">    <span class="n">runs</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">0</span>
-</span><span id="line-67">    <span class="c1">#: True when ``kept`` is a *maximal* good set: it was run as a whole and passed,</span>
-</span><span id="line-68">    <span class="c1">#: and adding back any dropped item makes it fail. False when a budget or an</span>
-</span><span id="line-69">    <span class="c1">#: ERROR cut the search short (``kept`` is then the best set that passed so far).</span>
-</span><span id="line-70">    <span class="n">exhausted</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span>
-</span><span id="line-71">    <span class="c1">#: True when every minimal failing set was found (``all_conflicts=True`` and the</span>
-</span><span id="line-72">    <span class="c1">#: search finished). By default the search stops at the first maximal good set,</span>
-</span><span id="line-73">    <span class="c1">#: so further interactions among the dropped items may exist.</span>
-</span><span id="line-74">    <span class="n">conflicts_complete</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span>
-</span><span id="line-75">    <span class="n">stopped_because</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span>
-</span><span id="line-76">    <span class="c1">#: Set when an evaluation could not be performed: the answer is unfinished.</span>
-</span><span id="line-77">    <span class="n">error</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span>
-</span><span id="line-78">    <span class="c1">#: Failing sets that passed when run again: evidence of a flaky oracle.</span>
-</span><span id="line-79">    <span class="n">suspected_flakes</span><span class="p">:</span> <span class="n">List</span><span class="p">[</span><span class="n">ItemSet</span><span class="p">]</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="nb">list</span><span class="p">)</span>
-</span><span id="line-80">    <span class="c1">#: After a search cut short (a budget, an ERROR): items seen in a set that passed, and</span>
-</span><span id="line-81">    <span class="c1">#: in no failure still to explain. ``kept | cleared`` is the next set worth running.</span>
-</span><span id="line-82">    <span class="c1">#: Empty when the search finished.</span>
-</span><span id="line-83">    <span class="n">cleared</span><span class="p">:</span> <span class="n">ItemSet</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">()</span>
-</span><span id="line-84">    <span class="c1">#: After a search cut short: items no run settles, to run by another route (one at a</span>
-</span><span id="line-85">    <span class="c1">#: time, a person). Never in a set that passed, or in a failing set of which it is</span>
-</span><span id="line-86">    <span class="c1">#: not settled which member has to go. Empty when the search finished.</span>
-</span><span id="line-87">    <span class="n">undecided</span><span class="p">:</span> <span class="n">ItemSet</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">()</span>
-</span><span id="line-88">
-</span><span id="line-89">    <span class="nd">@property</span>
-</span><span id="line-90">    <span class="k">def</span><span class="w"> </span><span class="nf">conflicts</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">List</span><span class="p">[</span><span class="n">ItemSet</span><span class="p">]:</span>
-</span><span id="line-91"><span class="w">        </span><span class="sd">"""All minimal failing sets, culprits first."""</span>
-</span><span id="line-92">        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">culprits</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">interactions</span>
-</span><span id="line-93">
-</span><span id="line-94">    <span class="nd">@property</span>
-</span><span id="line-95">    <span class="k">def</span><span class="w"> </span><span class="nf">dropped</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ItemSet</span><span class="p">:</span>
-</span><span id="line-96"><span class="w">        </span><span class="sd">"""The items to leave out (or fix): added back to ``kept``, each is known to fail.</span>
-</span><span id="line-97">
-</span><span id="line-98"><span class="sd">        When the search finished, that is every item not kept. When it was cut short the</span>
-</span><span id="line-99"><span class="sd">        rest may be ``cleared`` or ``undecided`` instead, so ``items - dropped`` is then</span>
-</span><span id="line-100"><span class="sd">        *not* a set that passed: only ``kept`` is.</span>
-</span><span id="line-101"><span class="sd">        """</span>
-</span><span id="line-102">        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">items</span> <span class="o">-</span> <span class="bp">self</span><span class="o">.</span><span class="n">kept</span> <span class="o">-</span> <span class="bp">self</span><span class="o">.</span><span class="n">cleared</span> <span class="o">-</span> <span class="bp">self</span><span class="o">.</span><span class="n">undecided</span>
-</span><span id="line-103">
-</span><span id="line-104">    <span class="k">def</span><span class="w"> </span><span class="nf">summary</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span id="line-105"><span class="w">        </span><span class="sd">"""One paragraph for a person.</span>
-</span><span id="line-106">
-</span><span id="line-107"><span class="sd">        &gt;&gt;&gt; Localization(frozenset('ab'), culprits=[frozenset('a')], kept=frozenset('b'),</span>
-</span><span id="line-108"><span class="sd">        ...              runs=3, exhausted=True).summary()</span>
-</span><span id="line-109"><span class="sd">        'Kept 1 of 2 items in 3 runs. Culprits: a. The kept set is maximal.'</span>
-</span><span id="line-110">
-</span><span id="line-111"><span class="sd">        A search cut short names what it did not settle:</span>
-</span><span id="line-112">
-</span><span id="line-113"><span class="sd">        &gt;&gt;&gt; print(localize('abcdefgh', lambda s: 'c' not in s, max_runs=3).summary())</span>
-</span><span id="line-114"><span class="sd">        Kept 1 of 8 items in 3 runs. 0 cleared but not yet run with the kept set, 7 undecided. Stopped: aborted: max_runs (3) reached.</span>
-</span><span id="line-115"><span class="sd">        """</span>
-</span><span id="line-116">        <span class="n">parts</span> <span class="o">=</span> <span class="p">[</span>
-</span><span id="line-117">            <span class="sa">f</span><span class="s2">"Kept </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">kept</span><span class="p">)</span><span class="si">}</span><span class="s2"> of </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">items</span><span class="p">)</span><span class="si">}</span><span class="s2"> items in </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">runs</span><span class="si">}</span><span class="s2"> runs."</span>
-</span><span id="line-118">        <span class="p">]</span>
-</span><span id="line-119">        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">culprits</span><span class="p">:</span>
-</span><span id="line-120">            <span class="n">parts</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
-</span><span id="line-121">                <span class="s2">"Culprits: "</span>
-</span><span id="line-122">                <span class="o">+</span> <span class="s2">", "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="nb">next</span><span class="p">(</span><span class="nb">iter</span><span class="p">(</span><span class="n">c</span><span class="p">)))</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">culprits</span><span class="p">)</span>
-</span><span id="line-123">                <span class="o">+</span> <span class="s2">"."</span>
-</span><span id="line-124">            <span class="p">)</span>
-</span><span id="line-125">        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">interactions</span><span class="p">:</span>
-</span><span id="line-126">            <span class="n">parts</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
-</span><span id="line-127">                <span class="s2">"Interactions: "</span>
-</span><span id="line-128">                <span class="o">+</span> <span class="s2">"; "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="s2">"+"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">sorted</span><span class="p">(</span><span class="nb">map</span><span class="p">(</span><span class="nb">str</span><span class="p">,</span> <span class="n">c</span><span class="p">)))</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">interactions</span><span class="p">)</span>
-</span><span id="line-129">                <span class="o">+</span> <span class="s2">"."</span>
-</span><span id="line-130">            <span class="p">)</span>
-</span><span id="line-131">        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">cleared</span> <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">undecided</span><span class="p">:</span>
-</span><span id="line-132">            <span class="n">parts</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
-</span><span id="line-133">                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">cleared</span><span class="p">)</span><span class="si">}</span><span class="s2"> cleared but not yet run with the kept set, "</span>
-</span><span id="line-134">                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">undecided</span><span class="p">)</span><span class="si">}</span><span class="s2"> undecided."</span>
-</span><span id="line-135">            <span class="p">)</span>
-</span><span id="line-136">        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">suspected_flakes</span><span class="p">:</span>
-</span><span id="line-137">            <span class="n">parts</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">suspected_flakes</span><span class="p">)</span><span class="si">}</span><span class="s2"> suspected flake(s)."</span><span class="p">)</span>
-</span><span id="line-138">        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">error</span><span class="p">:</span>
-</span><span id="line-139">            <span class="n">parts</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Unfinished: </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">error</span><span class="si">}</span><span class="s2">."</span><span class="p">)</span>
-</span><span id="line-140">        <span class="k">else</span><span class="p">:</span>
-</span><span id="line-141">            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">conflicts_complete</span><span class="p">:</span>
-</span><span id="line-142">                <span class="n">parts</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"Complete: every failing set was found."</span><span class="p">)</span>
-</span><span id="line-143">            <span class="k">elif</span> <span class="bp">self</span><span class="o">.</span><span class="n">exhausted</span><span class="p">:</span>
-</span><span id="line-144">                <span class="n">parts</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"The kept set is maximal."</span><span class="p">)</span>
-</span><span id="line-145">            <span class="k">else</span><span class="p">:</span>
-</span><span id="line-146">                <span class="n">parts</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Stopped: </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">stopped_because</span><span class="si">}</span><span class="s2">."</span><span class="p">)</span>
-</span><span id="line-147">        <span class="k">return</span> <span class="s2">" "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">parts</span><span class="p">)</span>
-</span><span id="line-148">
+</span><span id="line-53">
+</span><span id="line-54"><span class="nd">@dataclass</span>
+</span><span id="line-55"><span class="k">class</span><span class="w"> </span><span class="nc">Localization</span><span class="p">:</span>
+</span><span id="line-56"><span class="w">    </span><span class="sd">"""What a localisation found, and what it cost."""</span>
+</span><span id="line-57">
+</span><span id="line-58">    <span class="n">items</span><span class="p">:</span> <span class="n">ItemSet</span>
+</span><span id="line-59">    <span class="c1">#: Minimal failing sets of one item: each fails on its own.</span>
+</span><span id="line-60">    <span class="n">culprits</span><span class="p">:</span> <span class="n">List</span><span class="p">[</span><span class="n">ItemSet</span><span class="p">]</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="nb">list</span><span class="p">)</span>
+</span><span id="line-61">    <span class="c1">#: Minimal failing sets of two or more items: they fail only together.</span>
+</span><span id="line-62">    <span class="n">interactions</span><span class="p">:</span> <span class="n">List</span><span class="p">[</span><span class="n">ItemSet</span><span class="p">]</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="nb">list</span><span class="p">)</span>
+</span><span id="line-63">    <span class="c1">#: The largest good set found (the cheapest set of items to drop removed): it ran as</span>
+</span><span id="line-64">    <span class="c1">#: a whole and passed.</span>
+</span><span id="line-65">    <span class="n">kept</span><span class="p">:</span> <span class="n">ItemSet</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">()</span>
+</span><span id="line-66">    <span class="c1">#: Real oracle runs (cache hits are free and not counted).</span>
+</span><span id="line-67">    <span class="n">runs</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">0</span>
+</span><span id="line-68">    <span class="c1">#: True when ``kept`` is a *maximal* good set: it was run as a whole and passed,</span>
+</span><span id="line-69">    <span class="c1">#: and adding back any dropped item makes it fail. False when a budget or an</span>
+</span><span id="line-70">    <span class="c1">#: ERROR cut the search short (``kept`` is then the best set that passed so far).</span>
+</span><span id="line-71">    <span class="n">exhausted</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span>
+</span><span id="line-72">    <span class="c1">#: True when every minimal failing set was found (``all_conflicts=True`` and the</span>
+</span><span id="line-73">    <span class="c1">#: search finished). By default the search stops at the first maximal good set,</span>
+</span><span id="line-74">    <span class="c1">#: so further interactions among the dropped items may exist.</span>
+</span><span id="line-75">    <span class="n">conflicts_complete</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span>
+</span><span id="line-76">    <span class="n">stopped_because</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span>
+</span><span id="line-77">    <span class="c1">#: Set when an evaluation could not be performed: the answer is unfinished.</span>
+</span><span id="line-78">    <span class="n">error</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span>
+</span><span id="line-79">    <span class="c1">#: Failing sets that passed when run again: evidence of a flaky oracle.</span>
+</span><span id="line-80">    <span class="n">suspected_flakes</span><span class="p">:</span> <span class="n">List</span><span class="p">[</span><span class="n">ItemSet</span><span class="p">]</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="nb">list</span><span class="p">)</span>
+</span><span id="line-81">    <span class="c1">#: After a search cut short (a budget, an ERROR): items seen in a set that passed, and</span>
+</span><span id="line-82">    <span class="c1">#: in no failure still to explain. ``kept | cleared`` is the next set worth running.</span>
+</span><span id="line-83">    <span class="c1">#: Empty when the search finished.</span>
+</span><span id="line-84">    <span class="n">cleared</span><span class="p">:</span> <span class="n">ItemSet</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">()</span>
+</span><span id="line-85">    <span class="c1">#: After a search cut short: items no run settles, to run by another route (one at a</span>
+</span><span id="line-86">    <span class="c1">#: time, a person). Never in a set that passed, or in a failing set of which it is</span>
+</span><span id="line-87">    <span class="c1">#: not settled which member has to go. Empty when the search finished.</span>
+</span><span id="line-88">    <span class="n">undecided</span><span class="p">:</span> <span class="n">ItemSet</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">()</span>
+</span><span id="line-89">
+</span><span id="line-90">    <span class="nd">@property</span>
+</span><span id="line-91">    <span class="k">def</span><span class="w"> </span><span class="nf">conflicts</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">List</span><span class="p">[</span><span class="n">ItemSet</span><span class="p">]:</span>
+</span><span id="line-92"><span class="w">        </span><span class="sd">"""All minimal failing sets, culprits first."""</span>
+</span><span id="line-93">        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">culprits</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">interactions</span>
+</span><span id="line-94">
+</span><span id="line-95">    <span class="nd">@property</span>
+</span><span id="line-96">    <span class="k">def</span><span class="w"> </span><span class="nf">dropped</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ItemSet</span><span class="p">:</span>
+</span><span id="line-97"><span class="w">        </span><span class="sd">"""The items to leave out (or fix): added back to ``kept``, each is known to fail.</span>
+</span><span id="line-98">
+</span><span id="line-99"><span class="sd">        When the search finished, that is every item not kept. When it was cut short the</span>
+</span><span id="line-100"><span class="sd">        rest may be ``cleared`` or ``undecided`` instead, so ``items - dropped`` is then</span>
+</span><span id="line-101"><span class="sd">        *not* a set that passed: only ``kept`` is.</span>
+</span><span id="line-102"><span class="sd">        """</span>
+</span><span id="line-103">        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">items</span> <span class="o">-</span> <span class="bp">self</span><span class="o">.</span><span class="n">kept</span> <span class="o">-</span> <span class="bp">self</span><span class="o">.</span><span class="n">cleared</span> <span class="o">-</span> <span class="bp">self</span><span class="o">.</span><span class="n">undecided</span>
+</span><span id="line-104">
+</span><span id="line-105">    <span class="k">def</span><span class="w"> </span><span class="nf">summary</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span id="line-106"><span class="w">        </span><span class="sd">"""One paragraph for a person.</span>
+</span><span id="line-107">
+</span><span id="line-108"><span class="sd">        &gt;&gt;&gt; Localization(frozenset('ab'), culprits=[frozenset('a')], kept=frozenset('b'),</span>
+</span><span id="line-109"><span class="sd">        ...              runs=3, exhausted=True).summary()</span>
+</span><span id="line-110"><span class="sd">        'Kept 1 of 2 items in 3 runs. Culprits: a. The kept set is maximal.'</span>
+</span><span id="line-111">
+</span><span id="line-112"><span class="sd">        A search cut short names what it did not settle:</span>
+</span><span id="line-113">
+</span><span id="line-114"><span class="sd">        &gt;&gt;&gt; print(localize('abcdefgh', lambda s: 'c' not in s, max_runs=3).summary())</span>
+</span><span id="line-115"><span class="sd">        Kept 1 of 8 items in 3 runs. 0 cleared but not yet run with the kept set, 7 undecided. Stopped: aborted: max_runs (3) reached.</span>
+</span><span id="line-116"><span class="sd">        """</span>
+</span><span id="line-117">        <span class="n">parts</span> <span class="o">=</span> <span class="p">[</span>
+</span><span id="line-118">            <span class="sa">f</span><span class="s2">"Kept </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">kept</span><span class="p">)</span><span class="si">}</span><span class="s2"> of </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">items</span><span class="p">)</span><span class="si">}</span><span class="s2"> items in </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">runs</span><span class="si">}</span><span class="s2"> runs."</span>
+</span><span id="line-119">        <span class="p">]</span>
+</span><span id="line-120">        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">culprits</span><span class="p">:</span>
+</span><span id="line-121">            <span class="n">parts</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+</span><span id="line-122">                <span class="s2">"Culprits: "</span>
+</span><span id="line-123">                <span class="o">+</span> <span class="s2">", "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="nb">next</span><span class="p">(</span><span class="nb">iter</span><span class="p">(</span><span class="n">c</span><span class="p">)))</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">culprits</span><span class="p">)</span>
+</span><span id="line-124">                <span class="o">+</span> <span class="s2">"."</span>
+</span><span id="line-125">            <span class="p">)</span>
+</span><span id="line-126">        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">interactions</span><span class="p">:</span>
+</span><span id="line-127">            <span class="n">parts</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+</span><span id="line-128">                <span class="s2">"Interactions: "</span>
+</span><span id="line-129">                <span class="o">+</span> <span class="s2">"; "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="s2">"+"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">sorted</span><span class="p">(</span><span class="nb">map</span><span class="p">(</span><span class="nb">str</span><span class="p">,</span> <span class="n">c</span><span class="p">)))</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">interactions</span><span class="p">)</span>
+</span><span id="line-130">                <span class="o">+</span> <span class="s2">"."</span>
+</span><span id="line-131">            <span class="p">)</span>
+</span><span id="line-132">        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">cleared</span> <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">undecided</span><span class="p">:</span>
+</span><span id="line-133">            <span class="n">parts</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+</span><span id="line-134">                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">cleared</span><span class="p">)</span><span class="si">}</span><span class="s2"> cleared but not yet run with the kept set, "</span>
+</span><span id="line-135">                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">undecided</span><span class="p">)</span><span class="si">}</span><span class="s2"> undecided."</span>
+</span><span id="line-136">            <span class="p">)</span>
+</span><span id="line-137">        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">suspected_flakes</span><span class="p">:</span>
+</span><span id="line-138">            <span class="n">parts</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">suspected_flakes</span><span class="p">)</span><span class="si">}</span><span class="s2"> suspected flake(s)."</span><span class="p">)</span>
+</span><span id="line-139">        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">error</span><span class="p">:</span>
+</span><span id="line-140">            <span class="n">parts</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Unfinished: </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">error</span><span class="si">}</span><span class="s2">."</span><span class="p">)</span>
+</span><span id="line-141">        <span class="k">else</span><span class="p">:</span>
+</span><span id="line-142">            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">conflicts_complete</span><span class="p">:</span>
+</span><span id="line-143">                <span class="n">parts</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"Complete: every failing set was found."</span><span class="p">)</span>
+</span><span id="line-144">            <span class="k">elif</span> <span class="bp">self</span><span class="o">.</span><span class="n">exhausted</span><span class="p">:</span>
+</span><span id="line-145">                <span class="n">parts</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"The kept set is maximal."</span><span class="p">)</span>
+</span><span id="line-146">            <span class="k">else</span><span class="p">:</span>
+</span><span id="line-147">                <span class="n">parts</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Stopped: </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">stopped_because</span><span class="si">}</span><span class="s2">."</span><span class="p">)</span>
+</span><span id="line-148">        <span class="k">return</span> <span class="s2">" "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">parts</span><span class="p">)</span>
 </span><span id="line-149">
-</span><span id="line-150"><span class="k">def</span><span class="w"> </span><span class="nf">_conflict_order</span><span class="p">(</span><span class="n">conflict</span><span class="p">:</span> <span class="n">ItemSet</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">:</span>
-</span><span id="line-151">    <span class="k">return</span> <span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">conflict</span><span class="p">),</span> <span class="nb">tuple</span><span class="p">(</span><span class="nb">sorted</span><span class="p">(</span><span class="nb">map</span><span class="p">(</span><span class="nb">str</span><span class="p">,</span> <span class="n">conflict</span><span class="p">))))</span>
-</span><span id="line-152">
+</span><span id="line-150">
+</span><span id="line-151"><span class="k">def</span><span class="w"> </span><span class="nf">_conflict_order</span><span class="p">(</span><span class="n">conflict</span><span class="p">:</span> <span class="n">ItemSet</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">:</span>
+</span><span id="line-152">    <span class="k">return</span> <span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">conflict</span><span class="p">),</span> <span class="nb">tuple</span><span class="p">(</span><span class="nb">sorted</span><span class="p">(</span><span class="nb">map</span><span class="p">(</span><span class="nb">str</span><span class="p">,</span> <span class="n">conflict</span><span class="p">))))</span>
 </span><span id="line-153">
-</span><span id="line-154"><span class="k">class</span><span class="w"> </span><span class="nc">_Cached</span><span class="p">:</span>
-</span><span id="line-155"><span class="w">    </span><span class="sd">"""A logged outcome, seen again: same answer, no cost."""</span>
-</span><span id="line-156">
-</span><span id="line-157">    <span class="n">cached</span> <span class="o">=</span> <span class="kc">True</span>
-</span><span id="line-158">
-</span><span id="line-159">    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">outcome</span><span class="p">:</span> <span class="n">OutcomeLike</span><span class="p">):</span>
-</span><span id="line-160">        <span class="bp">self</span><span class="o">.</span><span class="n">_outcome</span> <span class="o">=</span> <span class="n">outcome</span>
-</span><span id="line-161">
-</span><span id="line-162">    <span class="k">def</span><span class="w"> </span><span class="fm">__getattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">name</span><span class="p">):</span>
-</span><span id="line-163">        <span class="k">return</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_outcome</span><span class="p">,</span> <span class="n">name</span><span class="p">)</span>
-</span><span id="line-164">
+</span><span id="line-154">
+</span><span id="line-155"><span class="k">class</span><span class="w"> </span><span class="nc">_Cached</span><span class="p">:</span>
+</span><span id="line-156"><span class="w">    </span><span class="sd">"""A logged outcome, seen again: same answer, no cost."""</span>
+</span><span id="line-157">
+</span><span id="line-158">    <span class="n">cached</span> <span class="o">=</span> <span class="kc">True</span>
+</span><span id="line-159">
+</span><span id="line-160">    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">outcome</span><span class="p">:</span> <span class="n">OutcomeLike</span><span class="p">):</span>
+</span><span id="line-161">        <span class="bp">self</span><span class="o">.</span><span class="n">_outcome</span> <span class="o">=</span> <span class="n">outcome</span>
+</span><span id="line-162">
+</span><span id="line-163">    <span class="k">def</span><span class="w"> </span><span class="fm">__getattr__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">name</span><span class="p">):</span>
+</span><span id="line-164">        <span class="k">return</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_outcome</span><span class="p">,</span> <span class="n">name</span><span class="p">)</span>
 </span><span id="line-165">
-</span><span id="line-166"><span class="k">def</span><span class="w"> </span><span class="nf">accepting_bools</span><span class="p">(</span><span class="n">evaluate</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">ItemSet</span><span class="p">],</span> <span class="nb">object</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">Evaluate</span><span class="p">:</span>
-</span><span id="line-167"><span class="w">    </span><span class="sd">"""``evaluate``, with a plain ``True``/``False`` answer read as PASS/FAIL.</span>
-</span><span id="line-168">
-</span><span id="line-169"><span class="sd">    &gt;&gt;&gt; accepting_bools(lambda s: False)(frozenset('a')).verdict</span>
-</span><span id="line-170"><span class="sd">    &lt;Verdict.FAIL: 'fail'&gt;</span>
-</span><span id="line-171"><span class="sd">    """</span>
-</span><span id="line-172">
-</span><span id="line-173">    <span class="k">def</span><span class="w"> </span><span class="nf">evaluate_any</span><span class="p">(</span><span class="n">subset</span><span class="p">:</span> <span class="n">ItemSet</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">OutcomeLike</span><span class="p">:</span>
-</span><span id="line-174">        <span class="n">result</span> <span class="o">=</span> <span class="n">evaluate</span><span class="p">(</span><span class="n">subset</span><span class="p">)</span>
-</span><span id="line-175">        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">result</span><span class="p">,</span> <span class="nb">bool</span><span class="p">):</span>
-</span><span id="line-176">            <span class="k">return</span> <span class="n">Outcome</span><span class="p">(</span><span class="nb">frozenset</span><span class="p">(</span><span class="n">subset</span><span class="p">),</span> <span class="n">Verdict</span><span class="o">.</span><span class="n">PASS</span> <span class="k">if</span> <span class="n">result</span> <span class="k">else</span> <span class="n">Verdict</span><span class="o">.</span><span class="n">FAIL</span><span class="p">)</span>
-</span><span id="line-177">        <span class="k">return</span> <span class="n">result</span>
-</span><span id="line-178">
-</span><span id="line-179">    <span class="k">return</span> <span class="n">evaluate_any</span>
-</span><span id="line-180">
+</span><span id="line-166">
+</span><span id="line-167"><span class="k">def</span><span class="w"> </span><span class="nf">accepting_bools</span><span class="p">(</span><span class="n">evaluate</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">ItemSet</span><span class="p">],</span> <span class="nb">object</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">Evaluate</span><span class="p">:</span>
+</span><span id="line-168"><span class="w">    </span><span class="sd">"""``evaluate``, with a plain ``True``/``False`` answer read as PASS/FAIL.</span>
+</span><span id="line-169">
+</span><span id="line-170"><span class="sd">    &gt;&gt;&gt; accepting_bools(lambda s: False)(frozenset('a')).verdict</span>
+</span><span id="line-171"><span class="sd">    &lt;Verdict.FAIL: 'fail'&gt;</span>
+</span><span id="line-172"><span class="sd">    """</span>
+</span><span id="line-173">
+</span><span id="line-174">    <span class="k">def</span><span class="w"> </span><span class="nf">evaluate_any</span><span class="p">(</span><span class="n">subset</span><span class="p">:</span> <span class="n">ItemSet</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">OutcomeLike</span><span class="p">:</span>
+</span><span id="line-175">        <span class="n">result</span> <span class="o">=</span> <span class="n">evaluate</span><span class="p">(</span><span class="n">subset</span><span class="p">)</span>
+</span><span id="line-176">        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">result</span><span class="p">,</span> <span class="nb">bool</span><span class="p">):</span>
+</span><span id="line-177">            <span class="k">return</span> <span class="n">Outcome</span><span class="p">(</span><span class="nb">frozenset</span><span class="p">(</span><span class="n">subset</span><span class="p">),</span> <span class="n">Verdict</span><span class="o">.</span><span class="n">PASS</span> <span class="k">if</span> <span class="n">result</span> <span class="k">else</span> <span class="n">Verdict</span><span class="o">.</span><span class="n">FAIL</span><span class="p">)</span>
+</span><span id="line-178">        <span class="k">return</span> <span class="n">result</span>
+</span><span id="line-179">
+</span><span id="line-180">    <span class="k">return</span> <span class="n">evaluate_any</span>
 </span><span id="line-181">
-</span><span id="line-182"><span class="k">def</span><span class="w"> </span><span class="nf">cached</span><span class="p">(</span><span class="n">evaluate</span><span class="p">:</span> <span class="n">Evaluate</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Evaluate</span><span class="p">:</span>
-</span><span id="line-183"><span class="w">    </span><span class="sd">"""``evaluate`` with a memory: a set is never run twice.</span>
-</span><span id="line-184">
-</span><span id="line-185"><span class="sd">    &gt;&gt;&gt; from culpa.base import as_oracle</span>
-</span><span id="line-186"><span class="sd">    &gt;&gt;&gt; calls = []</span>
-</span><span id="line-187"><span class="sd">    &gt;&gt;&gt; ev = cached(as_oracle(lambda s: calls.append(s) or True))</span>
-</span><span id="line-188"><span class="sd">    &gt;&gt;&gt; _ = ev(frozenset('a')); again = ev(frozenset('a'))</span>
-</span><span id="line-189"><span class="sd">    &gt;&gt;&gt; len(calls), again.cached</span>
-</span><span id="line-190"><span class="sd">    (1, True)</span>
-</span><span id="line-191"><span class="sd">    """</span>
-</span><span id="line-192">    <span class="n">memo</span><span class="p">:</span> <span class="n">Dict</span><span class="p">[</span><span class="n">ItemSet</span><span class="p">,</span> <span class="n">OutcomeLike</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
-</span><span id="line-193">
-</span><span id="line-194">    <span class="k">def</span><span class="w"> </span><span class="nf">evaluate_once</span><span class="p">(</span><span class="n">subset</span><span class="p">:</span> <span class="n">ItemSet</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">OutcomeLike</span><span class="p">:</span>
-</span><span id="line-195">        <span class="n">subset</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span><span class="n">subset</span><span class="p">)</span>
-</span><span id="line-196">        <span class="k">if</span> <span class="n">subset</span> <span class="ow">in</span> <span class="n">memo</span><span class="p">:</span>
-</span><span id="line-197">            <span class="k">return</span> <span class="n">_Cached</span><span class="p">(</span><span class="n">memo</span><span class="p">[</span><span class="n">subset</span><span class="p">])</span>
-</span><span id="line-198">        <span class="n">result</span> <span class="o">=</span> <span class="n">evaluate</span><span class="p">(</span><span class="n">subset</span><span class="p">)</span>
-</span><span id="line-199">        <span class="k">if</span> <span class="n">result</span><span class="o">.</span><span class="n">verdict</span> <span class="ow">in</span> <span class="p">(</span><span class="n">Verdict</span><span class="o">.</span><span class="n">PASS</span><span class="p">,</span> <span class="n">Verdict</span><span class="o">.</span><span class="n">FAIL</span><span class="p">):</span>
-</span><span id="line-200">            <span class="n">memo</span><span class="p">[</span><span class="n">subset</span><span class="p">]</span> <span class="o">=</span> <span class="n">result</span>  <span class="c1"># an ERROR is not an answer; it may be retried</span>
-</span><span id="line-201">        <span class="k">return</span> <span class="n">result</span>
-</span><span id="line-202">
-</span><span id="line-203">    <span class="k">return</span> <span class="n">evaluate_once</span>
-</span><span id="line-204">
+</span><span id="line-182">
+</span><span id="line-183"><span class="k">def</span><span class="w"> </span><span class="nf">cached</span><span class="p">(</span><span class="n">evaluate</span><span class="p">:</span> <span class="n">Evaluate</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Evaluate</span><span class="p">:</span>
+</span><span id="line-184"><span class="w">    </span><span class="sd">"""``evaluate`` with a memory: a set is never run twice.</span>
+</span><span id="line-185">
+</span><span id="line-186"><span class="sd">    &gt;&gt;&gt; from culpa.base import as_oracle</span>
+</span><span id="line-187"><span class="sd">    &gt;&gt;&gt; calls = []</span>
+</span><span id="line-188"><span class="sd">    &gt;&gt;&gt; ev = cached(as_oracle(lambda s: calls.append(s) or True))</span>
+</span><span id="line-189"><span class="sd">    &gt;&gt;&gt; _ = ev(frozenset('a')); again = ev(frozenset('a'))</span>
+</span><span id="line-190"><span class="sd">    &gt;&gt;&gt; len(calls), again.cached</span>
+</span><span id="line-191"><span class="sd">    (1, True)</span>
+</span><span id="line-192"><span class="sd">    """</span>
+</span><span id="line-193">    <span class="n">memo</span><span class="p">:</span> <span class="n">Dict</span><span class="p">[</span><span class="n">ItemSet</span><span class="p">,</span> <span class="n">OutcomeLike</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+</span><span id="line-194">
+</span><span id="line-195">    <span class="k">def</span><span class="w"> </span><span class="nf">evaluate_once</span><span class="p">(</span><span class="n">subset</span><span class="p">:</span> <span class="n">ItemSet</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">OutcomeLike</span><span class="p">:</span>
+</span><span id="line-196">        <span class="n">subset</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span><span class="n">subset</span><span class="p">)</span>
+</span><span id="line-197">        <span class="k">if</span> <span class="n">subset</span> <span class="ow">in</span> <span class="n">memo</span><span class="p">:</span>
+</span><span id="line-198">            <span class="k">return</span> <span class="n">_Cached</span><span class="p">(</span><span class="n">memo</span><span class="p">[</span><span class="n">subset</span><span class="p">])</span>
+</span><span id="line-199">        <span class="n">result</span> <span class="o">=</span> <span class="n">evaluate</span><span class="p">(</span><span class="n">subset</span><span class="p">)</span>
+</span><span id="line-200">        <span class="k">if</span> <span class="n">result</span><span class="o">.</span><span class="n">verdict</span> <span class="ow">in</span> <span class="p">(</span><span class="n">Verdict</span><span class="o">.</span><span class="n">PASS</span><span class="p">,</span> <span class="n">Verdict</span><span class="o">.</span><span class="n">FAIL</span><span class="p">):</span>
+</span><span id="line-201">            <span class="n">memo</span><span class="p">[</span><span class="n">subset</span><span class="p">]</span> <span class="o">=</span> <span class="n">result</span>  <span class="c1"># an ERROR is not an answer; it may be retried</span>
+</span><span id="line-202">        <span class="k">return</span> <span class="n">result</span>
+</span><span id="line-203">
+</span><span id="line-204">    <span class="k">return</span> <span class="n">evaluate_once</span>
 </span><span id="line-205">
-</span><span id="line-206"><span class="k">def</span><span class="w"> </span><span class="nf">tiered</span><span class="p">(</span>
-</span><span id="line-207">    <span class="o">*</span><span class="n">tiers</span><span class="p">:</span> <span class="n">Evaluate</span><span class="p">,</span>
-</span><span id="line-208">    <span class="n">on_tier</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Callable</span><span class="p">[[</span><span class="nb">int</span><span class="p">,</span> <span class="n">ItemSet</span><span class="p">,</span> <span class="n">OutcomeLike</span><span class="p">],</span> <span class="kc">None</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-209"><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Evaluate</span><span class="p">:</span>
-</span><span id="line-210"><span class="w">    </span><span class="sd">"""One oracle from several, cheapest first: the first one that does not pass decides.</span>
-</span><span id="line-211">
-</span><span id="line-212"><span class="sd">    Each tier must be a **sound filter** for the ones after it: if it fails on a</span>
-</span><span id="line-213"><span class="sd">    set, the later tiers would fail on it too (a set that does not compile fails</span>
-</span><span id="line-214"><span class="sd">    its end-to-end tests). Then the expensive tier runs only on sets every cheaper</span>
-</span><span id="line-215"><span class="sd">    tier passed, and nothing is lost by stopping early.</span>
-</span><span id="line-216">
-</span><span id="line-217"><span class="sd">    ``on_tier(index, subset, outcome)`` is called after every tier that runs, so</span>
-</span><span id="line-218"><span class="sd">    a caller can price the tiers (see :mod:`culpa.cost`).</span>
-</span><span id="line-219">
-</span><span id="line-220"><span class="sd">    &gt;&gt;&gt; from culpa.base import as_oracle</span>
-</span><span id="line-221"><span class="sd">    &gt;&gt;&gt; ran = []</span>
-</span><span id="line-222"><span class="sd">    &gt;&gt;&gt; compiles = as_oracle(lambda s: ran.append('compile') or 'syntax_error' not in s)</span>
-</span><span id="line-223"><span class="sd">    &gt;&gt;&gt; e2e = as_oracle(lambda s: ran.append('e2e') or 'wrong_total' not in s)</span>
-</span><span id="line-224"><span class="sd">    &gt;&gt;&gt; ev = tiered(compiles, e2e)</span>
-</span><span id="line-225"><span class="sd">    &gt;&gt;&gt; ev(frozenset({'syntax_error'})).verdict, ran</span>
-</span><span id="line-226"><span class="sd">    (&lt;Verdict.FAIL: 'fail'&gt;, ['compile'])</span>
-</span><span id="line-227"><span class="sd">    """</span>
-</span><span id="line-228">    <span class="k">if</span> <span class="ow">not</span> <span class="n">tiers</span><span class="p">:</span>
-</span><span id="line-229">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"tiered() needs at least one oracle."</span><span class="p">)</span>
-</span><span id="line-230">
-</span><span id="line-231">    <span class="k">def</span><span class="w"> </span><span class="nf">evaluate</span><span class="p">(</span><span class="n">subset</span><span class="p">:</span> <span class="n">ItemSet</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">OutcomeLike</span><span class="p">:</span>
-</span><span id="line-232">        <span class="n">result</span> <span class="o">=</span> <span class="kc">None</span>
-</span><span id="line-233">        <span class="k">for</span> <span class="n">index</span><span class="p">,</span> <span class="n">tier</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">tiers</span><span class="p">):</span>
-</span><span id="line-234">            <span class="n">result</span> <span class="o">=</span> <span class="n">tier</span><span class="p">(</span><span class="n">subset</span><span class="p">)</span>
-</span><span id="line-235">            <span class="k">if</span> <span class="n">on_tier</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-</span><span id="line-236">                <span class="n">on_tier</span><span class="p">(</span><span class="n">index</span><span class="p">,</span> <span class="n">subset</span><span class="p">,</span> <span class="n">result</span><span class="p">)</span>
-</span><span id="line-237">            <span class="k">if</span> <span class="n">result</span><span class="o">.</span><span class="n">verdict</span> <span class="ow">is</span> <span class="ow">not</span> <span class="n">Verdict</span><span class="o">.</span><span class="n">PASS</span><span class="p">:</span>
-</span><span id="line-238">                <span class="k">return</span> <span class="n">result</span>
-</span><span id="line-239">        <span class="k">return</span> <span class="n">result</span>
-</span><span id="line-240">
-</span><span id="line-241">    <span class="k">return</span> <span class="n">evaluate</span>
-</span><span id="line-242">
+</span><span id="line-206">
+</span><span id="line-207"><span class="k">def</span><span class="w"> </span><span class="nf">tiered</span><span class="p">(</span>
+</span><span id="line-208">    <span class="o">*</span><span class="n">tiers</span><span class="p">:</span> <span class="n">Evaluate</span><span class="p">,</span>
+</span><span id="line-209">    <span class="n">on_tier</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Callable</span><span class="p">[[</span><span class="nb">int</span><span class="p">,</span> <span class="n">ItemSet</span><span class="p">,</span> <span class="n">OutcomeLike</span><span class="p">],</span> <span class="kc">None</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-210"><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Evaluate</span><span class="p">:</span>
+</span><span id="line-211"><span class="w">    </span><span class="sd">"""One oracle from several, cheapest first: the first one that does not pass decides.</span>
+</span><span id="line-212">
+</span><span id="line-213"><span class="sd">    Each tier must be a **sound filter** for the ones after it: if it fails on a</span>
+</span><span id="line-214"><span class="sd">    set, the later tiers would fail on it too (a set that does not compile fails</span>
+</span><span id="line-215"><span class="sd">    its end-to-end tests). Then the expensive tier runs only on sets every cheaper</span>
+</span><span id="line-216"><span class="sd">    tier passed, and nothing is lost by stopping early.</span>
+</span><span id="line-217">
+</span><span id="line-218"><span class="sd">    ``on_tier(index, subset, outcome)`` is called after every tier that runs, so</span>
+</span><span id="line-219"><span class="sd">    a caller can price the tiers (see :mod:`culpa.cost`).</span>
+</span><span id="line-220">
+</span><span id="line-221"><span class="sd">    &gt;&gt;&gt; from culpa.base import as_oracle</span>
+</span><span id="line-222"><span class="sd">    &gt;&gt;&gt; ran = []</span>
+</span><span id="line-223"><span class="sd">    &gt;&gt;&gt; compiles = as_oracle(lambda s: ran.append('compile') or 'syntax_error' not in s)</span>
+</span><span id="line-224"><span class="sd">    &gt;&gt;&gt; e2e = as_oracle(lambda s: ran.append('e2e') or 'wrong_total' not in s)</span>
+</span><span id="line-225"><span class="sd">    &gt;&gt;&gt; ev = tiered(compiles, e2e)</span>
+</span><span id="line-226"><span class="sd">    &gt;&gt;&gt; ev(frozenset({'syntax_error'})).verdict, ran</span>
+</span><span id="line-227"><span class="sd">    (&lt;Verdict.FAIL: 'fail'&gt;, ['compile'])</span>
+</span><span id="line-228"><span class="sd">    """</span>
+</span><span id="line-229">    <span class="k">if</span> <span class="ow">not</span> <span class="n">tiers</span><span class="p">:</span>
+</span><span id="line-230">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"tiered() needs at least one oracle."</span><span class="p">)</span>
+</span><span id="line-231">
+</span><span id="line-232">    <span class="k">def</span><span class="w"> </span><span class="nf">evaluate</span><span class="p">(</span><span class="n">subset</span><span class="p">:</span> <span class="n">ItemSet</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">OutcomeLike</span><span class="p">:</span>
+</span><span id="line-233">        <span class="n">result</span> <span class="o">=</span> <span class="kc">None</span>
+</span><span id="line-234">        <span class="k">for</span> <span class="n">index</span><span class="p">,</span> <span class="n">tier</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">tiers</span><span class="p">):</span>
+</span><span id="line-235">            <span class="n">result</span> <span class="o">=</span> <span class="n">tier</span><span class="p">(</span><span class="n">subset</span><span class="p">)</span>
+</span><span id="line-236">            <span class="k">if</span> <span class="n">on_tier</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="line-237">                <span class="n">on_tier</span><span class="p">(</span><span class="n">index</span><span class="p">,</span> <span class="n">subset</span><span class="p">,</span> <span class="n">result</span><span class="p">)</span>
+</span><span id="line-238">            <span class="k">if</span> <span class="n">result</span><span class="o">.</span><span class="n">verdict</span> <span class="ow">is</span> <span class="ow">not</span> <span class="n">Verdict</span><span class="o">.</span><span class="n">PASS</span><span class="p">:</span>
+</span><span id="line-239">                <span class="k">return</span> <span class="n">result</span>
+</span><span id="line-240">        <span class="k">return</span> <span class="n">result</span>
+</span><span id="line-241">
+</span><span id="line-242">    <span class="k">return</span> <span class="n">evaluate</span>
 </span><span id="line-243">
+</span><span id="line-244">
 <div class="viewcode-block" id="localize">
 <a class="viewcode-back" href="../../_autosummary/culpa.localize.html#culpa.localize">[docs]</a>
-</span><span id="line-244"><span class="k">def</span><span class="w"> </span><span class="nf">localize</span><span class="p">(</span>
-</span><span id="line-245">    <span class="n">items</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">Item</span><span class="p">],</span>
-</span><span id="line-246">    <span class="n">evaluate</span><span class="p">:</span> <span class="n">Evaluate</span><span class="p">,</span>
-</span><span id="line-247">    <span class="o">*</span><span class="p">,</span>
-</span><span id="line-248">    <span class="n">strategy</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"split"</span><span class="p">,</span>
-</span><span id="line-249">    <span class="n">p</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">float</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-250">    <span class="n">risk</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Mapping</span><span class="p">[</span><span class="n">Item</span><span class="p">,</span> <span class="nb">float</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-251">    <span class="n">shrink</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">ItemSet</span><span class="p">]</span> <span class="o">=</span> <span class="n">quickxplain</span><span class="p">,</span>
-</span><span id="line-252">    <span class="n">known_culprits</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">Item</span><span class="p">]</span> <span class="o">=</span> <span class="p">(),</span>
-</span><span id="line-253">    <span class="n">known_conflicts</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">Iterable</span><span class="p">[</span><span class="n">Item</span><span class="p">]]</span> <span class="o">=</span> <span class="p">(),</span>
-</span><span id="line-254">    <span class="n">depends_on</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Dependencies</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-255">    <span class="n">weight</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Callable</span><span class="p">[[</span><span class="n">Item</span><span class="p">],</span> <span class="nb">float</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-256">    <span class="n">confirm</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Evaluate</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-257">    <span class="n">all_conflicts</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
-</span><span id="line-258">    <span class="n">max_runs</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-259">    <span class="n">max_seconds</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">float</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-260">    <span class="n">use_cache</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
-</span><span id="line-261">    <span class="n">on_event</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">],</span> <span class="kc">None</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-262"><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Localization</span><span class="p">:</span>
-</span><span id="line-263"><span class="w">    </span><span class="sd">"""Test all ``items`` together; when that fails, find the culprits and interactions.</span>
-</span><span id="line-264">
-</span><span id="line-265"><span class="sd">    Args:</span>
-</span><span id="line-266"><span class="sd">        items: What can be in or out (hashable ids; they are ordered by ``str``).</span>
-</span><span id="line-267"><span class="sd">        evaluate: The oracle, ``set -&gt; outcome`` (or ``set -&gt; bool``, True meaning</span>
-</span><span id="line-268"><span class="sd">            good). Compose tiers with :func:`tiered`.</span>
-</span><span id="line-269"><span class="sd">        strategy: ``'split'`` (default) or ``'conflicts'``; see the module docstring.</span>
-</span><span id="line-270"><span class="sd">        p: Prior probability that an item is broken (``'split'`` sizes its pools from</span>
-</span><span id="line-271"><span class="sd">            it); estimated from the culprits found when ``None``.</span>
-</span><span id="line-272"><span class="sd">        risk: ``item -&gt; probability it is broken``, between 0 and 1 (a</span>
-</span><span id="line-273"><span class="sd">            ``ValueError`` otherwise). Items at :data:`culpa.split.ALONE_FROM` or above</span>
-</span><span id="line-274"><span class="sd">            are tested alone; the rest are pooled least risky first, and shrinking</span>
-</span><span id="line-275"><span class="sd">            tries the riskiest first. A per-unit failure history fits as is; scores</span>
-</span><span id="line-276"><span class="sd">            of another scale (a fault-localisation score, lines of code) must be</span>
-</span><span id="line-277"><span class="sd">            calibrated first: :meth:`culpa.spectrum.Spectrum.as_risk`.</span>
-</span><span id="line-278"><span class="sd">        shrink: How a failing set is shrunk to one minimal failing set:</span>
-</span><span id="line-279"><span class="sd">            :func:`culpa.search.quickxplain` (default), ``halve_first`` (generalised</span>
-</span><span id="line-280"><span class="sd">            binary splitting, as merge queues bisect), ``shrink_linear`` (one at a time).</span>
-</span><span id="line-281"><span class="sd">        known_culprits: Items already known to fail on their own (a cheap per-item</span>
-</span><span id="line-282"><span class="sd">            check, such as compiling each unit alone, found them): free conflicts.</span>
-</span><span id="line-283"><span class="sd">        known_conflicts: Sets already known to fail together.</span>
-</span><span id="line-284"><span class="sd">        depends_on: ``item -&gt; the item it needs`` (prerequisites): only sets closed</span>
-</span><span id="line-285"><span class="sd">            under it are tested, see :mod:`culpa.prereq`. Splitting tests arbitrary</span>
-</span><span id="line-286"><span class="sd">            pools, so with prerequisites the ``'conflicts'`` search is used.</span>
-</span><span id="line-287"><span class="sd">        weight: ``item -&gt; cost of dropping it`` (higher means keep it).</span>
-</span><span id="line-288"><span class="sd">        confirm: An oracle that really runs a set again, used to confirm each minimal</span>
-</span><span id="line-289"><span class="sd">            failing set (culprits included) once before believing it (for flaky</span>
-</span><span id="line-290"><span class="sd">            oracles). A plain bool oracle is accepted.</span>
-</span><span id="line-291"><span class="sd">        all_conflicts: Find every minimal failing set, not only those that stand</span>
-</span><span id="line-292"><span class="sd">            between the items and one maximal good set (default False: cheaper). Sets</span>
-</span><span id="line-293"><span class="sd">            ``conflicts_complete`` when the search finishes.</span>
-</span><span id="line-294"><span class="sd">        max_runs, max_seconds: Budgets; the answer so far is returned when one trips,</span>
-</span><span id="line-295"><span class="sd">            with the items it does not settle in ``undecided``.</span>
-</span><span id="line-296"><span class="sd">        use_cache: Never run the same set twice (default True).</span>
-</span><span id="line-297"><span class="sd">        on_event: ``(event_name, payload)`` progress callback.</span>
-</span><span id="line-298">
-</span><span id="line-299"><span class="sd">    Returns:</span>
-</span><span id="line-300"><span class="sd">        A :class:`Localization`.</span>
-</span><span id="line-301"><span class="sd">    """</span>
-</span><span id="line-302">    <span class="k">if</span> <span class="n">strategy</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">STRATEGIES</span><span class="p">:</span>
-</span><span id="line-303">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"strategy is one of </span><span class="si">{</span><span class="n">STRATEGIES</span><span class="si">}</span><span class="s2">, not </span><span class="si">{</span><span class="n">strategy</span><span class="si">!r}</span><span class="s2">."</span><span class="p">)</span>
-</span><span id="line-304">    <span class="n">universe</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span><span class="n">items</span><span class="p">)</span>
-</span><span id="line-305">    <span class="n">risk</span> <span class="o">=</span> <span class="n">check_risk</span><span class="p">(</span><span class="n">risk</span><span class="p">)</span> <span class="k">if</span> <span class="n">risk</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="kc">None</span>
-</span><span id="line-306">    <span class="n">evaluate</span> <span class="o">=</span> <span class="n">accepting_bools</span><span class="p">(</span><span class="n">evaluate</span><span class="p">)</span>
-</span><span id="line-307">    <span class="k">if</span> <span class="n">confirm</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-</span><span id="line-308">        <span class="n">confirm</span> <span class="o">=</span> <span class="n">accepting_bools</span><span class="p">(</span><span class="n">confirm</span><span class="p">)</span>
-</span><span id="line-309">    <span class="n">oracle</span> <span class="o">=</span> <span class="n">cached</span><span class="p">(</span><span class="n">evaluate</span><span class="p">)</span> <span class="k">if</span> <span class="n">use_cache</span> <span class="k">else</span> <span class="n">evaluate</span>
-</span><span id="line-310">    <span class="n">parents</span> <span class="o">=</span> <span class="n">edges_within</span><span class="p">(</span><span class="n">depends_on</span> <span class="ow">or</span> <span class="p">{},</span> <span class="n">universe</span><span class="p">)</span>
-</span><span id="line-311">    <span class="n">evidence</span> <span class="o">=</span> <span class="n">Evidence</span><span class="p">()</span>
-</span><span id="line-312">    <span class="n">oracle</span> <span class="o">=</span> <span class="n">evidence</span><span class="o">.</span><span class="n">recording</span><span class="p">(</span><span class="n">oracle</span><span class="p">)</span>
-</span><span id="line-313">    <span class="k">if</span> <span class="n">confirm</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-</span><span id="line-314">        <span class="n">confirm</span> <span class="o">=</span> <span class="n">evidence</span><span class="o">.</span><span class="n">recording</span><span class="p">(</span><span class="n">confirm</span><span class="p">)</span>
-</span><span id="line-315">    <span class="n">known</span> <span class="o">=</span> <span class="p">[</span><span class="nb">frozenset</span><span class="p">({</span><span class="n">c</span><span class="p">})</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">known_culprits</span> <span class="k">if</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">universe</span><span class="p">]</span>
-</span><span id="line-316">    <span class="n">known</span> <span class="o">+=</span> <span class="p">[</span><span class="n">k</span> <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="p">(</span><span class="nb">frozenset</span><span class="p">(</span><span class="n">c</span><span class="p">)</span> <span class="o">&amp;</span> <span class="n">universe</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">known_conflicts</span><span class="p">)</span> <span class="k">if</span> <span class="n">k</span><span class="p">]</span>
-</span><span id="line-317">    <span class="n">split_runs</span> <span class="o">=</span> <span class="mi">0</span>
-</span><span id="line-318">    <span class="n">flakes</span><span class="p">:</span> <span class="n">List</span><span class="p">[</span><span class="n">ItemSet</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
-</span><span id="line-319">    <span class="n">started</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">monotonic</span><span class="p">()</span>
-</span><span id="line-320">
-</span><span id="line-321">    <span class="k">def</span><span class="w"> </span><span class="nf">remaining_runs</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">int</span><span class="p">]:</span>
-</span><span id="line-322">        <span class="k">return</span> <span class="kc">None</span> <span class="k">if</span> <span class="n">max_runs</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="nb">max</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">max_runs</span> <span class="o">-</span> <span class="n">split_runs</span><span class="p">)</span>
-</span><span id="line-323">
-</span><span id="line-324">    <span class="k">def</span><span class="w"> </span><span class="nf">remaining_seconds</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">float</span><span class="p">]:</span>
-</span><span id="line-325">        <span class="k">if</span> <span class="n">max_seconds</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-</span><span id="line-326">            <span class="k">return</span> <span class="kc">None</span>
-</span><span id="line-327">        <span class="k">return</span> <span class="nb">max</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">max_seconds</span> <span class="o">-</span> <span class="p">(</span><span class="n">time</span><span class="o">.</span><span class="n">monotonic</span><span class="p">()</span> <span class="o">-</span> <span class="n">started</span><span class="p">))</span>
-</span><span id="line-328">
-</span><span id="line-329">    <span class="k">def</span><span class="w"> </span><span class="nf">drop_cost</span><span class="p">(</span><span class="n">good</span><span class="p">:</span> <span class="n">ItemSet</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">:</span>
-</span><span id="line-330">        <span class="n">dropped</span> <span class="o">=</span> <span class="n">universe</span> <span class="o">-</span> <span class="n">good</span>
-</span><span id="line-331">        <span class="n">cost</span> <span class="o">=</span> <span class="nb">sum</span><span class="p">(</span><span class="n">weight</span><span class="p">(</span><span class="n">i</span><span class="p">)</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="n">dropped</span><span class="p">)</span> <span class="k">if</span> <span class="n">weight</span> <span class="k">else</span> <span class="nb">len</span><span class="p">(</span><span class="n">dropped</span><span class="p">)</span>
-</span><span id="line-332">        <span class="k">return</span> <span class="p">(</span><span class="n">cost</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">dropped</span><span class="p">),</span> <span class="nb">tuple</span><span class="p">(</span><span class="nb">sorted</span><span class="p">(</span><span class="nb">map</span><span class="p">(</span><span class="nb">str</span><span class="p">,</span> <span class="n">dropped</span><span class="p">))))</span>
-</span><span id="line-333">
-</span><span id="line-334">    <span class="k">def</span><span class="w"> </span><span class="nf">unfinished</span><span class="p">(</span>
-</span><span id="line-335">        <span class="n">why</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
-</span><span id="line-336">        <span class="o">*</span><span class="p">,</span>
-</span><span id="line-337">        <span class="n">error</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
-</span><span id="line-338">        <span class="n">conflicts</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Sequence</span><span class="p">[</span><span class="n">ItemSet</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-339">        <span class="n">runs</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">0</span><span class="p">,</span>
-</span><span id="line-340">        <span class="n">flakes</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">ItemSet</span><span class="p">]</span> <span class="o">=</span> <span class="p">(),</span>
-</span><span id="line-341">    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Localization</span><span class="p">:</span>
-</span><span id="line-342"><span class="w">        </span><span class="sd">"""The answer of a search cut short: what the runs so far say, and no more."""</span>
-</span><span id="line-343">        <span class="n">conflicts</span> <span class="o">=</span> <span class="n">evidence</span><span class="o">.</span><span class="n">believed</span><span class="p">(</span><span class="n">known</span> <span class="k">if</span> <span class="n">conflicts</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">conflicts</span><span class="p">)</span>
-</span><span id="line-344">        <span class="n">verdicts</span> <span class="o">=</span> <span class="n">evidence</span><span class="o">.</span><span class="n">sort_items</span><span class="p">(</span>
-</span><span id="line-345">            <span class="n">universe</span><span class="p">,</span> <span class="n">conflicts</span><span class="o">=</span><span class="n">conflicts</span><span class="p">,</span> <span class="n">parents</span><span class="o">=</span><span class="n">parents</span><span class="p">,</span> <span class="n">preference</span><span class="o">=</span><span class="n">drop_cost</span>
-</span><span id="line-346">        <span class="p">)</span>
-</span><span id="line-347">        <span class="n">conflicts</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">conflicts</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="n">_conflict_order</span><span class="p">)</span>
-</span><span id="line-348">        <span class="k">return</span> <span class="n">Localization</span><span class="p">(</span>
-</span><span id="line-349">            <span class="n">items</span><span class="o">=</span><span class="n">universe</span><span class="p">,</span>
-</span><span id="line-350">            <span class="n">culprits</span><span class="o">=</span><span class="p">[</span><span class="n">c</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">conflicts</span> <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">c</span><span class="p">)</span> <span class="o">==</span> <span class="mi">1</span><span class="p">],</span>
-</span><span id="line-351">            <span class="n">interactions</span><span class="o">=</span><span class="p">[</span><span class="n">c</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">conflicts</span> <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">c</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">],</span>
-</span><span id="line-352">            <span class="n">kept</span><span class="o">=</span><span class="n">verdicts</span><span class="o">.</span><span class="n">kept</span><span class="p">,</span>
-</span><span id="line-353">            <span class="n">cleared</span><span class="o">=</span><span class="n">verdicts</span><span class="o">.</span><span class="n">cleared</span><span class="p">,</span>
-</span><span id="line-354">            <span class="n">undecided</span><span class="o">=</span><span class="n">verdicts</span><span class="o">.</span><span class="n">undecided</span><span class="p">,</span>
-</span><span id="line-355">            <span class="n">runs</span><span class="o">=</span><span class="n">runs</span><span class="p">,</span>
-</span><span id="line-356">            <span class="n">stopped_because</span><span class="o">=</span><span class="n">why</span><span class="p">,</span>
-</span><span id="line-357">            <span class="n">error</span><span class="o">=</span><span class="n">error</span><span class="p">,</span>
-</span><span id="line-358">            <span class="n">suspected_flakes</span><span class="o">=</span><span class="nb">list</span><span class="p">(</span><span class="n">flakes</span><span class="p">),</span>
-</span><span id="line-359">        <span class="p">)</span>
-</span><span id="line-360">
-</span><span id="line-361">    <span class="c1"># Splitting tests arbitrary pools, which prerequisites forbid: search conflicts.</span>
-</span><span id="line-362">    <span class="k">if</span> <span class="n">strategy</span> <span class="o">==</span> <span class="s2">"split"</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">depends_on</span><span class="p">:</span>
-</span><span id="line-363">        <span class="n">candidates</span> <span class="o">=</span> <span class="n">universe</span> <span class="o">-</span> <span class="nb">frozenset</span><span class="p">()</span><span class="o">.</span><span class="n">union</span><span class="p">(</span><span class="o">*</span><span class="n">known</span><span class="p">)</span> <span class="k">if</span> <span class="n">known</span> <span class="k">else</span> <span class="n">universe</span>
-</span><span id="line-364">        <span class="k">if</span> <span class="n">max_runs</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">max_runs</span> <span class="o">&lt;</span> <span class="mi">1</span><span class="p">:</span>
-</span><span id="line-365">            <span class="k">return</span> <span class="n">unfinished</span><span class="p">(</span><span class="sa">f</span><span class="s2">"aborted: max_runs (</span><span class="si">{</span><span class="n">max_runs</span><span class="si">}</span><span class="s2">) reached"</span><span class="p">)</span>
-</span><span id="line-366">        <span class="n">first</span> <span class="o">=</span> <span class="n">oracle</span><span class="p">(</span><span class="n">candidates</span><span class="p">)</span>
-</span><span id="line-367">        <span class="k">if</span> <span class="ow">not</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">first</span><span class="p">,</span> <span class="s2">"cached"</span><span class="p">,</span> <span class="kc">False</span><span class="p">):</span>
-</span><span id="line-368">            <span class="n">split_runs</span> <span class="o">+=</span> <span class="mi">1</span>
-</span><span id="line-369">        <span class="k">if</span> <span class="n">first</span><span class="o">.</span><span class="n">verdict</span> <span class="ow">is</span> <span class="n">Verdict</span><span class="o">.</span><span class="n">ERROR</span><span class="p">:</span>
-</span><span id="line-370">            <span class="n">why</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">first</span><span class="p">,</span> <span class="s2">"note"</span><span class="p">,</span> <span class="s2">""</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">"an evaluation could not be performed"</span>
-</span><span id="line-371">            <span class="k">return</span> <span class="n">unfinished</span><span class="p">(</span><span class="sa">f</span><span class="s2">"aborted: </span><span class="si">{</span><span class="n">why</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="n">error</span><span class="o">=</span><span class="n">why</span><span class="p">,</span> <span class="n">runs</span><span class="o">=</span><span class="n">split_runs</span><span class="p">)</span>
-</span><span id="line-372">        <span class="k">if</span> <span class="n">first</span><span class="o">.</span><span class="n">verdict</span> <span class="ow">is</span> <span class="n">Verdict</span><span class="o">.</span><span class="n">FAIL</span><span class="p">:</span>
-</span><span id="line-373">            <span class="n">found</span> <span class="o">=</span> <span class="n">split_culprits</span><span class="p">(</span>
-</span><span id="line-374">                <span class="nb">sorted</span><span class="p">(</span><span class="n">candidates</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="nb">str</span><span class="p">),</span>
-</span><span id="line-375">                <span class="n">oracle</span><span class="p">,</span>
-</span><span id="line-376">                <span class="n">p</span><span class="o">=</span><span class="n">p</span><span class="p">,</span>
-</span><span id="line-377">                <span class="n">risk</span><span class="o">=</span><span class="n">risk</span><span class="p">,</span>
-</span><span id="line-378">                <span class="n">confirm</span><span class="o">=</span><span class="n">confirm</span><span class="p">,</span>
-</span><span id="line-379">                <span class="n">max_runs</span><span class="o">=</span><span class="n">remaining_runs</span><span class="p">(),</span>
-</span><span id="line-380">                <span class="n">max_seconds</span><span class="o">=</span><span class="n">remaining_seconds</span><span class="p">(),</span>
-</span><span id="line-381">                <span class="n">on_event</span><span class="o">=</span><span class="n">on_event</span><span class="p">,</span>
-</span><span id="line-382">            <span class="p">)</span>
-</span><span id="line-383">            <span class="n">split_runs</span> <span class="o">+=</span> <span class="n">found</span><span class="o">.</span><span class="n">runs</span>
-</span><span id="line-384">            <span class="n">known</span> <span class="o">+=</span> <span class="p">[</span><span class="nb">frozenset</span><span class="p">({</span><span class="n">c</span><span class="p">})</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">found</span><span class="o">.</span><span class="n">culprits</span><span class="p">]</span>
-</span><span id="line-385">            <span class="n">flakes</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">found</span><span class="o">.</span><span class="n">refuted</span><span class="p">)</span>
-</span><span id="line-386">            <span class="k">if</span> <span class="n">found</span><span class="o">.</span><span class="n">error</span><span class="p">:</span>
-</span><span id="line-387">                <span class="n">why</span> <span class="o">=</span> <span class="n">found</span><span class="o">.</span><span class="n">error</span>
-</span><span id="line-388">                <span class="k">if</span> <span class="n">why</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"max_runs"</span><span class="p">):</span>
-</span><span id="line-389">                    <span class="n">why</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"max_runs (</span><span class="si">{</span><span class="n">max_runs</span><span class="si">}</span><span class="s2">) reached"</span>  <span class="c1"># the caller's budget</span>
-</span><span id="line-390">                <span class="k">return</span> <span class="n">unfinished</span><span class="p">(</span>
-</span><span id="line-391">                    <span class="sa">f</span><span class="s2">"aborted: </span><span class="si">{</span><span class="n">why</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
-</span><span id="line-392">                    <span class="n">error</span><span class="o">=</span><span class="n">why</span> <span class="k">if</span> <span class="n">found</span><span class="o">.</span><span class="n">errored</span> <span class="k">else</span> <span class="s2">""</span><span class="p">,</span>
-</span><span id="line-393">                    <span class="n">runs</span><span class="o">=</span><span class="n">split_runs</span><span class="p">,</span>
-</span><span id="line-394">                    <span class="n">flakes</span><span class="o">=</span><span class="n">flakes</span><span class="p">,</span>
-</span><span id="line-395">                <span class="p">)</span>
-</span><span id="line-396">    <span class="k">if</span> <span class="n">risk</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-</span><span id="line-397">        <span class="n">shrink</span> <span class="o">=</span> <span class="n">ordered</span><span class="p">(</span>
-</span><span id="line-398">            <span class="n">shrink</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">item</span><span class="p">:</span> <span class="p">(</span><span class="o">-</span><span class="nb">float</span><span class="p">(</span><span class="n">risk</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">item</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">)),</span> <span class="nb">str</span><span class="p">(</span><span class="n">item</span><span class="p">))</span>
-</span><span id="line-399">        <span class="p">)</span>
-</span><span id="line-400">    <span class="n">state</span> <span class="o">=</span> <span class="n">find_maximal_good_sets</span><span class="p">(</span>
-</span><span id="line-401">        <span class="n">universe</span><span class="p">,</span>
-</span><span id="line-402">        <span class="n">oracle</span><span class="p">,</span>
-</span><span id="line-403">        <span class="n">known_conflicts</span><span class="o">=</span><span class="n">known</span><span class="p">,</span>
-</span><span id="line-404">        <span class="n">depends_on</span><span class="o">=</span><span class="n">depends_on</span><span class="p">,</span>
-</span><span id="line-405">        <span class="n">weight</span><span class="o">=</span><span class="n">weight</span><span class="p">,</span>
-</span><span id="line-406">        <span class="n">max_evaluations</span><span class="o">=</span><span class="n">remaining_runs</span><span class="p">(),</span>
-</span><span id="line-407">        <span class="n">max_seconds</span><span class="o">=</span><span class="n">remaining_seconds</span><span class="p">(),</span>
-</span><span id="line-408">        <span class="n">max_sets</span><span class="o">=</span><span class="kc">None</span> <span class="k">if</span> <span class="n">all_conflicts</span> <span class="k">else</span> <span class="mi">1</span><span class="p">,</span>
-</span><span id="line-409">        <span class="n">shrink</span><span class="o">=</span><span class="n">shrink</span><span class="p">,</span>
-</span><span id="line-410">        <span class="n">confirm</span><span class="o">=</span><span class="n">confirm</span><span class="p">,</span>
-</span><span id="line-411">        <span class="n">on_event</span><span class="o">=</span><span class="n">on_event</span><span class="p">,</span>
-</span><span id="line-412">    <span class="p">)</span>
-</span><span id="line-413">    <span class="n">runs</span> <span class="o">=</span> <span class="n">split_runs</span> <span class="o">+</span> <span class="n">state</span><span class="o">.</span><span class="n">evaluations</span>
-</span><span id="line-414">    <span class="n">flakes</span> <span class="o">+=</span> <span class="n">state</span><span class="o">.</span><span class="n">suspected_flakes</span>
-</span><span id="line-415">    <span class="k">if</span> <span class="n">state</span><span class="o">.</span><span class="n">error</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">state</span><span class="o">.</span><span class="n">maximal_good_sets</span><span class="p">:</span>
-</span><span id="line-416">        <span class="k">return</span> <span class="n">unfinished</span><span class="p">(</span>
-</span><span id="line-417">            <span class="n">state</span><span class="o">.</span><span class="n">stopped_because</span><span class="p">,</span>
-</span><span id="line-418">            <span class="n">error</span><span class="o">=</span><span class="n">state</span><span class="o">.</span><span class="n">error</span><span class="p">,</span>
-</span><span id="line-419">            <span class="n">conflicts</span><span class="o">=</span><span class="n">state</span><span class="o">.</span><span class="n">conflicts</span><span class="p">,</span>
-</span><span id="line-420">            <span class="n">runs</span><span class="o">=</span><span class="n">runs</span><span class="p">,</span>
-</span><span id="line-421">            <span class="n">flakes</span><span class="o">=</span><span class="n">flakes</span><span class="p">,</span>
-</span><span id="line-422">        <span class="p">)</span>
-</span><span id="line-423">    <span class="n">conflicts</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">state</span><span class="o">.</span><span class="n">conflicts</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="n">_conflict_order</span><span class="p">)</span>
-</span><span id="line-424">    <span class="k">return</span> <span class="n">Localization</span><span class="p">(</span>
-</span><span id="line-425">        <span class="n">items</span><span class="o">=</span><span class="n">universe</span><span class="p">,</span>
-</span><span id="line-426">        <span class="n">culprits</span><span class="o">=</span><span class="p">[</span><span class="n">c</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">conflicts</span> <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">c</span><span class="p">)</span> <span class="o">==</span> <span class="mi">1</span><span class="p">],</span>
-</span><span id="line-427">        <span class="n">interactions</span><span class="o">=</span><span class="p">[</span><span class="n">c</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">conflicts</span> <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">c</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">],</span>
-</span><span id="line-428">        <span class="n">kept</span><span class="o">=</span><span class="nb">min</span><span class="p">(</span><span class="n">state</span><span class="o">.</span><span class="n">maximal_good_sets</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="n">drop_cost</span><span class="p">),</span>
-</span><span id="line-429">        <span class="n">runs</span><span class="o">=</span><span class="n">runs</span><span class="p">,</span>
-</span><span id="line-430">        <span class="n">exhausted</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
-</span><span id="line-431">        <span class="n">conflicts_complete</span><span class="o">=</span><span class="n">all_conflicts</span> <span class="ow">and</span> <span class="n">state</span><span class="o">.</span><span class="n">exhausted</span><span class="p">,</span>
-</span><span id="line-432">        <span class="n">stopped_because</span><span class="o">=</span><span class="n">state</span><span class="o">.</span><span class="n">stopped_because</span><span class="p">,</span>
-</span><span id="line-433">        <span class="n">suspected_flakes</span><span class="o">=</span><span class="n">flakes</span><span class="p">,</span>
-</span><span id="line-434">    <span class="p">)</span></div>
+</span><span id="line-245"><span class="k">def</span><span class="w"> </span><span class="nf">localize</span><span class="p">(</span>
+</span><span id="line-246">    <span class="n">items</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">Item</span><span class="p">],</span>
+</span><span id="line-247">    <span class="n">evaluate</span><span class="p">:</span> <span class="n">Evaluate</span><span class="p">,</span>
+</span><span id="line-248">    <span class="o">*</span><span class="p">,</span>
+</span><span id="line-249">    <span class="n">strategy</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"split"</span><span class="p">,</span>
+</span><span id="line-250">    <span class="n">p</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">float</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-251">    <span class="n">pool_size</span><span class="p">:</span> <span class="n">Union</span><span class="p">[</span><span class="kc">None</span><span class="p">,</span> <span class="nb">str</span><span class="p">,</span> <span class="n">PoolSize</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-252">    <span class="n">risk</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Mapping</span><span class="p">[</span><span class="n">Item</span><span class="p">,</span> <span class="nb">float</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-253">    <span class="n">shrink</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">ItemSet</span><span class="p">]</span> <span class="o">=</span> <span class="n">quickxplain</span><span class="p">,</span>
+</span><span id="line-254">    <span class="n">known_culprits</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">Item</span><span class="p">]</span> <span class="o">=</span> <span class="p">(),</span>
+</span><span id="line-255">    <span class="n">known_conflicts</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">Iterable</span><span class="p">[</span><span class="n">Item</span><span class="p">]]</span> <span class="o">=</span> <span class="p">(),</span>
+</span><span id="line-256">    <span class="n">depends_on</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Dependencies</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-257">    <span class="n">weight</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Callable</span><span class="p">[[</span><span class="n">Item</span><span class="p">],</span> <span class="nb">float</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-258">    <span class="n">confirm</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Evaluate</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-259">    <span class="n">all_conflicts</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+</span><span id="line-260">    <span class="n">max_runs</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-261">    <span class="n">max_seconds</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">float</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-262">    <span class="n">use_cache</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
+</span><span id="line-263">    <span class="n">on_event</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">],</span> <span class="kc">None</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-264"><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Localization</span><span class="p">:</span>
+</span><span id="line-265"><span class="w">    </span><span class="sd">"""Test all ``items`` together; when that fails, find the culprits and interactions.</span>
+</span><span id="line-266">
+</span><span id="line-267"><span class="sd">    Args:</span>
+</span><span id="line-268"><span class="sd">        items: What can be in or out (hashable ids; they are ordered by ``str``).</span>
+</span><span id="line-269"><span class="sd">        evaluate: The oracle, ``set -&gt; outcome`` (or ``set -&gt; bool``, True meaning</span>
+</span><span id="line-270"><span class="sd">            good). Compose tiers with :func:`tiered`.</span>
+</span><span id="line-271"><span class="sd">        strategy: ``'split'`` (default) or ``'conflicts'``; see the module docstring.</span>
+</span><span id="line-272"><span class="sd">        p: Prior probability that an item is broken (``'split'`` sizes its pools from</span>
+</span><span id="line-273"><span class="sd">            it); estimated from the culprits found when ``None``.</span>
+</span><span id="line-274"><span class="sd">        pool_size: How ``'split'`` sizes its pools when ``p`` is not known:</span>
+</span><span id="line-275"><span class="sd">            ``'estimated'`` (default), ``'gallop'`` (fewer runs when at most about one</span>
+</span><span id="line-276"><span class="sd">            item in ten is broken), ``'zigzag'`` (when only a handful are), or a</span>
+</span><span id="line-277"><span class="sd">            function; see :mod:`culpa.pooling`.</span>
+</span><span id="line-278"><span class="sd">        risk: ``item -&gt; probability it is broken``, between 0 and 1 (a</span>
+</span><span id="line-279"><span class="sd">            ``ValueError`` otherwise). Items at :data:`culpa.split.ALONE_FROM` or above</span>
+</span><span id="line-280"><span class="sd">            are tested alone; the rest are pooled least risky first, and shrinking</span>
+</span><span id="line-281"><span class="sd">            tries the riskiest first. A per-unit failure history fits as is; scores</span>
+</span><span id="line-282"><span class="sd">            of another scale (a fault-localisation score, lines of code) must be</span>
+</span><span id="line-283"><span class="sd">            calibrated first: :meth:`culpa.spectrum.Spectrum.as_risk`.</span>
+</span><span id="line-284"><span class="sd">        shrink: How a failing set is shrunk to one minimal failing set:</span>
+</span><span id="line-285"><span class="sd">            :func:`culpa.search.quickxplain` (default), ``halve_first`` (generalised</span>
+</span><span id="line-286"><span class="sd">            binary splitting, as merge queues bisect), ``shrink_linear`` (one at a time).</span>
+</span><span id="line-287"><span class="sd">        known_culprits: Items already known to fail on their own (a cheap per-item</span>
+</span><span id="line-288"><span class="sd">            check, such as compiling each unit alone, found them): free conflicts.</span>
+</span><span id="line-289"><span class="sd">        known_conflicts: Sets already known to fail together.</span>
+</span><span id="line-290"><span class="sd">        depends_on: ``item -&gt; the item it needs`` (prerequisites): only sets closed</span>
+</span><span id="line-291"><span class="sd">            under it are tested, see :mod:`culpa.prereq`. Splitting tests arbitrary</span>
+</span><span id="line-292"><span class="sd">            pools, so with prerequisites the ``'conflicts'`` search is used.</span>
+</span><span id="line-293"><span class="sd">        weight: ``item -&gt; cost of dropping it`` (higher means keep it).</span>
+</span><span id="line-294"><span class="sd">        confirm: An oracle that really runs a set again, used to confirm each minimal</span>
+</span><span id="line-295"><span class="sd">            failing set (culprits included) once before believing it (for flaky</span>
+</span><span id="line-296"><span class="sd">            oracles). A plain bool oracle is accepted.</span>
+</span><span id="line-297"><span class="sd">        all_conflicts: Find every minimal failing set, not only those that stand</span>
+</span><span id="line-298"><span class="sd">            between the items and one maximal good set (default False: cheaper). Sets</span>
+</span><span id="line-299"><span class="sd">            ``conflicts_complete`` when the search finishes.</span>
+</span><span id="line-300"><span class="sd">        max_runs, max_seconds: Budgets; the answer so far is returned when one trips,</span>
+</span><span id="line-301"><span class="sd">            with the items it does not settle in ``undecided``.</span>
+</span><span id="line-302"><span class="sd">        use_cache: Never run the same set twice (default True).</span>
+</span><span id="line-303"><span class="sd">        on_event: ``(event_name, payload)`` progress callback.</span>
+</span><span id="line-304">
+</span><span id="line-305"><span class="sd">    Returns:</span>
+</span><span id="line-306"><span class="sd">        A :class:`Localization`.</span>
+</span><span id="line-307"><span class="sd">    """</span>
+</span><span id="line-308">    <span class="k">if</span> <span class="n">strategy</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">STRATEGIES</span><span class="p">:</span>
+</span><span id="line-309">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"strategy is one of </span><span class="si">{</span><span class="n">STRATEGIES</span><span class="si">}</span><span class="s2">, not </span><span class="si">{</span><span class="n">strategy</span><span class="si">!r}</span><span class="s2">."</span><span class="p">)</span>
+</span><span id="line-310">    <span class="n">as_pool_size</span><span class="p">(</span><span class="n">pool_size</span><span class="p">,</span> <span class="n">p</span><span class="o">=</span><span class="n">p</span><span class="p">)</span>  <span class="c1"># refuse a bad rule before anything runs</span>
+</span><span id="line-311">    <span class="n">universe</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span><span class="n">items</span><span class="p">)</span>
+</span><span id="line-312">    <span class="n">risk</span> <span class="o">=</span> <span class="n">check_risk</span><span class="p">(</span><span class="n">risk</span><span class="p">)</span> <span class="k">if</span> <span class="n">risk</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="kc">None</span>
+</span><span id="line-313">    <span class="n">evaluate</span> <span class="o">=</span> <span class="n">accepting_bools</span><span class="p">(</span><span class="n">evaluate</span><span class="p">)</span>
+</span><span id="line-314">    <span class="k">if</span> <span class="n">confirm</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="line-315">        <span class="n">confirm</span> <span class="o">=</span> <span class="n">accepting_bools</span><span class="p">(</span><span class="n">confirm</span><span class="p">)</span>
+</span><span id="line-316">    <span class="n">oracle</span> <span class="o">=</span> <span class="n">cached</span><span class="p">(</span><span class="n">evaluate</span><span class="p">)</span> <span class="k">if</span> <span class="n">use_cache</span> <span class="k">else</span> <span class="n">evaluate</span>
+</span><span id="line-317">    <span class="n">parents</span> <span class="o">=</span> <span class="n">edges_within</span><span class="p">(</span><span class="n">depends_on</span> <span class="ow">or</span> <span class="p">{},</span> <span class="n">universe</span><span class="p">)</span>
+</span><span id="line-318">    <span class="n">evidence</span> <span class="o">=</span> <span class="n">Evidence</span><span class="p">()</span>
+</span><span id="line-319">    <span class="n">oracle</span> <span class="o">=</span> <span class="n">evidence</span><span class="o">.</span><span class="n">recording</span><span class="p">(</span><span class="n">oracle</span><span class="p">)</span>
+</span><span id="line-320">    <span class="k">if</span> <span class="n">confirm</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="line-321">        <span class="n">confirm</span> <span class="o">=</span> <span class="n">evidence</span><span class="o">.</span><span class="n">recording</span><span class="p">(</span><span class="n">confirm</span><span class="p">)</span>
+</span><span id="line-322">    <span class="n">known</span> <span class="o">=</span> <span class="p">[</span><span class="nb">frozenset</span><span class="p">({</span><span class="n">c</span><span class="p">})</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">known_culprits</span> <span class="k">if</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">universe</span><span class="p">]</span>
+</span><span id="line-323">    <span class="n">known</span> <span class="o">+=</span> <span class="p">[</span><span class="n">k</span> <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="p">(</span><span class="nb">frozenset</span><span class="p">(</span><span class="n">c</span><span class="p">)</span> <span class="o">&amp;</span> <span class="n">universe</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">known_conflicts</span><span class="p">)</span> <span class="k">if</span> <span class="n">k</span><span class="p">]</span>
+</span><span id="line-324">    <span class="n">split_runs</span> <span class="o">=</span> <span class="mi">0</span>
+</span><span id="line-325">    <span class="n">flakes</span><span class="p">:</span> <span class="n">List</span><span class="p">[</span><span class="n">ItemSet</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+</span><span id="line-326">    <span class="n">started</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">monotonic</span><span class="p">()</span>
+</span><span id="line-327">
+</span><span id="line-328">    <span class="k">def</span><span class="w"> </span><span class="nf">remaining_runs</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">int</span><span class="p">]:</span>
+</span><span id="line-329">        <span class="k">return</span> <span class="kc">None</span> <span class="k">if</span> <span class="n">max_runs</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="nb">max</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">max_runs</span> <span class="o">-</span> <span class="n">split_runs</span><span class="p">)</span>
+</span><span id="line-330">
+</span><span id="line-331">    <span class="k">def</span><span class="w"> </span><span class="nf">remaining_seconds</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">float</span><span class="p">]:</span>
+</span><span id="line-332">        <span class="k">if</span> <span class="n">max_seconds</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="line-333">            <span class="k">return</span> <span class="kc">None</span>
+</span><span id="line-334">        <span class="k">return</span> <span class="nb">max</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">max_seconds</span> <span class="o">-</span> <span class="p">(</span><span class="n">time</span><span class="o">.</span><span class="n">monotonic</span><span class="p">()</span> <span class="o">-</span> <span class="n">started</span><span class="p">))</span>
+</span><span id="line-335">
+</span><span id="line-336">    <span class="k">def</span><span class="w"> </span><span class="nf">drop_cost</span><span class="p">(</span><span class="n">good</span><span class="p">:</span> <span class="n">ItemSet</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">:</span>
+</span><span id="line-337">        <span class="n">dropped</span> <span class="o">=</span> <span class="n">universe</span> <span class="o">-</span> <span class="n">good</span>
+</span><span id="line-338">        <span class="n">cost</span> <span class="o">=</span> <span class="nb">sum</span><span class="p">(</span><span class="n">weight</span><span class="p">(</span><span class="n">i</span><span class="p">)</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="n">dropped</span><span class="p">)</span> <span class="k">if</span> <span class="n">weight</span> <span class="k">else</span> <span class="nb">len</span><span class="p">(</span><span class="n">dropped</span><span class="p">)</span>
+</span><span id="line-339">        <span class="k">return</span> <span class="p">(</span><span class="n">cost</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">dropped</span><span class="p">),</span> <span class="nb">tuple</span><span class="p">(</span><span class="nb">sorted</span><span class="p">(</span><span class="nb">map</span><span class="p">(</span><span class="nb">str</span><span class="p">,</span> <span class="n">dropped</span><span class="p">))))</span>
+</span><span id="line-340">
+</span><span id="line-341">    <span class="k">def</span><span class="w"> </span><span class="nf">unfinished</span><span class="p">(</span>
+</span><span id="line-342">        <span class="n">why</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+</span><span id="line-343">        <span class="o">*</span><span class="p">,</span>
+</span><span id="line-344">        <span class="n">error</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
+</span><span id="line-345">        <span class="n">conflicts</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Sequence</span><span class="p">[</span><span class="n">ItemSet</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-346">        <span class="n">runs</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">0</span><span class="p">,</span>
+</span><span id="line-347">        <span class="n">flakes</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">ItemSet</span><span class="p">]</span> <span class="o">=</span> <span class="p">(),</span>
+</span><span id="line-348">    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Localization</span><span class="p">:</span>
+</span><span id="line-349"><span class="w">        </span><span class="sd">"""The answer of a search cut short: what the runs so far say, and no more."""</span>
+</span><span id="line-350">        <span class="n">conflicts</span> <span class="o">=</span> <span class="n">evidence</span><span class="o">.</span><span class="n">believed</span><span class="p">(</span><span class="n">known</span> <span class="k">if</span> <span class="n">conflicts</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">conflicts</span><span class="p">)</span>
+</span><span id="line-351">        <span class="n">verdicts</span> <span class="o">=</span> <span class="n">evidence</span><span class="o">.</span><span class="n">sort_items</span><span class="p">(</span>
+</span><span id="line-352">            <span class="n">universe</span><span class="p">,</span> <span class="n">conflicts</span><span class="o">=</span><span class="n">conflicts</span><span class="p">,</span> <span class="n">parents</span><span class="o">=</span><span class="n">parents</span><span class="p">,</span> <span class="n">preference</span><span class="o">=</span><span class="n">drop_cost</span>
+</span><span id="line-353">        <span class="p">)</span>
+</span><span id="line-354">        <span class="n">conflicts</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">conflicts</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="n">_conflict_order</span><span class="p">)</span>
+</span><span id="line-355">        <span class="k">return</span> <span class="n">Localization</span><span class="p">(</span>
+</span><span id="line-356">            <span class="n">items</span><span class="o">=</span><span class="n">universe</span><span class="p">,</span>
+</span><span id="line-357">            <span class="n">culprits</span><span class="o">=</span><span class="p">[</span><span class="n">c</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">conflicts</span> <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">c</span><span class="p">)</span> <span class="o">==</span> <span class="mi">1</span><span class="p">],</span>
+</span><span id="line-358">            <span class="n">interactions</span><span class="o">=</span><span class="p">[</span><span class="n">c</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">conflicts</span> <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">c</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">],</span>
+</span><span id="line-359">            <span class="n">kept</span><span class="o">=</span><span class="n">verdicts</span><span class="o">.</span><span class="n">kept</span><span class="p">,</span>
+</span><span id="line-360">            <span class="n">cleared</span><span class="o">=</span><span class="n">verdicts</span><span class="o">.</span><span class="n">cleared</span><span class="p">,</span>
+</span><span id="line-361">            <span class="n">undecided</span><span class="o">=</span><span class="n">verdicts</span><span class="o">.</span><span class="n">undecided</span><span class="p">,</span>
+</span><span id="line-362">            <span class="n">runs</span><span class="o">=</span><span class="n">runs</span><span class="p">,</span>
+</span><span id="line-363">            <span class="n">stopped_because</span><span class="o">=</span><span class="n">why</span><span class="p">,</span>
+</span><span id="line-364">            <span class="n">error</span><span class="o">=</span><span class="n">error</span><span class="p">,</span>
+</span><span id="line-365">            <span class="n">suspected_flakes</span><span class="o">=</span><span class="nb">list</span><span class="p">(</span><span class="n">flakes</span><span class="p">),</span>
+</span><span id="line-366">        <span class="p">)</span>
+</span><span id="line-367">
+</span><span id="line-368">    <span class="c1"># Splitting tests arbitrary pools, which prerequisites forbid: search conflicts.</span>
+</span><span id="line-369">    <span class="k">if</span> <span class="n">strategy</span> <span class="o">==</span> <span class="s2">"split"</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">depends_on</span><span class="p">:</span>
+</span><span id="line-370">        <span class="n">candidates</span> <span class="o">=</span> <span class="n">universe</span> <span class="o">-</span> <span class="nb">frozenset</span><span class="p">()</span><span class="o">.</span><span class="n">union</span><span class="p">(</span><span class="o">*</span><span class="n">known</span><span class="p">)</span> <span class="k">if</span> <span class="n">known</span> <span class="k">else</span> <span class="n">universe</span>
+</span><span id="line-371">        <span class="k">if</span> <span class="n">max_runs</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">max_runs</span> <span class="o">&lt;</span> <span class="mi">1</span><span class="p">:</span>
+</span><span id="line-372">            <span class="k">return</span> <span class="n">unfinished</span><span class="p">(</span><span class="sa">f</span><span class="s2">"aborted: max_runs (</span><span class="si">{</span><span class="n">max_runs</span><span class="si">}</span><span class="s2">) reached"</span><span class="p">)</span>
+</span><span id="line-373">        <span class="n">first</span> <span class="o">=</span> <span class="n">oracle</span><span class="p">(</span><span class="n">candidates</span><span class="p">)</span>
+</span><span id="line-374">        <span class="k">if</span> <span class="ow">not</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">first</span><span class="p">,</span> <span class="s2">"cached"</span><span class="p">,</span> <span class="kc">False</span><span class="p">):</span>
+</span><span id="line-375">            <span class="n">split_runs</span> <span class="o">+=</span> <span class="mi">1</span>
+</span><span id="line-376">        <span class="k">if</span> <span class="n">first</span><span class="o">.</span><span class="n">verdict</span> <span class="ow">is</span> <span class="n">Verdict</span><span class="o">.</span><span class="n">ERROR</span><span class="p">:</span>
+</span><span id="line-377">            <span class="n">why</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">first</span><span class="p">,</span> <span class="s2">"note"</span><span class="p">,</span> <span class="s2">""</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">"an evaluation could not be performed"</span>
+</span><span id="line-378">            <span class="k">return</span> <span class="n">unfinished</span><span class="p">(</span><span class="sa">f</span><span class="s2">"aborted: </span><span class="si">{</span><span class="n">why</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="n">error</span><span class="o">=</span><span class="n">why</span><span class="p">,</span> <span class="n">runs</span><span class="o">=</span><span class="n">split_runs</span><span class="p">)</span>
+</span><span id="line-379">        <span class="k">if</span> <span class="n">first</span><span class="o">.</span><span class="n">verdict</span> <span class="ow">is</span> <span class="n">Verdict</span><span class="o">.</span><span class="n">FAIL</span><span class="p">:</span>
+</span><span id="line-380">            <span class="n">found</span> <span class="o">=</span> <span class="n">split_culprits</span><span class="p">(</span>
+</span><span id="line-381">                <span class="nb">sorted</span><span class="p">(</span><span class="n">candidates</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="nb">str</span><span class="p">),</span>
+</span><span id="line-382">                <span class="n">oracle</span><span class="p">,</span>
+</span><span id="line-383">                <span class="n">p</span><span class="o">=</span><span class="n">p</span><span class="p">,</span>
+</span><span id="line-384">                <span class="n">pool_size</span><span class="o">=</span><span class="n">pool_size</span><span class="p">,</span>
+</span><span id="line-385">                <span class="n">risk</span><span class="o">=</span><span class="n">risk</span><span class="p">,</span>
+</span><span id="line-386">                <span class="n">confirm</span><span class="o">=</span><span class="n">confirm</span><span class="p">,</span>
+</span><span id="line-387">                <span class="n">max_runs</span><span class="o">=</span><span class="n">remaining_runs</span><span class="p">(),</span>
+</span><span id="line-388">                <span class="n">max_seconds</span><span class="o">=</span><span class="n">remaining_seconds</span><span class="p">(),</span>
+</span><span id="line-389">                <span class="n">on_event</span><span class="o">=</span><span class="n">on_event</span><span class="p">,</span>
+</span><span id="line-390">            <span class="p">)</span>
+</span><span id="line-391">            <span class="n">split_runs</span> <span class="o">+=</span> <span class="n">found</span><span class="o">.</span><span class="n">runs</span>
+</span><span id="line-392">            <span class="n">known</span> <span class="o">+=</span> <span class="p">[</span><span class="nb">frozenset</span><span class="p">({</span><span class="n">c</span><span class="p">})</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">found</span><span class="o">.</span><span class="n">culprits</span><span class="p">]</span>
+</span><span id="line-393">            <span class="n">flakes</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">found</span><span class="o">.</span><span class="n">refuted</span><span class="p">)</span>
+</span><span id="line-394">            <span class="k">if</span> <span class="n">found</span><span class="o">.</span><span class="n">error</span><span class="p">:</span>
+</span><span id="line-395">                <span class="n">why</span> <span class="o">=</span> <span class="n">found</span><span class="o">.</span><span class="n">error</span>
+</span><span id="line-396">                <span class="k">if</span> <span class="n">why</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"max_runs"</span><span class="p">):</span>
+</span><span id="line-397">                    <span class="n">why</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"max_runs (</span><span class="si">{</span><span class="n">max_runs</span><span class="si">}</span><span class="s2">) reached"</span>  <span class="c1"># the caller's budget</span>
+</span><span id="line-398">                <span class="k">return</span> <span class="n">unfinished</span><span class="p">(</span>
+</span><span id="line-399">                    <span class="sa">f</span><span class="s2">"aborted: </span><span class="si">{</span><span class="n">why</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+</span><span id="line-400">                    <span class="n">error</span><span class="o">=</span><span class="n">why</span> <span class="k">if</span> <span class="n">found</span><span class="o">.</span><span class="n">errored</span> <span class="k">else</span> <span class="s2">""</span><span class="p">,</span>
+</span><span id="line-401">                    <span class="n">runs</span><span class="o">=</span><span class="n">split_runs</span><span class="p">,</span>
+</span><span id="line-402">                    <span class="n">flakes</span><span class="o">=</span><span class="n">flakes</span><span class="p">,</span>
+</span><span id="line-403">                <span class="p">)</span>
+</span><span id="line-404">    <span class="k">if</span> <span class="n">risk</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="line-405">        <span class="n">shrink</span> <span class="o">=</span> <span class="n">ordered</span><span class="p">(</span>
+</span><span id="line-406">            <span class="n">shrink</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">item</span><span class="p">:</span> <span class="p">(</span><span class="o">-</span><span class="nb">float</span><span class="p">(</span><span class="n">risk</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">item</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">)),</span> <span class="nb">str</span><span class="p">(</span><span class="n">item</span><span class="p">))</span>
+</span><span id="line-407">        <span class="p">)</span>
+</span><span id="line-408">    <span class="n">state</span> <span class="o">=</span> <span class="n">find_maximal_good_sets</span><span class="p">(</span>
+</span><span id="line-409">        <span class="n">universe</span><span class="p">,</span>
+</span><span id="line-410">        <span class="n">oracle</span><span class="p">,</span>
+</span><span id="line-411">        <span class="n">known_conflicts</span><span class="o">=</span><span class="n">known</span><span class="p">,</span>
+</span><span id="line-412">        <span class="n">depends_on</span><span class="o">=</span><span class="n">depends_on</span><span class="p">,</span>
+</span><span id="line-413">        <span class="n">weight</span><span class="o">=</span><span class="n">weight</span><span class="p">,</span>
+</span><span id="line-414">        <span class="n">max_evaluations</span><span class="o">=</span><span class="n">remaining_runs</span><span class="p">(),</span>
+</span><span id="line-415">        <span class="n">max_seconds</span><span class="o">=</span><span class="n">remaining_seconds</span><span class="p">(),</span>
+</span><span id="line-416">        <span class="n">max_sets</span><span class="o">=</span><span class="kc">None</span> <span class="k">if</span> <span class="n">all_conflicts</span> <span class="k">else</span> <span class="mi">1</span><span class="p">,</span>
+</span><span id="line-417">        <span class="n">shrink</span><span class="o">=</span><span class="n">shrink</span><span class="p">,</span>
+</span><span id="line-418">        <span class="n">confirm</span><span class="o">=</span><span class="n">confirm</span><span class="p">,</span>
+</span><span id="line-419">        <span class="n">on_event</span><span class="o">=</span><span class="n">on_event</span><span class="p">,</span>
+</span><span id="line-420">    <span class="p">)</span>
+</span><span id="line-421">    <span class="n">runs</span> <span class="o">=</span> <span class="n">split_runs</span> <span class="o">+</span> <span class="n">state</span><span class="o">.</span><span class="n">evaluations</span>
+</span><span id="line-422">    <span class="n">flakes</span> <span class="o">+=</span> <span class="n">state</span><span class="o">.</span><span class="n">suspected_flakes</span>
+</span><span id="line-423">    <span class="k">if</span> <span class="n">state</span><span class="o">.</span><span class="n">error</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">state</span><span class="o">.</span><span class="n">maximal_good_sets</span><span class="p">:</span>
+</span><span id="line-424">        <span class="k">return</span> <span class="n">unfinished</span><span class="p">(</span>
+</span><span id="line-425">            <span class="n">state</span><span class="o">.</span><span class="n">stopped_because</span><span class="p">,</span>
+</span><span id="line-426">            <span class="n">error</span><span class="o">=</span><span class="n">state</span><span class="o">.</span><span class="n">error</span><span class="p">,</span>
+</span><span id="line-427">            <span class="n">conflicts</span><span class="o">=</span><span class="n">state</span><span class="o">.</span><span class="n">conflicts</span><span class="p">,</span>
+</span><span id="line-428">            <span class="n">runs</span><span class="o">=</span><span class="n">runs</span><span class="p">,</span>
+</span><span id="line-429">            <span class="n">flakes</span><span class="o">=</span><span class="n">flakes</span><span class="p">,</span>
+</span><span id="line-430">        <span class="p">)</span>
+</span><span id="line-431">    <span class="n">conflicts</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">state</span><span class="o">.</span><span class="n">conflicts</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="n">_conflict_order</span><span class="p">)</span>
+</span><span id="line-432">    <span class="k">return</span> <span class="n">Localization</span><span class="p">(</span>
+</span><span id="line-433">        <span class="n">items</span><span class="o">=</span><span class="n">universe</span><span class="p">,</span>
+</span><span id="line-434">        <span class="n">culprits</span><span class="o">=</span><span class="p">[</span><span class="n">c</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">conflicts</span> <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">c</span><span class="p">)</span> <span class="o">==</span> <span class="mi">1</span><span class="p">],</span>
+</span><span id="line-435">        <span class="n">interactions</span><span class="o">=</span><span class="p">[</span><span class="n">c</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">conflicts</span> <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">c</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">],</span>
+</span><span id="line-436">        <span class="n">kept</span><span class="o">=</span><span class="nb">min</span><span class="p">(</span><span class="n">state</span><span class="o">.</span><span class="n">maximal_good_sets</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="n">drop_cost</span><span class="p">),</span>
+</span><span id="line-437">        <span class="n">runs</span><span class="o">=</span><span class="n">runs</span><span class="p">,</span>
+</span><span id="line-438">        <span class="n">exhausted</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+</span><span id="line-439">        <span class="n">conflicts_complete</span><span class="o">=</span><span class="n">all_conflicts</span> <span class="ow">and</span> <span class="n">state</span><span class="o">.</span><span class="n">exhausted</span><span class="p">,</span>
+</span><span id="line-440">        <span class="n">stopped_because</span><span class="o">=</span><span class="n">state</span><span class="o">.</span><span class="n">stopped_because</span><span class="p">,</span>
+</span><span id="line-441">        <span class="n">suspected_flakes</span><span class="o">=</span><span class="n">flakes</span><span class="p">,</span>
+</span><span id="line-442">    <span class="p">)</span></div>
 
 </span></code></pre></div>
     </div></div>
@@ -622,7 +631,7 @@
 </footer>
     </div>
     
-    <script src="../../_static/documentation_options.js?v=47de8214"></script>
+    <script src="../../_static/documentation_options.js?v=8c5712d9"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>

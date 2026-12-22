@@ -121,6 +121,7 @@
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/culpa.localize.html">culpa.localize</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/culpa.picire_backend.html">culpa.picire_backend</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/culpa.plan.html">culpa.plan</a></li>
+<li class="toctree-l3"><a class="reference internal" href="_autosummary/culpa.pooling.html">culpa.pooling</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/culpa.prereq.html">culpa.prereq</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/culpa.search.html">culpa.search</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/culpa.sim.html">culpa.sim</a></li>
@@ -179,13 +180,17 @@
 </li>
       <li><a href="_autosummary/culpa.spectrum.html#culpa.spectrum.Spectrum.ambiguity_groups">ambiguity_groups (culpa.spectrum.Spectrum attribute)</a>
 </li>
-  </ul></td>
-  <td style="width: 33%; vertical-align: top;"><ul style="margin-left:0;list-style-type:none">
       <li><a href="_autosummary/culpa.prereq.html#culpa.prereq.ancestors">ancestors() (in module culpa.prereq)</a>
 </li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul style="margin-left:0;list-style-type:none">
       <li><a href="_autosummary/culpa.base.html#culpa.base.as_oracle">as_oracle() (in module culpa.base)</a>
 </li>
+      <li><a href="_autosummary/culpa.pooling.html#culpa.pooling.as_pool_size">as_pool_size() (in module culpa.pooling)</a>
+</li>
       <li><a href="_autosummary/culpa.spectrum.html#culpa.spectrum.Spectrum.as_risk">as_risk() (culpa.spectrum.Spectrum method)</a>
+</li>
+      <li><a href="_autosummary/culpa.pooling.html#culpa.pooling.at_rate">at_rate() (in module culpa.pooling)</a>
 </li>
       <li><a href="_autosummary/culpa.batching.html#culpa.batching.AUTO">AUTO (in module culpa.batching)</a>
 </li>
@@ -264,8 +269,6 @@
         <li><a href="_autosummary/culpa.batching.html#module-culpa.batching">module</a>
 </li>
       </ul></li>
-  </ul></td>
-  <td style="width: 33%; vertical-align: top;"><ul style="margin-left:0;list-style-type:none">
       <li>
     culpa.cost
 
@@ -273,6 +276,8 @@
         <li><a href="_autosummary/culpa.cost.html#module-culpa.cost">module</a>
 </li>
       </ul></li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul style="margin-left:0;list-style-type:none">
       <li>
     culpa.evidence
 
@@ -292,6 +297,13 @@
 
       <ul style="list-style-type:none">
         <li><a href="_autosummary/culpa.plan.html#module-culpa.plan">module</a>
+</li>
+      </ul></li>
+      <li>
+    culpa.pooling
+
+      <ul style="list-style-type:none">
+        <li><a href="_autosummary/culpa.pooling.html#module-culpa.pooling">module</a>
 </li>
       </ul></li>
       <li>
@@ -331,6 +343,8 @@
       </ul></li>
       <li><a href="_autosummary/culpa.base.html#culpa.base.CulpaError">CulpaError</a>
 </li>
+      <li><a href="_autosummary/culpa.pooling.html#culpa.pooling.PoolState.culprits">culprits (culpa.pooling.PoolState attribute)</a>
+</li>
   </ul></td>
   </tr>
       </table>
@@ -369,16 +383,18 @@
         <li><a href="_autosummary/culpa.split.html#culpa.split.Split.error">(culpa.split.Split attribute)</a>
 </li>
       </ul></li>
-  </ul></td>
-  <td style="width: 33%; vertical-align: top;"><ul style="margin-left:0;list-style-type:none">
       <li><a href="_autosummary/culpa.split.html#culpa.split.Split.errored">errored (culpa.split.Split attribute)</a>
 </li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul style="margin-left:0;list-style-type:none">
       <li><a href="_autosummary/culpa.cost.html#culpa.cost.CostModel.estimate">estimate() (culpa.cost.CostModel method)</a>
 
       <ul style="list-style-type:none">
         <li><a href="_autosummary/culpa.cost.html#culpa.cost.MeasuredCost.estimate">(culpa.cost.MeasuredCost method)</a>
 </li>
       </ul></li>
+      <li><a href="_autosummary/culpa.pooling.html#culpa.pooling.estimated">estimated() (in module culpa.pooling)</a>
+</li>
       <li><a href="_autosummary/culpa.base.html#culpa.base.Evaluate">Evaluate (in module culpa.base)</a>
 </li>
       <li><a href="_autosummary/culpa.evidence.html#culpa.evidence.Evidence">Evidence (class in culpa.evidence)</a>
@@ -390,6 +406,8 @@
   <h2 id="F">F</h2>
   <table style="width: 100%" class="indextable genindextable"><tr>
   <td style="width: 33%; vertical-align: top;"><ul style="margin-left:0;list-style-type:none">
+      <li><a href="_autosummary/culpa.pooling.html#culpa.pooling.PoolState.failures">failures (culpa.pooling.PoolState attribute)</a>
+</li>
       <li><a href="_autosummary/culpa.sim.html#culpa.sim.World.false_fail">false_fail (culpa.sim.World attribute)</a>
 </li>
       <li><a href="_autosummary/culpa.sim.html#culpa.sim.World.false_pass">false_pass (culpa.sim.World attribute)</a>
@@ -401,6 +419,15 @@
       <li><a href="_autosummary/culpa.cost.html#culpa.cost.MeasuredCost.forget">forget() (culpa.cost.MeasuredCost method)</a>
 </li>
       <li><a href="_autosummary/culpa.plan.html#culpa.plan.funnel">funnel() (in module culpa.plan)</a>
+</li>
+  </ul></td>
+  </tr>
+      </table>
+  
+  <h2 id="G">G</h2>
+  <table style="width: 100%" class="indextable genindextable"><tr>
+  <td style="width: 33%; vertical-align: top;"><ul style="margin-left:0;list-style-type:none">
+      <li><a href="_autosummary/culpa.pooling.html#culpa.pooling.gallop">gallop() (in module culpa.pooling)</a>
 </li>
   </ul></td>
   </tr>
@@ -491,6 +518,8 @@
 </li>
         <li><a href="_autosummary/culpa.plan.html#module-culpa.plan">culpa.plan</a>
 </li>
+        <li><a href="_autosummary/culpa.pooling.html#module-culpa.pooling">culpa.pooling</a>
+</li>
         <li><a href="_autosummary/culpa.prereq.html#module-culpa.prereq">culpa.prereq</a>
 </li>
         <li><a href="_autosummary/culpa.search.html#module-culpa.search">culpa.search</a>
@@ -510,6 +539,10 @@
   <table style="width: 100%" class="indextable genindextable"><tr>
   <td style="width: 33%; vertical-align: top;"><ul style="margin-left:0;list-style-type:none">
       <li><a href="_autosummary/culpa.search.html#culpa.search.SearchState.narrowed_evaluations">narrowed_evaluations (culpa.search.SearchState attribute)</a>
+</li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul style="margin-left:0;list-style-type:none">
+      <li><a href="_autosummary/culpa.pooling.html#culpa.pooling.next_pool_size">next_pool_size() (in module culpa.pooling)</a>
 </li>
   </ul></td>
   </tr>
@@ -553,13 +586,19 @@
         <li><a href="_autosummary/culpa.cost.html#culpa.cost.MeasuredCost.pessimistic">(culpa.cost.MeasuredCost method)</a>
 </li>
       </ul></li>
-  </ul></td>
-  <td style="width: 33%; vertical-align: top;"><ul style="margin-left:0;list-style-type:none">
       <li><a href="_autosummary/culpa.picire_backend.html#culpa.picire_backend.picire_shrink">picire_shrink() (in module culpa.picire_backend)</a>
 </li>
       <li><a href="_autosummary/culpa.plan.html#culpa.plan.Plan">Plan (class in culpa.plan)</a>
 </li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul style="margin-left:0;list-style-type:none">
+      <li><a href="_autosummary/culpa.pooling.html#culpa.pooling.POOL_SIZES">POOL_SIZES (in module culpa.pooling)</a>
+</li>
       <li><a href="_autosummary/culpa.plan.html#culpa.plan.POOLING_CEILING">POOLING_CEILING (in module culpa.plan)</a>
+</li>
+      <li><a href="_autosummary/culpa.pooling.html#culpa.pooling.PoolSize">PoolSize (in module culpa.pooling)</a>
+</li>
+      <li><a href="_autosummary/culpa.pooling.html#culpa.pooling.PoolState">PoolState (class in culpa.pooling)</a>
 </li>
   </ul></td>
   </tr>
@@ -606,6 +645,8 @@
 </li>
       <li><a href="_autosummary/culpa.base.html#culpa.base.set_key">set_key() (in module culpa.base)</a>
 </li>
+      <li><a href="_autosummary/culpa.pooling.html#culpa.pooling.PoolState.settled">settled (culpa.pooling.PoolState property)</a>
+</li>
       <li><a href="_autosummary/culpa.search.html#culpa.search.shrink_linear">shrink_linear() (in module culpa.search)</a>
 </li>
       <li><a href="_autosummary/culpa.search.html#culpa.search.SHRINKS">SHRINKS (in module culpa.search)</a>
@@ -646,6 +687,8 @@
   </ul></td>
   <td style="width: 33%; vertical-align: top;"><ul style="margin-left:0;list-style-type:none">
       <li><a href="_autosummary/culpa.prereq.html#culpa.prereq.tips">tips() (in module culpa.prereq)</a>
+</li>
+      <li><a href="_autosummary/culpa.pooling.html#culpa.pooling.PoolState.total">total (culpa.pooling.PoolState attribute)</a>
 </li>
       <li><a href="_autosummary/culpa.sim.html#culpa.sim.World.truly_fails">truly_fails() (culpa.sim.World method)</a>
 </li>
@@ -694,11 +737,24 @@
   </tr>
       </table>
   
+  <h2 id="Z">Z</h2>
+  <table style="width: 100%" class="indextable genindextable"><tr>
+  <td style="width: 33%; vertical-align: top;"><ul style="margin-left:0;list-style-type:none">
+      <li><a href="_autosummary/culpa.pooling.html#culpa.pooling.zigzag">zigzag() (in module culpa.pooling)</a>
+</li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul style="margin-left:0;list-style-type:none">
+      <li><a href="_autosummary/culpa.pooling.html#culpa.pooling.ZIGZAG_HALVINGS">ZIGZAG_HALVINGS (in module culpa.pooling)</a>
+</li>
+  </ul></td>
+  </tr>
+      </table>
+  
 
 </div></div>
 <aside id="right-sidebar" class="hidden text-sm xl:block">
 <div class="sticky top-16 -mt-10 max-h-[calc(var(--vh)-4rem)] overflow-y-auto pt-6 space-y-2">
-<a class="pt-2 block text-muted-foreground no-underline transition-colors hover:text-foreground focus-visible:outline-offset-[-1px]" href="#A">A</a><a class="pt-2 block text-muted-foreground no-underline transition-colors hover:text-foreground focus-visible:outline-offset-[-1px]" href="#B">B</a><a class="pt-2 block text-muted-foreground no-underline transition-colors hover:text-foreground focus-visible:outline-offset-[-1px]" href="#C">C</a><a class="pt-2 block text-muted-foreground no-underline transition-colors hover:text-foreground focus-visible:outline-offset-[-1px]" href="#D">D</a><a class="pt-2 block text-muted-foreground no-underline transition-colors hover:text-foreground focus-visible:outline-offset-[-1px]" href="#E">E</a><a class="pt-2 block text-muted-foreground no-underline transition-colors hover:text-foreground focus-visible:outline-offset-[-1px]" href="#F">F</a><a class="pt-2 block text-muted-foreground no-underline transition-colors hover:text-foreground focus-visible:outline-offset-[-1px]" href="#H">H</a><a class="pt-2 block text-muted-foreground no-underline transition-colors hover:text-foreground focus-visible:outline-offset-[-1px]" href="#I">I</a><a class="pt-2 block text-muted-foreground no-underline transition-colors hover:text-foreground focus-visible:outline-offset-[-1px]" href="#K">K</a><a class="pt-2 block text-muted-foreground no-underline transition-colors hover:text-foreground focus-visible:outline-offset-[-1px]" href="#L">L</a><a class="pt-2 block text-muted-foreground no-underline transition-colors hover:text-foreground focus-visible:outline-offset-[-1px]" href="#M">M</a><a class="pt-2 block text-muted-foreground no-underline transition-colors hover:text-foreground focus-visible:outline-offset-[-1px]" href="#N">N</a><a class="pt-2 block text-muted-foreground no-underline transition-colors hover:text-foreground focus-visible:outline-offset-[-1px]" href="#O">O</a><a class="pt-2 block text-muted-foreground no-underline transition-colors hover:text-foreground focus-visible:outline-offset-[-1px]" href="#P">P</a><a class="pt-2 block text-muted-foreground no-underline transition-colors hover:text-foreground focus-visible:outline-offset-[-1px]" href="#Q">Q</a><a class="pt-2 block text-muted-foreground no-underline transition-colors hover:text-foreground focus-visible:outline-offset-[-1px]" href="#R">R</a><a class="pt-2 block text-muted-foreground no-underline transition-colors hover:text-foreground focus-visible:outline-offset-[-1px]" href="#S">S</a><a class="pt-2 block text-muted-foreground no-underline transition-colors hover:text-foreground focus-visible:outline-offset-[-1px]" href="#T">T</a><a class="pt-2 block text-muted-foreground no-underline transition-colors hover:text-foreground focus-visible:outline-offset-[-1px]" href="#U">U</a><a class="pt-2 block text-muted-foreground no-underline transition-colors hover:text-foreground focus-visible:outline-offset-[-1px]" href="#V">V</a><a class="pt-2 block text-muted-foreground no-underline transition-colors hover:text-foreground focus-visible:outline-offset-[-1px]" href="#W">W</a>
+<a class="pt-2 block text-muted-foreground no-underline transition-colors hover:text-foreground focus-visible:outline-offset-[-1px]" href="#A">A</a><a class="pt-2 block text-muted-foreground no-underline transition-colors hover:text-foreground focus-visible:outline-offset-[-1px]" href="#B">B</a><a class="pt-2 block text-muted-foreground no-underline transition-colors hover:text-foreground focus-visible:outline-offset-[-1px]" href="#C">C</a><a class="pt-2 block text-muted-foreground no-underline transition-colors hover:text-foreground focus-visible:outline-offset-[-1px]" href="#D">D</a><a class="pt-2 block text-muted-foreground no-underline transition-colors hover:text-foreground focus-visible:outline-offset-[-1px]" href="#E">E</a><a class="pt-2 block text-muted-foreground no-underline transition-colors hover:text-foreground focus-visible:outline-offset-[-1px]" href="#F">F</a><a class="pt-2 block text-muted-foreground no-underline transition-colors hover:text-foreground focus-visible:outline-offset-[-1px]" href="#G">G</a><a class="pt-2 block text-muted-foreground no-underline transition-colors hover:text-foreground focus-visible:outline-offset-[-1px]" href="#H">H</a><a class="pt-2 block text-muted-foreground no-underline transition-colors hover:text-foreground focus-visible:outline-offset-[-1px]" href="#I">I</a><a class="pt-2 block text-muted-foreground no-underline transition-colors hover:text-foreground focus-visible:outline-offset-[-1px]" href="#K">K</a><a class="pt-2 block text-muted-foreground no-underline transition-colors hover:text-foreground focus-visible:outline-offset-[-1px]" href="#L">L</a><a class="pt-2 block text-muted-foreground no-underline transition-colors hover:text-foreground focus-visible:outline-offset-[-1px]" href="#M">M</a><a class="pt-2 block text-muted-foreground no-underline transition-colors hover:text-foreground focus-visible:outline-offset-[-1px]" href="#N">N</a><a class="pt-2 block text-muted-foreground no-underline transition-colors hover:text-foreground focus-visible:outline-offset-[-1px]" href="#O">O</a><a class="pt-2 block text-muted-foreground no-underline transition-colors hover:text-foreground focus-visible:outline-offset-[-1px]" href="#P">P</a><a class="pt-2 block text-muted-foreground no-underline transition-colors hover:text-foreground focus-visible:outline-offset-[-1px]" href="#Q">Q</a><a class="pt-2 block text-muted-foreground no-underline transition-colors hover:text-foreground focus-visible:outline-offset-[-1px]" href="#R">R</a><a class="pt-2 block text-muted-foreground no-underline transition-colors hover:text-foreground focus-visible:outline-offset-[-1px]" href="#S">S</a><a class="pt-2 block text-muted-foreground no-underline transition-colors hover:text-foreground focus-visible:outline-offset-[-1px]" href="#T">T</a><a class="pt-2 block text-muted-foreground no-underline transition-colors hover:text-foreground focus-visible:outline-offset-[-1px]" href="#U">U</a><a class="pt-2 block text-muted-foreground no-underline transition-colors hover:text-foreground focus-visible:outline-offset-[-1px]" href="#V">V</a><a class="pt-2 block text-muted-foreground no-underline transition-colors hover:text-foreground focus-visible:outline-offset-[-1px]" href="#W">W</a><a class="pt-2 block text-muted-foreground no-underline transition-colors hover:text-foreground focus-visible:outline-offset-[-1px]" href="#Z">Z</a>
 </div>
 </aside>
           </main>
@@ -712,7 +768,7 @@
 </footer>
     </div>
     
-    <script src="_static/documentation_options.js?v=47de8214"></script>
+    <script src="_static/documentation_options.js?v=8c5712d9"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/clipboard.min.js?v=a7894cd8"></script>

@@ -90,6 +90,7 @@
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/culpa.localize.html">culpa.localize</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/culpa.picire_backend.html">culpa.picire_backend</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/culpa.plan.html">culpa.plan</a></li>
+<li class="toctree-l3"><a class="reference internal" href="_autosummary/culpa.pooling.html">culpa.pooling</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/culpa.prereq.html">culpa.prereq</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/culpa.search.html">culpa.search</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/culpa.sim.html">culpa.sim</a></li>
@@ -230,6 +231,7 @@
 <h2>More<a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#more" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#more'">¶</a></h2>
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">risk=</span></code> (item → probability it is broken, between 0 and 1): risky items are tested alone, the rest pooled. Scores of another scale must be calibrated first: <code class="docutils literal notranslate"><span class="pre">read_spectrum(...).as_risk(p)</span></code> does it for coverage-based scores.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">pool_size=</span></code>: how pools are sized when <code class="docutils literal notranslate"><span class="pre">p</span></code> is unknown. The default estimates <code class="docutils literal notranslate"><span class="pre">p</span></code> as it goes and starts with single items. <code class="docutils literal notranslate"><span class="pre">'gallop'</span></code> starts coarse and estimates from the first failing pool on: about 14% fewer runs at <code class="docutils literal notranslate"><span class="pre">p</span> <span class="pre">=</span> <span class="pre">0.005</span></code>, 7% at 0.02, and 1% more at 0.3 (<code class="docutils literal notranslate"><span class="pre">n</span> <span class="pre">=</span> <span class="pre">200</span></code>). <code class="docutils literal notranslate"><span class="pre">'zigzag'</span></code> never estimates: the cheapest when only a handful of items are broken, 10% dearer at 0.3 and about 28% at 0.5. Those figures are for items that break independently; when the broken ones are neighbours in name order, <code class="docutils literal notranslate"><span class="pre">'zigzag'</span></code> is the cheapest, from about 12% fewer runs for three in a row to half for twenty. A function of a <code class="docutils literal notranslate"><span class="pre">culpa.PoolState</span></code> is a rule too.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">confirm=</span></code> an oracle that really re-runs: each minimal failing set, culprits included, is confirmed once, for flaky tests. One confirmation cuts false culprits by about two thirds on a simulated oracle failing 15% of good runs at random, not to zero; a posterior over repeated runs is the planned next step.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">all_conflicts=True</span></code>: every minimal failing set, not only those standing between you and one maximal good set; the result’s <code class="docutils literal notranslate"><span class="pre">conflicts_complete</span></code> says whether the search finished. By default <code class="docutils literal notranslate"><span class="pre">exhausted</span></code> means the kept set is maximal (it ran as a whole and passed, and adding back any dropped item fails).</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">depends_on=</span></code> prerequisites (item → the item it needs): only closed sets are tested.</p></li>
@@ -242,7 +244,7 @@
 
 </section>
 </section>
-<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-22 01:08 UTC from <a href="https://github.com/i2mint/culpa/commit/2aee2d7232f302edfcfa33607a017b153a6f2234">2aee2d7</a> (main) · culpa 0.0.3 · <a href="about-this-build.html">about this build</a></p>
+<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-22 01:11 UTC from <a href="https://github.com/i2mint/culpa/commit/5697f030a4340eb27399527579fbfdfc569a9654">5697f03</a> (main) · culpa 0.0.4 · <a href="about-this-build.html">about this build</a></p>
 </div></div><aside class="hidden text-sm xl:block" id="right-sidebar">
 <div class="sticky top-16 -mt-10 max-h-[calc(100vh-5rem)] h-full overflow-y-auto pt-6 space-y-2"><p class="font-medium">On this page</p>
 <ul>
@@ -263,7 +265,7 @@
 </div>
 </footer>
 </div>
-<script src="_static/documentation_options.js?v=47de8214"></script>
+<script src="_static/documentation_options.js?v=8c5712d9"></script>
 <script src="_static/doctools.js?v=fd6eb6e6"></script>
 <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="_static/clipboard.min.js?v=a7894cd8"></script>

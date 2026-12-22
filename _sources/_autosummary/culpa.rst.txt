@@ -17,6 +17,7 @@
    localize
    picire_backend
    plan
+   pooling
    prereq
    search
    sim

@@ -21,6 +21,7 @@ splitting, near the information bound) followed by conflict shrinking
 - [`culpa.plan`](culpa.plan.html.md#module-culpa.plan): expected runs, and big bang versus increments;
 - `read_spectrum()`: one run of many scenarios read as many tests (coverage);
 - [`culpa.sim`](culpa.sim.html.md#module-culpa.sim): simulated worlds to price a strategy before spending real runs;
+- [`culpa.pooling`](culpa.pooling.html.md#module-culpa.pooling): how big the next pool is, when nobody knows how much is broken;
 - [`culpa.search`](culpa.search.html.md#module-culpa.search), [`culpa.split`](culpa.split.html.md#module-culpa.split): the two searches, usable directly.
 
 ### Modules
@@ -33,6 +34,7 @@ splitting, near the information bound) followed by conflict shrinking
 | [`localize`](culpa.localize.html.md#culpa.localize)(items, evaluate, \*[, strategy, p, ...]) | Test all `items` together; when that fails, find the culprits and interactions.                      |
 | [`picire_backend`](culpa.picire_backend.html.md#module-culpa.picire_backend)                       | An optional `shrink=` backend: delta debugging by [picire](https://github.com/renatahodovan/picire). |
 | [`plan`](culpa.plan.html.md#module-culpa.plan)                                           | How many runs a localisation will cost, and how big each increment should be.                        |
+| [`pooling`](culpa.pooling.html.md#module-culpa.pooling)                                     | How big the next pool should be: the strategy generalised binary splitting is given.                 |
 | [`prereq`](culpa.prereq.html.md#module-culpa.prereq)                                       | Stacked changes: when the candidates are not independent.                                            |
 | [`search`](culpa.search.html.md#module-culpa.search)                                       | The search: from expensive yes/no evaluations to maximal good sets.                                  |
 | [`sim`](culpa.sim.html.md#module-culpa.sim)                                             | Simulated worlds: known culprits, interactions and flakes, to measure a strategy.                    |

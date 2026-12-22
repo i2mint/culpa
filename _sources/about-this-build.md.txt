@@ -5,7 +5,7 @@ orphan: true
 
 # About this build
 
-This documentation was built on **2026-12-22 01:08 UTC** from commit <a href="https://github.com/i2mint/culpa/commit/2aee2d7232f302edfcfa33607a017b153a6f2234"><code>2aee2d7</code></a> on branch <code>main</code>, for **culpa 0.0.3** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-22 01:11 UTC** from commit <a href="https://github.com/i2mint/culpa/commit/5697f030a4340eb27399527579fbfdfc569a9654"><code>5697f03</code></a> on branch <code>main</code>, for **culpa 0.0.4** (from <code>pyproject.toml</code>).
 
 :::{note}
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -15,7 +15,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 | | |
 |---|---|
-| Commit | <a href="https://github.com/i2mint/culpa/commit/2aee2d7232f302edfcfa33607a017b153a6f2234"><code>2aee2d7232f302edfcfa33607a017b153a6f2234</code></a> |
+| Commit | <a href="https://github.com/i2mint/culpa/commit/5697f030a4340eb27399527579fbfdfc569a9654"><code>5697f030a4340eb27399527579fbfdfc569a9654</code></a> |
 | Branch | <code>main</code> |
 | Tags at this commit | none |
 | Working tree | clean |
@@ -26,9 +26,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 | | |
 |---|---|
 | Repository | <code>i2mint/culpa</code> |
-| Run | <a href="https://github.com/i2mint/culpa/actions/runs/50941572848">50941572848</a> |
+| Run | <a href="https://github.com/i2mint/culpa/actions/runs/50942015509">50942015509</a> |
 | Ref | <code>refs/heads/main</code> |
-| Event commit | <code>2aee2d7232f302edfcfa33607a017b153a6f2234</code> (in the history of the built commit) |
+| Event commit | <code>5697f030a4340eb27399527579fbfdfc569a9654</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -53,13 +53,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/culpa/0.0.3/">0.0.3</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/culpa/0.0.4/">0.0.4</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/culpa && cd culpa
-git checkout 2aee2d7232f302edfcfa33607a017b153a6f2234
+git checkout 5697f030a4340eb27399527579fbfdfc569a9654
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

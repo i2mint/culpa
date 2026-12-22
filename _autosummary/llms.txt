@@ -12,6 +12,7 @@
 - [culpa.localize](culpa.localize.html.md): Test all items together; when that fails, find the culprits and interactions.
 - [culpa.picire_backend](culpa.picire_backend.html.md): An optional shrink= backend: delta debugging by picire.
 - [culpa.plan](culpa.plan.html.md): How many runs a localisation will cost, and how big each increment should be.
+- [culpa.pooling](culpa.pooling.html.md): How big the next pool should be: the strategy generalised binary splitting is given.
 - [culpa.prereq](culpa.prereq.html.md): Stacked changes: when the candidates are not independent.
 - [culpa.search](culpa.search.html.md): The search: from expensive yes/no evaluations to maximal good sets.
 - [culpa.sim](culpa.sim.html.md): Simulated worlds: known culprits, interactions and flakes, to measure a strategy.
