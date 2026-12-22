@@ -1,6 +1,6 @@
 # culpa.localize
 
-### culpa.localize(items, evaluate, \*, strategy='split', p=None, pool_size=None, risk=None, shrink=<function quickxplain>, known_culprits=(), known_conflicts=(), depends_on=None, weight=None, confirm=None, all_conflicts=False, max_runs=None, max_seconds=None, use_cache=True, on_event=None)
+### culpa.localize(items, evaluate, \*, strategy='split', p=None, pool_size=None, risk=None, clusters=None, shrink=<function quickxplain>, known_culprits=(), known_conflicts=(), depends_on=None, weight=None, confirm=None, all_conflicts=False, max_runs=None, max_seconds=None, use_cache=True, on_event=None)
 
 Test all `items` together; when that fails, find the culprits and interactions.
 
@@ -21,6 +21,11 @@ Test all `items` together; when that fails, find the culprits and interactions.
     tries the riskiest first. A per-unit failure history fits as is; scores
     of another scale (a fault-localisation score, lines of code) must be
     calibrated first: [`culpa.spectrum.Spectrum.as_risk()`](culpa.spectrum.html.md#culpa.spectrum.Spectrum.as_risk).
+  * **clusters** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Iterable`](https://docs.python.org/3/library/typing.html#typing.Iterable)[[`Iterable`](https://docs.python.org/3/library/typing.html#typing.Iterable)[[`Hashable`](https://docs.python.org/3/library/typing.html#typing.Hashable)]]]) – Groups of items that tend to break together (the modules of a package,
+    the flags of a feature): `'split'` looks for the failing groups first,
+    then inside each. Items in no group stand alone. Not used by the
+    `'conflicts'` search, nor with `depends_on`. With loose groups leave
+    `p` out; see [`culpa.clusters`](culpa.clusters.html.md#module-culpa.clusters).
   * **shrink** ([`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[`...`](https://docs.python.org/3/builtins/constants.html#Ellipsis), [`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]) – How a failing set is shrunk to one minimal failing set:
     [`culpa.search.quickxplain()`](culpa.search.html.md#culpa.search.quickxplain) (default), `halve_first` (generalised
     binary splitting, as merge queues bisect), `shrink_linear` (one at a time).

@@ -12,6 +12,7 @@
 
    base
    batching
+   clusters
    cost
    evidence
    localize

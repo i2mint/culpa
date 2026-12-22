@@ -1,15 +1,17 @@
 # About this build
 
-This documentation was built on **2026-12-22 01:11 UTC** from commit 5697f03 on branch main, for **culpa 0.0.4** (from pyproject.toml).
+This documentation was built on **2026-12-22 01:19 UTC** from commit 0d8956b on branch main, for **culpa 0.0.5** (from pyproject.toml).
 
-#### NOTE
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+#### WARNING
+The documentation and the package may be misaligned:
+
+- The documented version (0.0.5) is behind the latest release on PyPI (0.0.6): `pip install culpa` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 5697f030a4340eb27399527579fbfdfc569a9654 |
+| Commit              | 0d8956b2b9a44f487642e844c4ae2492fd3aefb3 |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -20,9 +22,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | i2mint/culpa                                                                  |
-| Run          | 50942015509                                                                   |
+| Run          | 50943214798                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | 5697f030a4340eb27399527579fbfdfc569a9654 (in the history of the built commit) |
+| Event commit | 0d8956b2b9a44f487642e844c4ae2492fd3aefb3 (in the history of the built commit) |
 
 ## Tools
 
@@ -47,13 +49,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.0.4, the same as the documented version.
+Latest release: 0.0.6, newer than the documented version (0.0.5).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/culpa && cd culpa
-git checkout 5697f030a4340eb27399527579fbfdfc569a9654
+git checkout 0d8956b2b9a44f487642e844c4ae2492fd3aefb3
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

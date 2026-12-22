@@ -1,4 +1,4 @@
-> built 2026-12-22 01:11 UTC from 5697f03 (main) · culpa 0.0.4. Details: build_info.json
+> built 2026-12-22 01:19 UTC from 0d8956b (main) · culpa 0.0.5. Details: build_info.json
 
 # index.html.md
 
@@ -84,6 +84,7 @@ With an adaptive search the pool size barely matters below the ceiling, so the b
 
 - `risk=` (item → probability it is broken, between 0 and 1): risky items are tested alone, the rest pooled. Scores of another scale must be calibrated first: `read_spectrum(...).as_risk(p)` does it for coverage-based scores.
 - `pool_size=`: how pools are sized when `p` is unknown. The default estimates `p` as it goes and starts with single items. `'gallop'` starts coarse and estimates from the first failing pool on: about 14% fewer runs at `p = 0.005`, 7% at 0.02, and 1% more at 0.3 (`n = 200`). `'zigzag'` never estimates: the cheapest when only a handful of items are broken, 10% dearer at 0.3 and about 28% at 0.5. Those figures are for items that break independently; when the broken ones are neighbours in name order, `'zigzag'` is the cheapest, from about 12% fewer runs for three in a row to half for twenty. A function of a `culpa.PoolState` is a rule too.
+- `clusters=`: groups of items that tend to break together (the modules of a package, the flags of a feature). The failing groups are found first, then the culprits inside each: about 60% fewer runs when most of a hit group of ten is broken, 25% fewer when a third of it is (`n = 200`, `p = 0.05`). Groups that mean nothing cost up to about 25% more, and about 50% more when `p=` is given too. If broken items can pass by luck, one lucky pass clears a whole group: more culprits are missed than without groups (134 against 108 of 941 at 5% false passes). `independent_components` makes groups from the files items touch.
 - `confirm=` an oracle that really re-runs: each minimal failing set, culprits included, is confirmed once, for flaky tests. One confirmation cuts false culprits by about two thirds on a simulated oracle failing 15% of good runs at random, not to zero; a posterior over repeated runs is the planned next step.
 - `all_conflicts=True`: every minimal failing set, not only those standing between you and one maximal good set; the result’s `conflicts_complete` says whether the search finished. By default `exhausted` means the kept set is maximal (it ran as a whole and passed, and adding back any dropped item fails).
 - `depends_on=` prerequisites (item → the item it needs): only closed sets are tested.
@@ -129,6 +130,7 @@ splitting, near the information bound) followed by conflict shrinking
 - `read_spectrum()`: one run of many scenarios read as many tests (coverage);
 - [`culpa.sim`](_autosummary/culpa.sim.html.md#module-culpa.sim): simulated worlds to price a strategy before spending real runs;
 - [`culpa.pooling`](_autosummary/culpa.pooling.html.md#module-culpa.pooling): how big the next pool is, when nobody knows how much is broken;
+- `split_clusters()`: items that break together, searched cluster by cluster;
 - [`culpa.search`](_autosummary/culpa.search.html.md#module-culpa.search), [`culpa.split`](_autosummary/culpa.split.html.md#module-culpa.split): the two searches, usable directly.
 
 ### Modules
@@ -136,6 +138,7 @@ splitting, near the information bound) followed by conflict shrinking
 | [`base`](_autosummary/culpa.base.html.md#module-culpa.base)                                           | The vocabulary: items, sets of items, verdicts, and what an oracle returns.                          |
 |-------------------------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------|
 | [`batching`](_autosummary/culpa.batching.html.md#module-culpa.batching)                                   | How many changes to search together, given how often integration fails.                              |
+| [`clusters`](_autosummary/culpa.clusters.html.md#module-culpa.clusters)                                   | Items that break together: find the broken clusters first, then look inside them.                    |
 | [`cost`](_autosummary/culpa.cost.html.md#module-culpa.cost)                                           | What an evaluation costs — per validation tier, and per change.                                      |
 | [`evidence`](_autosummary/culpa.evidence.html.md#module-culpa.evidence)                                   | What a search that stopped early may still claim about each item.                                    |
 | [`localize`](_autosummary/culpa.localize.html.md#culpa.localize)(items, evaluate, \*[, strategy, p, ...]) | Test all `items` together; when that fails, find the culprits and interactions.                      |
@@ -388,6 +391,105 @@ so a stack longer than `size` makes one larger batch.
 
 * **Return type:**
   [`List`](https://docs.python.org/3/library/typing.html#typing.List)[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]
+
+
+# _autosummary/culpa.clusters.html.md
+
+# culpa.clusters
+
+Items that break together: find the broken clusters first, then look inside them.
+
+Real breakage is correlated: the modules of one package share a dependency, the flags of
+one feature share its bug. When items come in **clusters** and one broken member makes
+its siblings likely to be broken too, treating every item alike wastes runs twice: pools
+that mix clusters fail more often, and after a culprit is found its siblings are pooled
+as if they were as healthy as everything else.
+
+[`split_clusters()`](_autosummary/culpa.clusters.html.md#culpa.clusters.split_clusters) searches at two levels, with the same splitting at each:
+
+1. the clusters are the items: whole clusters are pooled, and a cluster that fails is
+   found as a culprit would be. A cluster that passes is cleared in one run, or less;
+2. inside each cluster that failed, the members are split with a rate estimated from
+   that cluster alone, which starts high.
+
+The clusters must mean something: groups drawn at random cost up to about a quarter more
+runs than no groups at all.
+
+```pycon
+>>> from culpa.base import as_oracle
+>>> packages = [[f'{name}{i}' for i in range(8)] for name in 'abcdefgh']
+>>> broken = {f'c{i}' for i in range(6)}          # most of one package
+>>> items = [item for package in packages for item in package]
+>>> found = split_clusters(items, as_oracle(lambda s: not broken & s), clusters=packages)
+>>> set(found.culprits) == broken, len(items), found.runs
+(True, 64, 15)
+```
+
+### Functions
+
+| [`cluster_groups`](_autosummary/culpa.clusters.html.md#culpa.clusters.cluster_groups)(items, clusters)               | `items` as groups: one per cluster, and one for each item in no cluster.                                                                   |
+|------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------|
+| [`split_clusters`](_autosummary/culpa.clusters.html.md#culpa.clusters.split_clusters)(items, evaluate, \*, clusters) | [`culpa.split.split_culprits()`](_autosummary/culpa.split.html.md#culpa.split.split_culprits) for items that break in clusters. |
+
+### culpa.clusters.cluster_groups(items, clusters)
+
+`items` as groups: one per cluster, and one for each item in no cluster.
+
+Members that are not in `items` are ignored. An item belongs to one cluster:
+
+```pycon
+>>> cluster_groups('abcd', ['ca', 'z'])
+[['a', 'c'], ['b'], ['d']]
+>>> cluster_groups('abc', ['ab', 'bc'])
+Traceback (most recent call last):
+...
+ValueError: 'b' is in two clusters: an item belongs to one at most.
+>>> cluster_groups('ab', {'a': 'first', 'b': 'first'})
+Traceback (most recent call last):
+...
+TypeError: clusters is groups of items, such as [['a', 'b'], ['c']], not a mapping.
+>>> cluster_groups(['net.a', 'ui.c'], ['net.a', 'ui.c'])
+Traceback (most recent call last):
+...
+TypeError: clusters is groups of items, such as [['a', 'b'], ['c']], but 'net.a' is an item.
+```
+
+* **Return type:**
+  [`List`](https://docs.python.org/3/library/typing.html#typing.List)[[`List`](https://docs.python.org/3/library/typing.html#typing.List)[[`Hashable`](https://docs.python.org/3/library/typing.html#typing.Hashable)]]
+
+### culpa.clusters.split_clusters(items, evaluate, `*`, clusters, p=None, pool_size=None, risk=None, background=frozenset({}), confirm_singles=True, confirm=None, max_runs=None, max_seconds=None, on_event=None)
+
+[`culpa.split.split_culprits()`](_autosummary/culpa.split.html.md#culpa.split.split_culprits) for items that break in clusters.
+
+* **Parameters:**
+  * **clusters** ([`Iterable`](https://docs.python.org/3/library/typing.html#typing.Iterable)[[`Iterable`](https://docs.python.org/3/library/typing.html#typing.Iterable)[[`Hashable`](https://docs.python.org/3/library/typing.html#typing.Hashable)]]) – Groups of items that tend to break together (the modules of a package,
+    the flags of a feature), such as [`culpa.search.independent_components()`](_autosummary/culpa.search.html.md#culpa.search.independent_components)
+    returns. Items in no group stand alone.
+  * **p** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`float`](https://docs.python.org/3/builtins/functions.html#float)]) – How *clusters* are pooled. A cluster counts as one item, as likely
+    to be broken as any item is (its members break together, or nearly): when
+    they do not, `p` is much too low for a cluster (up to half as many runs
+    again), and leaving it out is cheaper.
+    Inside a failing cluster the rate is always estimated.
+  * **pool_size** ([`Union`](https://docs.python.org/3/library/typing.html#typing.Union)[[`None`](https://docs.python.org/3/builtins/constants.html#None), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`PoolState`](_autosummary/culpa.pooling.html.md#culpa.pooling.PoolState)], [`int`](https://docs.python.org/3/builtins/functions.html#int)]]) – How *clusters* are pooled. A cluster counts as one item, as likely
+    to be broken as any item is (its members break together, or nearly): when
+    they do not, `p` is much too low for a cluster (up to half as many runs
+    again), and leaving it out is cheaper.
+    Inside a failing cluster the rate is always estimated.
+  * **risk** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Mapping`](https://docs.python.org/3/library/typing.html#typing.Mapping)[[`Hashable`](https://docs.python.org/3/library/typing.html#typing.Hashable), [`float`](https://docs.python.org/3/builtins/functions.html#float)]]) – As in `split_culprits`; a cluster is as risky as its riskiest member.
+* **Return type:**
+  [`Split`](_autosummary/culpa.split.html.md#culpa.split.Split)
+
+The other arguments, and the answer, are those of `split_culprits`. A failing
+cluster none of whose members fails alone is reported as unexplained, and so is one
+a budget left no run to search:
+
+```pycon
+>>> from culpa.base import as_oracle
+>>> pair = {'a', 'b'}
+>>> s = split_clusters('abcdef', as_oracle(lambda x: not pair <= x), clusters=['abc'])
+>>> s.culprits, [set_key(u) for u in s.unexplained]
+([], [('a', 'b', 'c')])
+```
 
 
 # _autosummary/culpa.cost.html.md
@@ -839,7 +941,7 @@ Alias for field number 3
 
 # culpa.localize
 
-### culpa.localize(items, evaluate, \*, strategy='split', p=None, pool_size=None, risk=None, shrink=<function quickxplain>, known_culprits=(), known_conflicts=(), depends_on=None, weight=None, confirm=None, all_conflicts=False, max_runs=None, max_seconds=None, use_cache=True, on_event=None)
+### culpa.localize(items, evaluate, \*, strategy='split', p=None, pool_size=None, risk=None, clusters=None, shrink=<function quickxplain>, known_culprits=(), known_conflicts=(), depends_on=None, weight=None, confirm=None, all_conflicts=False, max_runs=None, max_seconds=None, use_cache=True, on_event=None)
 
 Test all `items` together; when that fails, find the culprits and interactions.
 
@@ -860,6 +962,11 @@ Test all `items` together; when that fails, find the culprits and interactions.
     tries the riskiest first. A per-unit failure history fits as is; scores
     of another scale (a fault-localisation score, lines of code) must be
     calibrated first: [`culpa.spectrum.Spectrum.as_risk()`](_autosummary/culpa.spectrum.html.md#culpa.spectrum.Spectrum.as_risk).
+  * **clusters** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Iterable`](https://docs.python.org/3/library/typing.html#typing.Iterable)[[`Iterable`](https://docs.python.org/3/library/typing.html#typing.Iterable)[[`Hashable`](https://docs.python.org/3/library/typing.html#typing.Hashable)]]]) – Groups of items that tend to break together (the modules of a package,
+    the flags of a feature): `'split'` looks for the failing groups first,
+    then inside each. Items in no group stand alone. Not used by the
+    `'conflicts'` search, nor with `depends_on`. With loose groups leave
+    `p` out; see [`culpa.clusters`](_autosummary/culpa.clusters.html.md#module-culpa.clusters).
   * **shrink** ([`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[`...`](https://docs.python.org/3/builtins/constants.html#Ellipsis), [`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]) – How a failing set is shrunk to one minimal failing set:
     [`culpa.search.quickxplain()`](_autosummary/culpa.search.html.md#culpa.search.quickxplain) (default), `halve_first` (generalised
     binary splitting, as merge queues bisect), `shrink_linear` (one at a time).
@@ -1891,11 +1998,15 @@ look like yours before you spend real runs.
 | [`World`](_autosummary/culpa.sim.html.md#culpa.sim.World)(items[, culprits, interactions, ...])   | The truth about which items break, alone or together.   |
 |------------------------------------------------------------------------------------------------|---------------------------------------------------------|
 
-### *class* culpa.sim.World(items, culprits=frozenset({}), interactions=list(), false_pass=0.0, false_fail=0.0, seed=None, runs=0)
+### *class* culpa.sim.World(items, culprits=frozenset({}), interactions=list(), false_pass=0.0, false_fail=0.0, seed=None, runs=0, clusters=list())
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 The truth about which items break, alone or together.
+
+#### clusters *: [List](https://docs.python.org/3/library/typing.html#typing.List)[[frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]*
+
+Groups of items that tend to break together (`World.random(cluster_size=)`).
 
 #### false_fail *: [float](https://docs.python.org/3/builtins/functions.html#float)* *= 0.0*
 
@@ -1912,13 +2023,24 @@ One run: the truth, flipped by the noise rates. Counts `runs`.
 * **Return type:**
   [`Outcome`](_autosummary/culpa.base.html.md#culpa.base.Outcome)
 
-#### *classmethod* random(n, p, `*`, pair_rate=0.0, false_pass=0.0, false_fail=0.0, seed=None)
+#### *classmethod* random(n, p, `*`, pair_rate=0.0, cluster_size=1, together=1.0, false_pass=0.0, false_fail=0.0, seed=None)
 
 `n` items, each broken alone with probability `p`.
 
 `pair_rate` is the probability that a given pair of otherwise healthy
 items breaks only together (interaction density: about
 `pair_rate * n * (n - 1) / 2` interactions expected).
+
+With `cluster_size` above 1, items break in clusters of that size, made of
+items drawn at random: a cluster is hit with probability `p / together`, and
+each member of a hit cluster is broken with probability `together`. So `p`
+stays the share of broken items, and `World.clusters` holds the truth.
+
+```pycon
+>>> w = World.random(40, p=0.1, cluster_size=8, together=0.8, seed=9)
+>>> [len(w.culprits & cluster) for cluster in w.clusters]
+[0, 0, 4, 0, 5]
+```
 
 * **Return type:**
   [`World`](_autosummary/culpa.sim.html.md#culpa.sim.World)
@@ -2224,16 +2346,18 @@ A culprit next to an interaction is still found:
 
 # About this build
 
-This documentation was built on **2026-12-22 01:11 UTC** from commit 5697f03 on branch main, for **culpa 0.0.4** (from pyproject.toml).
+This documentation was built on **2026-12-22 01:19 UTC** from commit 0d8956b on branch main, for **culpa 0.0.5** (from pyproject.toml).
 
-#### NOTE
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+#### WARNING
+The documentation and the package may be misaligned:
+
+- The documented version (0.0.5) is behind the latest release on PyPI (0.0.6): `pip install culpa` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 5697f030a4340eb27399527579fbfdfc569a9654 |
+| Commit              | 0d8956b2b9a44f487642e844c4ae2492fd3aefb3 |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -2244,9 +2368,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | i2mint/culpa                                                                  |
-| Run          | 50942015509                                                                   |
+| Run          | 50943214798                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | 5697f030a4340eb27399527579fbfdfc569a9654 (in the history of the built commit) |
+| Event commit | 0d8956b2b9a44f487642e844c4ae2492fd3aefb3 (in the history of the built commit) |
 
 ## Tools
 
@@ -2271,13 +2395,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.0.4, the same as the documented version.
+Latest release: 0.0.6, newer than the documented version (0.0.5).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/culpa && cd culpa
-git checkout 5697f030a4340eb27399527579fbfdfc569a9654
+git checkout 0d8956b2b9a44f487642e844c4ae2492fd3aefb3
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

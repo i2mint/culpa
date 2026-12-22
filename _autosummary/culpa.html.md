@@ -22,6 +22,7 @@ splitting, near the information bound) followed by conflict shrinking
 - `read_spectrum()`: one run of many scenarios read as many tests (coverage);
 - [`culpa.sim`](culpa.sim.html.md#module-culpa.sim): simulated worlds to price a strategy before spending real runs;
 - [`culpa.pooling`](culpa.pooling.html.md#module-culpa.pooling): how big the next pool is, when nobody knows how much is broken;
+- `split_clusters()`: items that break together, searched cluster by cluster;
 - [`culpa.search`](culpa.search.html.md#module-culpa.search), [`culpa.split`](culpa.split.html.md#module-culpa.split): the two searches, usable directly.
 
 ### Modules
@@ -29,6 +30,7 @@ splitting, near the information bound) followed by conflict shrinking
 | [`base`](culpa.base.html.md#module-culpa.base)                                           | The vocabulary: items, sets of items, verdicts, and what an oracle returns.                          |
 |-------------------------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------|
 | [`batching`](culpa.batching.html.md#module-culpa.batching)                                   | How many changes to search together, given how often integration fails.                              |
+| [`clusters`](culpa.clusters.html.md#module-culpa.clusters)                                   | Items that break together: find the broken clusters first, then look inside them.                    |
 | [`cost`](culpa.cost.html.md#module-culpa.cost)                                           | What an evaluation costs — per validation tier, and per change.                                      |
 | [`evidence`](culpa.evidence.html.md#module-culpa.evidence)                                   | What a search that stopped early may still claim about each item.                                    |
 | [`localize`](culpa.localize.html.md#culpa.localize)(items, evaluate, \*[, strategy, p, ...]) | Test all `items` together; when that fails, find the culprits and interactions.                      |

@@ -25,11 +25,15 @@ look like yours before you spend real runs.
 | [`World`](#culpa.sim.World)(items[, culprits, interactions, ...])   | The truth about which items break, alone or together.   |
 |------------------------------------------------------------------------------------------------|---------------------------------------------------------|
 
-### *class* culpa.sim.World(items, culprits=frozenset({}), interactions=list(), false_pass=0.0, false_fail=0.0, seed=None, runs=0)
+### *class* culpa.sim.World(items, culprits=frozenset({}), interactions=list(), false_pass=0.0, false_fail=0.0, seed=None, runs=0, clusters=list())
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 The truth about which items break, alone or together.
+
+#### clusters *: [List](https://docs.python.org/3/library/typing.html#typing.List)[[frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]*
+
+Groups of items that tend to break together (`World.random(cluster_size=)`).
 
 #### false_fail *: [float](https://docs.python.org/3/builtins/functions.html#float)* *= 0.0*
 
@@ -46,13 +50,24 @@ One run: the truth, flipped by the noise rates. Counts `runs`.
 * **Return type:**
   [`Outcome`](culpa.base.html.md#culpa.base.Outcome)
 
-#### *classmethod* random(n, p, `*`, pair_rate=0.0, false_pass=0.0, false_fail=0.0, seed=None)
+#### *classmethod* random(n, p, `*`, pair_rate=0.0, cluster_size=1, together=1.0, false_pass=0.0, false_fail=0.0, seed=None)
 
 `n` items, each broken alone with probability `p`.
 
 `pair_rate` is the probability that a given pair of otherwise healthy
 items breaks only together (interaction density: about
 `pair_rate * n * (n - 1) / 2` interactions expected).
+
+With `cluster_size` above 1, items break in clusters of that size, made of
+items drawn at random: a cluster is hit with probability `p / together`, and
+each member of a hit cluster is broken with probability `together`. So `p`
+stays the share of broken items, and `World.clusters` holds the truth.
+
+```pycon
+>>> w = World.random(40, p=0.1, cluster_size=8, together=0.8, seed=9)
+>>> [len(w.culprits & cluster) for cluster in w.clusters]
+[0, 0, 4, 0, 5]
+```
 
 * **Return type:**
   [`World`](#culpa.sim.World)

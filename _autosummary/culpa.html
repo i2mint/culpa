@@ -86,6 +86,7 @@
 <li class="toctree-l2 current" x-data="{ expanded: $el.classList.contains('current') ? true : false }"><a :class="{ 'expanded' : expanded }" @click="expanded = !expanded" class="current reference internal expandable" href="#">culpa<button @click.prevent.stop="expanded = !expanded" type="button" x-cloak=""><span class="sr-only"></span><svg fill="currentColor" height="18px" stroke="none" viewbox="0 0 24 24" width="18px" xmlns="http://www.w3.org/2000/svg"><path d="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"></path></svg></button></a><ul x-cloak="" x-show="expanded">
 <li class="toctree-l3"><a class="reference internal" href="culpa.base.html">culpa.base</a></li>
 <li class="toctree-l3"><a class="reference internal" href="culpa.batching.html">culpa.batching</a></li>
+<li class="toctree-l3"><a class="reference internal" href="culpa.clusters.html">culpa.clusters</a></li>
 <li class="toctree-l3"><a class="reference internal" href="culpa.cost.html">culpa.cost</a></li>
 <li class="toctree-l3"><a class="reference internal" href="culpa.evidence.html">culpa.evidence</a></li>
 <li class="toctree-l3"><a class="reference internal" href="culpa.localize.html">culpa.localize</a></li>
@@ -146,6 +147,7 @@ splitting, near the information bound) followed by conflict shrinking
 <li><p><code class="xref py py-func docutils literal notranslate"><span class="pre">read_spectrum()</span></code>: one run of many scenarios read as many tests (coverage);</p></li>
 <li><p><a class="reference internal" href="culpa.sim.html#module-culpa.sim" title="culpa.sim"><code class="xref py py-mod docutils literal notranslate"><span class="pre">culpa.sim</span></code></a>: simulated worlds to price a strategy before spending real runs;</p></li>
 <li><p><a class="reference internal" href="culpa.pooling.html#module-culpa.pooling" title="culpa.pooling"><code class="xref py py-mod docutils literal notranslate"><span class="pre">culpa.pooling</span></code></a>: how big the next pool is, when nobody knows how much is broken;</p></li>
+<li><p><code class="xref py py-func docutils literal notranslate"><span class="pre">split_clusters()</span></code>: items that break together, searched cluster by cluster;</p></li>
 <li><p><a class="reference internal" href="culpa.search.html#module-culpa.search" title="culpa.search"><code class="xref py py-mod docutils literal notranslate"><span class="pre">culpa.search</span></code></a>, <a class="reference internal" href="culpa.split.html#module-culpa.split" title="culpa.split"><code class="xref py py-mod docutils literal notranslate"><span class="pre">culpa.split</span></code></a>: the two searches, usable directly.</p></li>
 </ul>
 <p class="rubric">Modules</p>
@@ -157,37 +159,40 @@ splitting, near the information bound) followed by conflict shrinking
 <tr class="row-even"><td><p><a class="reference internal" href="culpa.batching.html#module-culpa.batching" title="culpa.batching"><code class="xref py py-obj docutils literal notranslate"><span class="pre">batching</span></code></a></p></td>
 <td><p>How many changes to search together, given how often integration fails.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="culpa.cost.html#module-culpa.cost" title="culpa.cost"><code class="xref py py-obj docutils literal notranslate"><span class="pre">cost</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="culpa.clusters.html#module-culpa.clusters" title="culpa.clusters"><code class="xref py py-obj docutils literal notranslate"><span class="pre">clusters</span></code></a></p></td>
+<td><p>Items that break together: find the broken clusters first, then look inside them.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="culpa.cost.html#module-culpa.cost" title="culpa.cost"><code class="xref py py-obj docutils literal notranslate"><span class="pre">cost</span></code></a></p></td>
 <td><p>What an evaluation costs — per validation tier, and per change.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="culpa.evidence.html#module-culpa.evidence" title="culpa.evidence"><code class="xref py py-obj docutils literal notranslate"><span class="pre">evidence</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="culpa.evidence.html#module-culpa.evidence" title="culpa.evidence"><code class="xref py py-obj docutils literal notranslate"><span class="pre">evidence</span></code></a></p></td>
 <td><p>What a search that stopped early may still claim about each item.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="culpa.localize.html#culpa.localize" title="culpa.localize"><code class="xref py py-obj docutils literal notranslate"><span class="pre">localize</span></code></a>(items, evaluate, *[, strategy, p, ...])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="culpa.localize.html#culpa.localize" title="culpa.localize"><code class="xref py py-obj docutils literal notranslate"><span class="pre">localize</span></code></a>(items, evaluate, *[, strategy, p, ...])</p></td>
 <td><p>Test all <code class="docutils literal notranslate"><span class="pre">items</span></code> together; when that fails, find the culprits and interactions.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="culpa.picire_backend.html#module-culpa.picire_backend" title="culpa.picire_backend"><code class="xref py py-obj docutils literal notranslate"><span class="pre">picire_backend</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="culpa.picire_backend.html#module-culpa.picire_backend" title="culpa.picire_backend"><code class="xref py py-obj docutils literal notranslate"><span class="pre">picire_backend</span></code></a></p></td>
 <td><p>An optional <code class="docutils literal notranslate"><span class="pre">shrink=</span></code> backend: delta debugging by <a class="reference external" href="https://github.com/renatahodovan/picire" rel="nofollow noopener">picire<svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a>.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="culpa.plan.html#module-culpa.plan" title="culpa.plan"><code class="xref py py-obj docutils literal notranslate"><span class="pre">plan</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="culpa.plan.html#module-culpa.plan" title="culpa.plan"><code class="xref py py-obj docutils literal notranslate"><span class="pre">plan</span></code></a></p></td>
 <td><p>How many runs a localisation will cost, and how big each increment should be.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="culpa.pooling.html#module-culpa.pooling" title="culpa.pooling"><code class="xref py py-obj docutils literal notranslate"><span class="pre">pooling</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="culpa.pooling.html#module-culpa.pooling" title="culpa.pooling"><code class="xref py py-obj docutils literal notranslate"><span class="pre">pooling</span></code></a></p></td>
 <td><p>How big the next pool should be: the strategy generalised binary splitting is given.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="culpa.prereq.html#module-culpa.prereq" title="culpa.prereq"><code class="xref py py-obj docutils literal notranslate"><span class="pre">prereq</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="culpa.prereq.html#module-culpa.prereq" title="culpa.prereq"><code class="xref py py-obj docutils literal notranslate"><span class="pre">prereq</span></code></a></p></td>
 <td><p>Stacked changes: when the candidates are not independent.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="culpa.search.html#module-culpa.search" title="culpa.search"><code class="xref py py-obj docutils literal notranslate"><span class="pre">search</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="culpa.search.html#module-culpa.search" title="culpa.search"><code class="xref py py-obj docutils literal notranslate"><span class="pre">search</span></code></a></p></td>
 <td><p>The search: from expensive yes/no evaluations to maximal good sets.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="culpa.sim.html#module-culpa.sim" title="culpa.sim"><code class="xref py py-obj docutils literal notranslate"><span class="pre">sim</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="culpa.sim.html#module-culpa.sim" title="culpa.sim"><code class="xref py py-obj docutils literal notranslate"><span class="pre">sim</span></code></a></p></td>
 <td><p>Simulated worlds: known culprits, interactions and flakes, to measure a strategy.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="culpa.spectrum.html#module-culpa.spectrum" title="culpa.spectrum"><code class="xref py py-obj docutils literal notranslate"><span class="pre">spectrum</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="culpa.spectrum.html#module-culpa.spectrum" title="culpa.spectrum"><code class="xref py py-obj docutils literal notranslate"><span class="pre">spectrum</span></code></a></p></td>
 <td><p>Read one big run of many scenarios as many tests at once.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="culpa.split.html#module-culpa.split" title="culpa.split"><code class="xref py py-obj docutils literal notranslate"><span class="pre">split</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="culpa.split.html#module-culpa.split" title="culpa.split"><code class="xref py py-obj docutils literal notranslate"><span class="pre">split</span></code></a></p></td>
 <td><p>Generalised binary splitting: find the items that fail on their own, near the bound.</p></td>
 </tr>
 </tbody>
@@ -204,7 +209,7 @@ splitting, near the information bound) followed by conflict shrinking
 </div>
 </footer>
 </div>
-<script src="../_static/documentation_options.js?v=8c5712d9"></script>
+<script src="../_static/documentation_options.js?v=282f96c0"></script>
 <script src="../_static/doctools.js?v=fd6eb6e6"></script>
 <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
