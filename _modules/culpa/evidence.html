@@ -124,6 +124,7 @@
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/culpa.plan.html">culpa.plan</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/culpa.pooling.html">culpa.pooling</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/culpa.prereq.html">culpa.prereq</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/culpa.rounds.html">culpa.rounds</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/culpa.search.html">culpa.search</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/culpa.sim.html">culpa.sim</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/culpa.spectrum.html">culpa.spectrum</a></li>
@@ -210,7 +211,7 @@
 </span><span id="line-34"><span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 </span><span id="line-35">
 </span><span id="line-36"><span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span><span class="p">,</span> <span class="n">field</span>
-</span><span id="line-37"><span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">Iterable</span><span class="p">,</span> <span class="n">List</span><span class="p">,</span> <span class="n">NamedTuple</span><span class="p">,</span> <span class="n">Optional</span><span class="p">,</span> <span class="n">Set</span>
+</span><span id="line-37"><span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">Iterable</span><span class="p">,</span> <span class="n">List</span><span class="p">,</span> <span class="n">NamedTuple</span><span class="p">,</span> <span class="n">Optional</span><span class="p">,</span> <span class="n">Sequence</span><span class="p">,</span> <span class="n">Set</span>
 </span><span id="line-38">
 </span><span id="line-39"><span class="kn">from</span><span class="w"> </span><span class="nn">culpa.base</span><span class="w"> </span><span class="kn">import</span> <span class="n">Evaluate</span><span class="p">,</span> <span class="n">Item</span><span class="p">,</span> <span class="n">ItemSet</span><span class="p">,</span> <span class="n">OutcomeLike</span><span class="p">,</span> <span class="n">Verdict</span>
 </span><span id="line-40"><span class="kn">from</span><span class="w"> </span><span class="nn">culpa.prereq</span><span class="w"> </span><span class="kn">import</span> <span class="n">Dependencies</span><span class="p">,</span> <span class="n">close_down</span><span class="p">,</span> <span class="n">close_up</span>
@@ -266,83 +267,98 @@
 </span><span id="line-83">        <span class="k">return</span> <span class="n">evaluate_and_record</span></div>
 
 </span><span id="line-84">
-</span><span id="line-85">    <span class="k">def</span><span class="w"> </span><span class="nf">_flaked</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">failure</span><span class="p">:</span> <span class="n">ItemSet</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-</span><span id="line-86"><span class="w">        </span><span class="sd">"""Did ``failure`` pass, alone or inside a larger set?"""</span>
-</span><span id="line-87">        <span class="k">return</span> <span class="nb">any</span><span class="p">(</span><span class="n">failure</span> <span class="o">&lt;=</span> <span class="n">good</span> <span class="k">for</span> <span class="n">good</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">passed</span><span class="p">)</span>
-</span><span id="line-88">
+<div class="viewcode-block" id="Evidence.recording_many">
+<a class="viewcode-back" href="../../_autosummary/culpa.evidence.html#culpa.evidence.Evidence.recording_many">[docs]</a>
+</span><span id="line-85">    <span class="k">def</span><span class="w"> </span><span class="nf">recording_many</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">evaluate_many</span><span class="p">:</span> <span class="n">Callable</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Callable</span><span class="p">:</span>
+</span><span id="line-86"><span class="w">        </span><span class="sd">""":meth:`recording`, for an oracle that answers a batch of sets."""</span>
+</span><span id="line-87">
+</span><span id="line-88">        <span class="k">def</span><span class="w"> </span><span class="nf">evaluate_and_record</span><span class="p">(</span><span class="n">subsets</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">ItemSet</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">List</span><span class="p">[</span><span class="n">OutcomeLike</span><span class="p">]:</span>
+</span><span id="line-89">            <span class="n">subsets</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">subsets</span><span class="p">)</span>
+</span><span id="line-90">            <span class="n">outcomes</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">evaluate_many</span><span class="p">(</span><span class="n">subsets</span><span class="p">))</span>
+</span><span id="line-91">            <span class="k">for</span> <span class="n">subset</span><span class="p">,</span> <span class="n">outcome</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">subsets</span><span class="p">,</span> <span class="n">outcomes</span><span class="p">):</span>
+</span><span id="line-92">                <span class="bp">self</span><span class="o">.</span><span class="n">recording</span><span class="p">(</span><span class="k">lambda</span> <span class="n">_</span><span class="p">:</span> <span class="n">outcome</span><span class="p">)(</span><span class="n">subset</span><span class="p">)</span>
+</span><span id="line-93">            <span class="k">return</span> <span class="n">outcomes</span>
+</span><span id="line-94">
+</span><span id="line-95">        <span class="k">return</span> <span class="n">evaluate_and_record</span></div>
+
+</span><span id="line-96">
+</span><span id="line-97">    <span class="k">def</span><span class="w"> </span><span class="nf">_flaked</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">failure</span><span class="p">:</span> <span class="n">ItemSet</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+</span><span id="line-98"><span class="w">        </span><span class="sd">"""Did ``failure`` pass, alone or inside a larger set?"""</span>
+</span><span id="line-99">        <span class="k">return</span> <span class="nb">any</span><span class="p">(</span><span class="n">failure</span> <span class="o">&lt;=</span> <span class="n">good</span> <span class="k">for</span> <span class="n">good</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">passed</span><span class="p">)</span>
+</span><span id="line-100">
 <div class="viewcode-block" id="Evidence.believed">
 <a class="viewcode-back" href="../../_autosummary/culpa.evidence.html#culpa.evidence.Evidence.believed">[docs]</a>
-</span><span id="line-89">    <span class="k">def</span><span class="w"> </span><span class="nf">believed</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">conflicts</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">ItemSet</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">List</span><span class="p">[</span><span class="n">ItemSet</span><span class="p">]:</span>
-</span><span id="line-90"><span class="w">        </span><span class="sd">"""The minimal ones of ``conflicts``, without those that passed when run again.</span>
-</span><span id="line-91">
-</span><span id="line-92"><span class="sd">        &gt;&gt;&gt; evidence = Evidence(passed={frozenset('cd')})</span>
-</span><span id="line-93"><span class="sd">        &gt;&gt;&gt; [sorted(c) for c in evidence.believed(map(frozenset, ['a', 'ab', 'cd']))]</span>
-</span><span id="line-94"><span class="sd">        [['a']]</span>
-</span><span id="line-95"><span class="sd">        """</span>
-</span><span id="line-96">        <span class="k">return</span> <span class="n">_minimal</span><span class="p">(</span><span class="n">c</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="nb">map</span><span class="p">(</span><span class="nb">frozenset</span><span class="p">,</span> <span class="n">conflicts</span><span class="p">)</span> <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">_flaked</span><span class="p">(</span><span class="n">c</span><span class="p">))</span></div>
+</span><span id="line-101">    <span class="k">def</span><span class="w"> </span><span class="nf">believed</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">conflicts</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">ItemSet</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">List</span><span class="p">[</span><span class="n">ItemSet</span><span class="p">]:</span>
+</span><span id="line-102"><span class="w">        </span><span class="sd">"""The minimal ones of ``conflicts``, without those that passed when run again.</span>
+</span><span id="line-103">
+</span><span id="line-104"><span class="sd">        &gt;&gt;&gt; evidence = Evidence(passed={frozenset('cd')})</span>
+</span><span id="line-105"><span class="sd">        &gt;&gt;&gt; [sorted(c) for c in evidence.believed(map(frozenset, ['a', 'ab', 'cd']))]</span>
+</span><span id="line-106"><span class="sd">        [['a']]</span>
+</span><span id="line-107"><span class="sd">        """</span>
+</span><span id="line-108">        <span class="k">return</span> <span class="n">_minimal</span><span class="p">(</span><span class="n">c</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="nb">map</span><span class="p">(</span><span class="nb">frozenset</span><span class="p">,</span> <span class="n">conflicts</span><span class="p">)</span> <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">_flaked</span><span class="p">(</span><span class="n">c</span><span class="p">))</span></div>
 
-</span><span id="line-97">
+</span><span id="line-109">
 <div class="viewcode-block" id="Evidence.sort_items">
 <a class="viewcode-back" href="../../_autosummary/culpa.evidence.html#culpa.evidence.Evidence.sort_items">[docs]</a>
-</span><span id="line-98">    <span class="k">def</span><span class="w"> </span><span class="nf">sort_items</span><span class="p">(</span>
-</span><span id="line-99">        <span class="bp">self</span><span class="p">,</span>
-</span><span id="line-100">        <span class="n">items</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">Item</span><span class="p">],</span>
-</span><span id="line-101">        <span class="o">*</span><span class="p">,</span>
-</span><span id="line-102">        <span class="n">conflicts</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">ItemSet</span><span class="p">]</span> <span class="o">=</span> <span class="p">(),</span>
-</span><span id="line-103">        <span class="n">parents</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Dependencies</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-104">        <span class="n">preference</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Callable</span><span class="p">[[</span><span class="n">ItemSet</span><span class="p">],</span> <span class="nb">object</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span id="line-105">    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Verdicts</span><span class="p">:</span>
-</span><span id="line-106"><span class="w">        </span><span class="sd">"""The :class:`Verdicts` the runs so far allow.</span>
-</span><span id="line-107">
-</span><span id="line-108"><span class="sd">        Args:</span>
-</span><span id="line-109"><span class="sd">            items: Every item in play.</span>
-</span><span id="line-110"><span class="sd">            conflicts: Sets known to fail, by the search or beforehand.</span>
-</span><span id="line-111"><span class="sd">            parents: ``item -&gt; the item it needs``: an item goes with what it needs.</span>
-</span><span id="line-112"><span class="sd">            preference: Sort key of the passing sets, best first, to choose the kept one</span>
-</span><span id="line-113"><span class="sd">                (default: the largest).</span>
-</span><span id="line-114">
-</span><span id="line-115"><span class="sd">        Neither side of an interaction is dropped until the other one is kept:</span>
-</span><span id="line-116">
-</span><span id="line-117"><span class="sd">        &gt;&gt;&gt; pair = frozenset('ab')</span>
-</span><span id="line-118"><span class="sd">        &gt;&gt;&gt; Evidence().sort_items('ab', conflicts=[pair]).undecided == pair</span>
-</span><span id="line-119"><span class="sd">        True</span>
-</span><span id="line-120"><span class="sd">        &gt;&gt;&gt; verdicts = Evidence(passed={frozenset('a')}).sort_items('ab', conflicts=[pair])</span>
-</span><span id="line-121"><span class="sd">        &gt;&gt;&gt; sorted(verdicts.kept), sorted(verdicts.dropped)</span>
-</span><span id="line-122"><span class="sd">        (['a'], ['b'])</span>
-</span><span id="line-123"><span class="sd">        """</span>
-</span><span id="line-124">        <span class="n">items</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span><span class="n">items</span><span class="p">)</span>
-</span><span id="line-125">        <span class="n">parents</span> <span class="o">=</span> <span class="n">parents</span> <span class="ow">or</span> <span class="p">{}</span>
+</span><span id="line-110">    <span class="k">def</span><span class="w"> </span><span class="nf">sort_items</span><span class="p">(</span>
+</span><span id="line-111">        <span class="bp">self</span><span class="p">,</span>
+</span><span id="line-112">        <span class="n">items</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">Item</span><span class="p">],</span>
+</span><span id="line-113">        <span class="o">*</span><span class="p">,</span>
+</span><span id="line-114">        <span class="n">conflicts</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">ItemSet</span><span class="p">]</span> <span class="o">=</span> <span class="p">(),</span>
+</span><span id="line-115">        <span class="n">parents</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Dependencies</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-116">        <span class="n">preference</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Callable</span><span class="p">[[</span><span class="n">ItemSet</span><span class="p">],</span> <span class="nb">object</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-117">    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Verdicts</span><span class="p">:</span>
+</span><span id="line-118"><span class="w">        </span><span class="sd">"""The :class:`Verdicts` the runs so far allow.</span>
+</span><span id="line-119">
+</span><span id="line-120"><span class="sd">        Args:</span>
+</span><span id="line-121"><span class="sd">            items: Every item in play.</span>
+</span><span id="line-122"><span class="sd">            conflicts: Sets known to fail, by the search or beforehand.</span>
+</span><span id="line-123"><span class="sd">            parents: ``item -&gt; the item it needs``: an item goes with what it needs.</span>
+</span><span id="line-124"><span class="sd">            preference: Sort key of the passing sets, best first, to choose the kept one</span>
+</span><span id="line-125"><span class="sd">                (default: the largest).</span>
 </span><span id="line-126">
-</span><span id="line-127">        <span class="k">def</span><span class="w"> </span><span class="nf">drop_order</span><span class="p">(</span><span class="n">good</span><span class="p">:</span> <span class="n">ItemSet</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">:</span>
-</span><span id="line-128">            <span class="k">return</span> <span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">items</span> <span class="o">-</span> <span class="n">good</span><span class="p">),</span> <span class="nb">tuple</span><span class="p">(</span><span class="nb">sorted</span><span class="p">(</span><span class="nb">map</span><span class="p">(</span><span class="nb">str</span><span class="p">,</span> <span class="n">items</span> <span class="o">-</span> <span class="n">good</span><span class="p">))))</span>
-</span><span id="line-129">
-</span><span id="line-130">        <span class="n">goods</span> <span class="o">=</span> <span class="p">[</span><span class="n">good</span> <span class="o">&amp;</span> <span class="n">items</span> <span class="k">for</span> <span class="n">good</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">passed</span><span class="p">]</span>
-</span><span id="line-131">        <span class="n">kept</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="n">goods</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="n">preference</span> <span class="ow">or</span> <span class="n">drop_order</span><span class="p">,</span> <span class="n">default</span><span class="o">=</span><span class="nb">frozenset</span><span class="p">())</span>
-</span><span id="line-132">
-</span><span id="line-133">        <span class="n">known</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">believed</span><span class="p">(</span><span class="n">conflicts</span><span class="p">)</span>
-</span><span id="line-134">        <span class="n">missing</span> <span class="o">=</span> <span class="p">[</span><span class="n">conflict</span> <span class="o">-</span> <span class="n">kept</span> <span class="k">for</span> <span class="n">conflict</span> <span class="ow">in</span> <span class="n">known</span><span class="p">]</span>
-</span><span id="line-135">        <span class="n">dropped</span> <span class="o">=</span> <span class="p">{</span>
-</span><span id="line-136">            <span class="n">item</span>
-</span><span id="line-137">            <span class="k">for</span> <span class="n">item</span> <span class="ow">in</span> <span class="p">(</span><span class="n">items</span> <span class="o">-</span> <span class="n">kept</span> <span class="k">if</span> <span class="n">missing</span> <span class="k">else</span> <span class="p">())</span>
-</span><span id="line-138">            <span class="k">if</span> <span class="nb">any</span><span class="p">(</span><span class="n">rest</span> <span class="o">&lt;=</span> <span class="n">close_down</span><span class="p">({</span><span class="n">item</span><span class="p">},</span> <span class="n">parents</span><span class="p">)</span> <span class="k">for</span> <span class="n">rest</span> <span class="ow">in</span> <span class="n">missing</span><span class="p">)</span>
-</span><span id="line-139">        <span class="p">}</span>
-</span><span id="line-140">
-</span><span id="line-141">        <span class="n">unseen</span> <span class="o">=</span> <span class="n">items</span><span class="o">.</span><span class="n">difference</span><span class="p">(</span><span class="n">dropped</span><span class="p">,</span> <span class="o">*</span><span class="bp">self</span><span class="o">.</span><span class="n">passed</span><span class="p">)</span>
-</span><span id="line-142">        <span class="n">undecided</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="n">unseen</span><span class="p">)</span>
-</span><span id="line-143">        <span class="n">unflaked</span> <span class="o">=</span> <span class="p">(</span><span class="n">f</span> <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">failed</span> <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">_flaked</span><span class="p">(</span><span class="n">f</span><span class="p">))</span>
-</span><span id="line-144">        <span class="k">for</span> <span class="n">failure</span> <span class="ow">in</span> <span class="n">_minimal</span><span class="p">([</span><span class="o">*</span><span class="n">known</span><span class="p">,</span> <span class="o">*</span><span class="n">unflaked</span><span class="p">]):</span>
-</span><span id="line-145">            <span class="c1"># A failure holding an unseen item may be that item's doing. One whose members</span>
-</span><span id="line-146">            <span class="c1"># all passed elsewhere is an interaction still to find: suspect them all.</span>
-</span><span id="line-147">            <span class="k">if</span> <span class="ow">not</span> <span class="n">failure</span> <span class="o">&amp;</span> <span class="n">unseen</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">failure</span> <span class="o">&amp;</span> <span class="n">dropped</span><span class="p">:</span>
-</span><span id="line-148">                <span class="n">undecided</span> <span class="o">|=</span> <span class="n">failure</span>
-</span><span id="line-149">        <span class="n">settled</span> <span class="o">=</span> <span class="n">kept</span> <span class="o">|</span> <span class="n">dropped</span>
-</span><span id="line-150">        <span class="n">undecided</span> <span class="o">=</span> <span class="n">close_up</span><span class="p">((</span><span class="n">undecided</span> <span class="o">&amp;</span> <span class="n">items</span><span class="p">)</span> <span class="o">-</span> <span class="n">settled</span><span class="p">,</span> <span class="n">parents</span><span class="p">)</span> <span class="o">&amp;</span> <span class="p">(</span><span class="n">items</span> <span class="o">-</span> <span class="n">settled</span><span class="p">)</span>
-</span><span id="line-151">        <span class="k">return</span> <span class="n">Verdicts</span><span class="p">(</span>
-</span><span id="line-152">            <span class="n">kept</span><span class="o">=</span><span class="n">kept</span><span class="p">,</span>
-</span><span id="line-153">            <span class="n">dropped</span><span class="o">=</span><span class="nb">frozenset</span><span class="p">(</span><span class="n">dropped</span><span class="p">),</span>
-</span><span id="line-154">            <span class="n">cleared</span><span class="o">=</span><span class="n">items</span> <span class="o">-</span> <span class="n">settled</span> <span class="o">-</span> <span class="n">undecided</span><span class="p">,</span>
-</span><span id="line-155">            <span class="n">undecided</span><span class="o">=</span><span class="n">undecided</span><span class="p">,</span>
-</span><span id="line-156">        <span class="p">)</span></div>
+</span><span id="line-127"><span class="sd">        Neither side of an interaction is dropped until the other one is kept:</span>
+</span><span id="line-128">
+</span><span id="line-129"><span class="sd">        &gt;&gt;&gt; pair = frozenset('ab')</span>
+</span><span id="line-130"><span class="sd">        &gt;&gt;&gt; Evidence().sort_items('ab', conflicts=[pair]).undecided == pair</span>
+</span><span id="line-131"><span class="sd">        True</span>
+</span><span id="line-132"><span class="sd">        &gt;&gt;&gt; verdicts = Evidence(passed={frozenset('a')}).sort_items('ab', conflicts=[pair])</span>
+</span><span id="line-133"><span class="sd">        &gt;&gt;&gt; sorted(verdicts.kept), sorted(verdicts.dropped)</span>
+</span><span id="line-134"><span class="sd">        (['a'], ['b'])</span>
+</span><span id="line-135"><span class="sd">        """</span>
+</span><span id="line-136">        <span class="n">items</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span><span class="n">items</span><span class="p">)</span>
+</span><span id="line-137">        <span class="n">parents</span> <span class="o">=</span> <span class="n">parents</span> <span class="ow">or</span> <span class="p">{}</span>
+</span><span id="line-138">
+</span><span id="line-139">        <span class="k">def</span><span class="w"> </span><span class="nf">drop_order</span><span class="p">(</span><span class="n">good</span><span class="p">:</span> <span class="n">ItemSet</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">:</span>
+</span><span id="line-140">            <span class="k">return</span> <span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">items</span> <span class="o">-</span> <span class="n">good</span><span class="p">),</span> <span class="nb">tuple</span><span class="p">(</span><span class="nb">sorted</span><span class="p">(</span><span class="nb">map</span><span class="p">(</span><span class="nb">str</span><span class="p">,</span> <span class="n">items</span> <span class="o">-</span> <span class="n">good</span><span class="p">))))</span>
+</span><span id="line-141">
+</span><span id="line-142">        <span class="n">goods</span> <span class="o">=</span> <span class="p">[</span><span class="n">good</span> <span class="o">&amp;</span> <span class="n">items</span> <span class="k">for</span> <span class="n">good</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">passed</span><span class="p">]</span>
+</span><span id="line-143">        <span class="n">kept</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="n">goods</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="n">preference</span> <span class="ow">or</span> <span class="n">drop_order</span><span class="p">,</span> <span class="n">default</span><span class="o">=</span><span class="nb">frozenset</span><span class="p">())</span>
+</span><span id="line-144">
+</span><span id="line-145">        <span class="n">known</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">believed</span><span class="p">(</span><span class="n">conflicts</span><span class="p">)</span>
+</span><span id="line-146">        <span class="n">missing</span> <span class="o">=</span> <span class="p">[</span><span class="n">conflict</span> <span class="o">-</span> <span class="n">kept</span> <span class="k">for</span> <span class="n">conflict</span> <span class="ow">in</span> <span class="n">known</span><span class="p">]</span>
+</span><span id="line-147">        <span class="n">dropped</span> <span class="o">=</span> <span class="p">{</span>
+</span><span id="line-148">            <span class="n">item</span>
+</span><span id="line-149">            <span class="k">for</span> <span class="n">item</span> <span class="ow">in</span> <span class="p">(</span><span class="n">items</span> <span class="o">-</span> <span class="n">kept</span> <span class="k">if</span> <span class="n">missing</span> <span class="k">else</span> <span class="p">())</span>
+</span><span id="line-150">            <span class="k">if</span> <span class="nb">any</span><span class="p">(</span><span class="n">rest</span> <span class="o">&lt;=</span> <span class="n">close_down</span><span class="p">({</span><span class="n">item</span><span class="p">},</span> <span class="n">parents</span><span class="p">)</span> <span class="k">for</span> <span class="n">rest</span> <span class="ow">in</span> <span class="n">missing</span><span class="p">)</span>
+</span><span id="line-151">        <span class="p">}</span>
+</span><span id="line-152">
+</span><span id="line-153">        <span class="n">unseen</span> <span class="o">=</span> <span class="n">items</span><span class="o">.</span><span class="n">difference</span><span class="p">(</span><span class="n">dropped</span><span class="p">,</span> <span class="o">*</span><span class="bp">self</span><span class="o">.</span><span class="n">passed</span><span class="p">)</span>
+</span><span id="line-154">        <span class="n">undecided</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="n">unseen</span><span class="p">)</span>
+</span><span id="line-155">        <span class="n">unflaked</span> <span class="o">=</span> <span class="p">(</span><span class="n">f</span> <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">failed</span> <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">_flaked</span><span class="p">(</span><span class="n">f</span><span class="p">))</span>
+</span><span id="line-156">        <span class="k">for</span> <span class="n">failure</span> <span class="ow">in</span> <span class="n">_minimal</span><span class="p">([</span><span class="o">*</span><span class="n">known</span><span class="p">,</span> <span class="o">*</span><span class="n">unflaked</span><span class="p">]):</span>
+</span><span id="line-157">            <span class="c1"># A failure holding an unseen item may be that item's doing. One whose members</span>
+</span><span id="line-158">            <span class="c1"># all passed elsewhere is an interaction still to find: suspect them all.</span>
+</span><span id="line-159">            <span class="k">if</span> <span class="ow">not</span> <span class="n">failure</span> <span class="o">&amp;</span> <span class="n">unseen</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">failure</span> <span class="o">&amp;</span> <span class="n">dropped</span><span class="p">:</span>
+</span><span id="line-160">                <span class="n">undecided</span> <span class="o">|=</span> <span class="n">failure</span>
+</span><span id="line-161">        <span class="n">settled</span> <span class="o">=</span> <span class="n">kept</span> <span class="o">|</span> <span class="n">dropped</span>
+</span><span id="line-162">        <span class="n">undecided</span> <span class="o">=</span> <span class="n">close_up</span><span class="p">((</span><span class="n">undecided</span> <span class="o">&amp;</span> <span class="n">items</span><span class="p">)</span> <span class="o">-</span> <span class="n">settled</span><span class="p">,</span> <span class="n">parents</span><span class="p">)</span> <span class="o">&amp;</span> <span class="p">(</span><span class="n">items</span> <span class="o">-</span> <span class="n">settled</span><span class="p">)</span>
+</span><span id="line-163">        <span class="k">return</span> <span class="n">Verdicts</span><span class="p">(</span>
+</span><span id="line-164">            <span class="n">kept</span><span class="o">=</span><span class="n">kept</span><span class="p">,</span>
+</span><span id="line-165">            <span class="n">dropped</span><span class="o">=</span><span class="nb">frozenset</span><span class="p">(</span><span class="n">dropped</span><span class="p">),</span>
+</span><span id="line-166">            <span class="n">cleared</span><span class="o">=</span><span class="n">items</span> <span class="o">-</span> <span class="n">settled</span> <span class="o">-</span> <span class="n">undecided</span><span class="p">,</span>
+</span><span id="line-167">            <span class="n">undecided</span><span class="o">=</span><span class="n">undecided</span><span class="p">,</span>
+</span><span id="line-168">        <span class="p">)</span></div>
 </div>
 
 </span></code></pre></div>
@@ -358,7 +374,7 @@
 </footer>
     </div>
     
-    <script src="../../_static/documentation_options.js?v=bbaf98b3"></script>
+    <script src="../../_static/documentation_options.js?v=53b53b71"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>

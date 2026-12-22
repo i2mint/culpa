@@ -57,7 +57,7 @@ no pool pays above it
 * **Type:**
   An item at least this likely to be broken is tested alone
 
-### *class* culpa.split.Split(culprits=list(), cleared=list(), unexplained=list(), runs=0, error='', errored=False, refuted=list(), blocked=list())
+### *class* culpa.split.Split(culprits=list(), cleared=list(), unexplained=list(), runs=0, rounds=0, error='', errored=False, refuted=list(), blocked=list())
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -84,6 +84,13 @@ evidence of a flaky oracle.
 
 * **Type:**
   Culprits the `confirm` oracle did not reproduce
+
+#### rounds *: [int](https://docs.python.org/3/builtins/functions.html#int)* *= 0*
+
+as many as `runs` when each waits for the last.
+
+* **Type:**
+  Batches of runs asked for together
 
 #### unexplained *: [List](https://docs.python.org/3/library/typing.html#typing.List)[[frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]*
 

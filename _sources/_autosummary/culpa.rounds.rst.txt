@@ -1,0 +1,23 @@
+culpa.rounds
+============
+
+.. automodule:: culpa.rounds
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      EvaluateMany
+      ASSUMED_RATE
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      ask_many
+      in_threads
+      one_by_one
+      shuffled_pools
+      split_in_two_rounds
+   

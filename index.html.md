@@ -60,6 +60,34 @@ found = localize(modules, tiered(compiles, unit_tests, end_to_end))
 
 `tiered` runs its oracles cheapest first and stops at the first that does not pass. Each tier must be a sound filter for the next (a set that does not compile fails its end-to-end tests too), so the expensive tier runs only on sets every cheaper one passed. Items a cheap per-item check already flagged go in `known_culprits=` and cost no runs at all.
 
+## Many machines: fewer waits, more runs
+
+The default search runs one set at a time, so other machines sit idle. `strategy='two-round'` finds the culprits in two batches: every item in a few shuffled pools, then every item that no passing pool cleared, alone.
+
+```python
+from culpa import in_threads, localize
+
+found = localize(
+    modules,
+    evaluate,
+    strategy="two-round",
+    evaluate_many=in_threads(evaluate, workers=16),
+)
+found.runs, found.rounds
+```
+
+`evaluate_many` takes a list of sets and returns their outcomes in the same order, so a CI that starts many jobs at once fits too. The whole search for `n = 200` (mean of 200 simulated worlds, `p` not given; one wait is the time of one run):
+
+|     p |   default search: runs = waits |   two rounds: runs |   waits, 16 machines |   waits, 64 machines |
+|-------|--------------------------------|--------------------|----------------------|----------------------|
+| 0.005 |                             15 |                 21 |                  3.6 |                  2.9 |
+| 0.02  |                             39 |                 46 |                  5.6 |                  4   |
+| 0.05  |                             71 |                 99 |                  8.9 |                  4.6 |
+| 0.1   |                            113 |                180 |                 13.9 |                  5.9 |
+| 0.2   |                            172 |                224 |                 16.8 |                  6.8 |
+
+Give `p=` when you know it: 121 runs instead of 180 at 0.1. With flaky tests, give `confirm=` too: with 3% false failures it cut the searches that blamed a healthy item from 238 to 10 of 1,500 (40 items, 6% broken, `p` given). `culpa.schedules(n, p, machines=16)` lists the choices with their runs and waits. Interactions are still searched one run at a time.
+
 ## Big bang or increments?
 
 Validating `n` items in increments of `k` is pooling with pool size `k`: `k = n` is the big bang, `k = 1` is one at a time, and anything between is an incremental migration. `culpa.plan` prices the options:

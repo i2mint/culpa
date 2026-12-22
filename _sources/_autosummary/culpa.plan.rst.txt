@@ -10,6 +10,7 @@ culpa.plan
    
       POOLING_CEILING
       DORFMAN_BREAK_EVEN
+      MAX_COPIES
    
    .. rubric:: Functions
 
@@ -20,7 +21,10 @@ culpa.plan
       dorfman_per_item
       entropy
       funnel
+      schedules
       split_per_item
+      two_round_design
+      two_round_runs
    
    .. rubric:: Classes
 
@@ -28,5 +32,6 @@ culpa.plan
    
       Option
       Plan
+      Schedule
       Tier
    

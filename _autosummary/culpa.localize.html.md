@@ -1,6 +1,6 @@
 # culpa.localize
 
-### culpa.localize(items, evaluate, \*, strategy='split', p=None, pool_size=None, risk=None, clusters=None, shrink=<function quickxplain>, known_culprits=(), known_conflicts=(), depends_on=None, weight=None, confirm=None, all_conflicts=False, max_runs=None, max_seconds=None, use_cache=True, on_event=None)
+### culpa.localize(items, evaluate, \*, strategy='split', evaluate_many=None, p=None, pool_size=None, risk=None, clusters=None, shrink=<function quickxplain>, known_culprits=(), known_conflicts=(), depends_on=None, weight=None, confirm=None, all_conflicts=False, max_runs=None, max_seconds=None, use_cache=True, on_event=None)
 
 Test all `items` together; when that fails, find the culprits and interactions.
 
@@ -8,17 +8,25 @@ Test all `items` together; when that fails, find the culprits and interactions.
   * **items** ([`Iterable`](https://docs.python.org/3/library/typing.html#typing.Iterable)[[`Hashable`](https://docs.python.org/3/library/typing.html#typing.Hashable)]) – What can be in or out (hashable ids; they are ordered by `str`).
   * **evaluate** ([`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)], [`OutcomeLike`](culpa.base.html.md#culpa.base.OutcomeLike)]) – The oracle, `set -> outcome` (or `set -> bool`, True meaning
     good). Compose tiers with `tiered()`.
-  * **strategy** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – `'split'` (default) or `'conflicts'`; see the module docstring.
+  * **strategy** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – `'split'` (default), `'conflicts'` or `'two-round'`; see the
+    module docstring.
+  * **evaluate_many** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`Sequence`](https://docs.python.org/3/library/typing.html#typing.Sequence)[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]], [`Iterable`](https://docs.python.org/3/library/typing.html#typing.Iterable)[[`OutcomeLike`](culpa.base.html.md#culpa.base.OutcomeLike)]]]) – For `'two-round'`: the oracle for a batch of sets,
+    `[set, ...] -> [outcome, ...]`, such as
+    `culpa.in_threads(evaluate, workers=8)`. Default: `evaluate`, one set
+    after the other. The runs outside the two rounds (everything together,
+    interactions, the kept set) still go through `evaluate`, and `confirm`
+    reruns the culprits one after the other.
   * **p** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`float`](https://docs.python.org/3/builtins/functions.html#float)]) – Prior probability that an item is broken (`'split'` sizes its pools from
-    it); estimated from the culprits found when `None`.
+    it); estimated from the culprits found when `None`. `'two-round'` cannot
+    estimate it, and assumes [`culpa.rounds.ASSUMED_RATE`](culpa.rounds.html.md#culpa.rounds.ASSUMED_RATE).
   * **pool_size** ([`Union`](https://docs.python.org/3/library/typing.html#typing.Union)[[`None`](https://docs.python.org/3/builtins/constants.html#None), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`PoolState`](culpa.pooling.html.md#culpa.pooling.PoolState)], [`int`](https://docs.python.org/3/builtins/functions.html#int)]]) – How `'split'` sizes its pools when `p` is not known:
     `'estimated'` (default), `'gallop'` (fewer runs when at most about one
     item in ten is broken), `'zigzag'` (when only a handful are), or a
     function; see [`culpa.pooling`](culpa.pooling.html.md#module-culpa.pooling).
   * **risk** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Mapping`](https://docs.python.org/3/library/typing.html#typing.Mapping)[[`Hashable`](https://docs.python.org/3/library/typing.html#typing.Hashable), [`float`](https://docs.python.org/3/builtins/functions.html#float)]]) – `item -> probability it is broken`, between 0 and 1 (a
     `ValueError` otherwise). Items at [`culpa.split.ALONE_FROM`](culpa.split.html.md#culpa.split.ALONE_FROM) or above
-    are tested alone; the rest are pooled least risky first, and shrinking
-    tries the riskiest first. A per-unit failure history fits as is; scores
+    are tested alone; the rest are pooled (least risky first by `'split'`), and
+    shrinking tries the riskiest first. A per-unit failure history fits as is; scores
     of another scale (a fault-localisation score, lines of code) must be
     calibrated first: [`culpa.spectrum.Spectrum.as_risk()`](culpa.spectrum.html.md#culpa.spectrum.Spectrum.as_risk).
   * **clusters** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Iterable`](https://docs.python.org/3/library/typing.html#typing.Iterable)[[`Iterable`](https://docs.python.org/3/library/typing.html#typing.Iterable)[[`Hashable`](https://docs.python.org/3/library/typing.html#typing.Hashable)]]]) – Groups of items that tend to break together (the modules of a package,
@@ -43,9 +51,11 @@ Test all `items` together; when that fails, find the culprits and interactions.
     between the items and one maximal good set (default False: cheaper). Sets
     `conflicts_complete` when the search finishes.
   * **max_runs** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`int`](https://docs.python.org/3/builtins/functions.html#int)]) – Budgets; the answer so far is returned when one trips,
-    with the items it does not settle in `undecided`.
+    with the items it does not settle in `undecided`. A run, or a batch given
+    to `evaluate_many`, is not interrupted: seconds are checked before each.
   * **max_seconds** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`float`](https://docs.python.org/3/builtins/functions.html#float)]) – Budgets; the answer so far is returned when one trips,
-    with the items it does not settle in `undecided`.
+    with the items it does not settle in `undecided`. A run, or a batch given
+    to `evaluate_many`, is not interrupted: seconds are checked before each.
   * **use_cache** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – Never run the same set twice (default True).
   * **on_event** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)], [`None`](https://docs.python.org/3/builtins/constants.html#None)]]) – `(event_name, payload)` progress callback.
 * **Return type:**

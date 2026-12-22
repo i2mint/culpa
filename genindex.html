@@ -124,6 +124,7 @@
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/culpa.plan.html">culpa.plan</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/culpa.pooling.html">culpa.pooling</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/culpa.prereq.html">culpa.prereq</a></li>
+<li class="toctree-l3"><a class="reference internal" href="_autosummary/culpa.rounds.html">culpa.rounds</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/culpa.search.html">culpa.search</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/culpa.sim.html">culpa.sim</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/culpa.spectrum.html">culpa.spectrum</a></li>
@@ -183,13 +184,17 @@
 </li>
       <li><a href="_autosummary/culpa.prereq.html#culpa.prereq.ancestors">ancestors() (in module culpa.prereq)</a>
 </li>
-  </ul></td>
-  <td style="width: 33%; vertical-align: top;"><ul style="margin-left:0;list-style-type:none">
       <li><a href="_autosummary/culpa.base.html#culpa.base.as_oracle">as_oracle() (in module culpa.base)</a>
 </li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul style="margin-left:0;list-style-type:none">
       <li><a href="_autosummary/culpa.pooling.html#culpa.pooling.as_pool_size">as_pool_size() (in module culpa.pooling)</a>
 </li>
       <li><a href="_autosummary/culpa.spectrum.html#culpa.spectrum.Spectrum.as_risk">as_risk() (culpa.spectrum.Spectrum method)</a>
+</li>
+      <li><a href="_autosummary/culpa.rounds.html#culpa.rounds.ask_many">ask_many() (in module culpa.rounds)</a>
+</li>
+      <li><a href="_autosummary/culpa.rounds.html#culpa.rounds.ASSUMED_RATE">ASSUMED_RATE (in module culpa.rounds)</a>
 </li>
       <li><a href="_autosummary/culpa.pooling.html#culpa.pooling.at_rate">at_rate() (in module culpa.pooling)</a>
 </li>
@@ -328,6 +333,13 @@
 </li>
       </ul></li>
       <li>
+    culpa.rounds
+
+      <ul style="list-style-type:none">
+        <li><a href="_autosummary/culpa.rounds.html#module-culpa.rounds">module</a>
+</li>
+      </ul></li>
+      <li>
     culpa.search
 
       <ul style="list-style-type:none">
@@ -411,6 +423,8 @@
 </li>
       <li><a href="_autosummary/culpa.base.html#culpa.base.Evaluate">Evaluate (in module culpa.base)</a>
 </li>
+      <li><a href="_autosummary/culpa.rounds.html#culpa.rounds.EvaluateMany">EvaluateMany (in module culpa.rounds)</a>
+</li>
       <li><a href="_autosummary/culpa.evidence.html#culpa.evidence.Evidence">Evidence (class in culpa.evidence)</a>
 </li>
   </ul></td>
@@ -461,6 +475,8 @@
   <td style="width: 33%; vertical-align: top;"><ul style="margin-left:0;list-style-type:none">
       <li><a href="_autosummary/culpa.split.html#culpa.split.implicated">implicated() (in module culpa.split)</a>
 </li>
+      <li><a href="_autosummary/culpa.rounds.html#culpa.rounds.in_threads">in_threads() (in module culpa.rounds)</a>
+</li>
       <li><a href="_autosummary/culpa.search.html#culpa.search.independent_components">independent_components() (in module culpa.search)</a>
 </li>
       <li><a href="_autosummary/culpa.cost.html#culpa.cost.CostModel.is_measured">is_measured() (culpa.cost.CostModel method)</a>
@@ -508,6 +524,8 @@
   <h2 id="M">M</h2>
   <table style="width: 100%" class="indextable genindextable"><tr>
   <td style="width: 33%; vertical-align: top;"><ul style="margin-left:0;list-style-type:none">
+      <li><a href="_autosummary/culpa.plan.html#culpa.plan.MAX_COPIES">MAX_COPIES (in module culpa.plan)</a>
+</li>
       <li><a href="_autosummary/culpa.search.html#culpa.search.SearchState.maximality_proven">maximality_proven (culpa.search.SearchState attribute)</a>
 </li>
       <li><a href="_autosummary/culpa.sim.html#culpa.sim.measure">measure() (in module culpa.sim)</a>
@@ -541,6 +559,8 @@
         <li><a href="_autosummary/culpa.pooling.html#module-culpa.pooling">culpa.pooling</a>
 </li>
         <li><a href="_autosummary/culpa.prereq.html#module-culpa.prereq">culpa.prereq</a>
+</li>
+        <li><a href="_autosummary/culpa.rounds.html#module-culpa.rounds">culpa.rounds</a>
 </li>
         <li><a href="_autosummary/culpa.search.html#module-culpa.search">culpa.search</a>
 </li>
@@ -578,6 +598,8 @@
 </li>
       </ul></li>
       <li><a href="_autosummary/culpa.base.html#culpa.base.Outcome.ok">ok (culpa.base.Outcome property)</a>
+</li>
+      <li><a href="_autosummary/culpa.rounds.html#culpa.rounds.one_by_one">one_by_one() (in module culpa.rounds)</a>
 </li>
       <li><a href="_autosummary/culpa.batching.html#culpa.batching.ONE_BY_ONE_RATE">ONE_BY_ONE_RATE (in module culpa.batching)</a>
 </li>
@@ -642,11 +664,21 @@
 </li>
       <li><a href="_autosummary/culpa.spectrum.html#culpa.spectrum.read_spectrum">read_spectrum() (in module culpa.spectrum)</a>
 </li>
-  </ul></td>
-  <td style="width: 33%; vertical-align: top;"><ul style="margin-left:0;list-style-type:none">
       <li><a href="_autosummary/culpa.evidence.html#culpa.evidence.Evidence.recording">recording() (culpa.evidence.Evidence method)</a>
 </li>
+      <li><a href="_autosummary/culpa.evidence.html#culpa.evidence.Evidence.recording_many">recording_many() (culpa.evidence.Evidence method)</a>
+</li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul style="margin-left:0;list-style-type:none">
       <li><a href="_autosummary/culpa.split.html#culpa.split.Split.refuted">refuted (culpa.split.Split attribute)</a>
+</li>
+      <li><a href="_autosummary/culpa.plan.html#culpa.plan.Schedule.rounds">rounds (culpa.plan.Schedule attribute)</a>
+
+      <ul style="list-style-type:none">
+        <li><a href="_autosummary/culpa.split.html#culpa.split.Split.rounds">(culpa.split.Split attribute)</a>
+</li>
+      </ul></li>
+      <li><a href="_autosummary/culpa.plan.html#culpa.plan.Schedule.runs">runs (culpa.plan.Schedule attribute)</a>
 </li>
       <li><a href="_autosummary/culpa.cost.html#culpa.cost.MeasuredCost.runs">runs() (culpa.cost.MeasuredCost method)</a>
 </li>
@@ -657,6 +689,10 @@
   <h2 id="S">S</h2>
   <table style="width: 100%" class="indextable genindextable"><tr>
   <td style="width: 33%; vertical-align: top;"><ul style="margin-left:0;list-style-type:none">
+      <li><a href="_autosummary/culpa.plan.html#culpa.plan.Schedule">Schedule (class in culpa.plan)</a>
+</li>
+      <li><a href="_autosummary/culpa.plan.html#culpa.plan.schedules">schedules() (in module culpa.plan)</a>
+</li>
       <li><a href="_autosummary/culpa.spectrum.html#culpa.spectrum.Spectrum.scores">scores (culpa.spectrum.Spectrum attribute)</a>
 </li>
       <li><a href="_autosummary/culpa.search.html#culpa.search.SearchState">SearchState (class in culpa.search)</a>
@@ -673,23 +709,29 @@
 </li>
       <li><a href="_autosummary/culpa.search.html#culpa.search.SHRINKS">SHRINKS (in module culpa.search)</a>
 </li>
-      <li><a href="_autosummary/culpa.evidence.html#culpa.evidence.Evidence.sort_items">sort_items() (culpa.evidence.Evidence method)</a>
+      <li><a href="_autosummary/culpa.rounds.html#culpa.rounds.shuffled_pools">shuffled_pools() (in module culpa.rounds)</a>
 </li>
-      <li><a href="_autosummary/culpa.spectrum.html#culpa.spectrum.Spectrum">Spectrum (class in culpa.spectrum)</a>
+      <li><a href="_autosummary/culpa.evidence.html#culpa.evidence.Evidence.sort_items">sort_items() (culpa.evidence.Evidence method)</a>
 </li>
   </ul></td>
   <td style="width: 33%; vertical-align: top;"><ul style="margin-left:0;list-style-type:none">
+      <li><a href="_autosummary/culpa.spectrum.html#culpa.spectrum.Spectrum">Spectrum (class in culpa.spectrum)</a>
+</li>
       <li><a href="_autosummary/culpa.split.html#culpa.split.Split">Split (class in culpa.split)</a>
 </li>
       <li><a href="_autosummary/culpa.clusters.html#culpa.clusters.split_clusters">split_clusters() (in module culpa.clusters)</a>
 </li>
       <li><a href="_autosummary/culpa.split.html#culpa.split.split_culprits">split_culprits() (in module culpa.split)</a>
 </li>
+      <li><a href="_autosummary/culpa.rounds.html#culpa.rounds.split_in_two_rounds">split_in_two_rounds() (in module culpa.rounds)</a>
+</li>
       <li><a href="_autosummary/culpa.batching.html#culpa.batching.split_into_batches">split_into_batches() (in module culpa.batching)</a>
 </li>
       <li><a href="_autosummary/culpa.plan.html#culpa.plan.split_per_item">split_per_item() (in module culpa.plan)</a>
 </li>
       <li><a href="_autosummary/culpa.prereq.html#culpa.prereq.stack_roots">stack_roots() (in module culpa.prereq)</a>
+</li>
+      <li><a href="_autosummary/culpa.plan.html#culpa.plan.Schedule.strategy">strategy (culpa.plan.Schedule attribute)</a>
 </li>
       <li><a href="_autosummary/culpa.cost.html#culpa.cost.MeasuredCost.summary">summary() (culpa.cost.MeasuredCost method)</a>
 </li>
@@ -710,13 +752,17 @@
 </li>
       <li><a href="_autosummary/culpa.plan.html#culpa.plan.Tier">Tier (class in culpa.plan)</a>
 </li>
-  </ul></td>
-  <td style="width: 33%; vertical-align: top;"><ul style="margin-left:0;list-style-type:none">
       <li><a href="_autosummary/culpa.prereq.html#culpa.prereq.tips">tips() (in module culpa.prereq)</a>
 </li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul style="margin-left:0;list-style-type:none">
       <li><a href="_autosummary/culpa.pooling.html#culpa.pooling.PoolState.total">total (culpa.pooling.PoolState attribute)</a>
 </li>
       <li><a href="_autosummary/culpa.sim.html#culpa.sim.World.truly_fails">truly_fails() (culpa.sim.World method)</a>
+</li>
+      <li><a href="_autosummary/culpa.plan.html#culpa.plan.two_round_design">two_round_design() (in module culpa.plan)</a>
+</li>
+      <li><a href="_autosummary/culpa.plan.html#culpa.plan.two_round_runs">two_round_runs() (in module culpa.plan)</a>
 </li>
   </ul></td>
   </tr>
@@ -757,6 +803,10 @@
   <h2 id="W">W</h2>
   <table style="width: 100%" class="indextable genindextable"><tr>
   <td style="width: 33%; vertical-align: top;"><ul style="margin-left:0;list-style-type:none">
+      <li><a href="_autosummary/culpa.plan.html#culpa.plan.Schedule.waits">waits (culpa.plan.Schedule attribute)</a>
+</li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul style="margin-left:0;list-style-type:none">
       <li><a href="_autosummary/culpa.sim.html#culpa.sim.World">World (class in culpa.sim)</a>
 </li>
   </ul></td>
@@ -794,7 +844,7 @@
 </footer>
     </div>
     
-    <script src="_static/documentation_options.js?v=bbaf98b3"></script>
+    <script src="_static/documentation_options.js?v=53b53b71"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/clipboard.min.js?v=a7894cd8"></script>

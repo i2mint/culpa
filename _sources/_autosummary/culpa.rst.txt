@@ -20,6 +20,7 @@
    plan
    pooling
    prereq
+   rounds
    search
    sim
    spectrum

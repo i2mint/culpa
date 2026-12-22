@@ -15,6 +15,7 @@
 - [culpa.plan](culpa.plan.html.md): How many runs a localisation will cost, and how big each increment should be.
 - [culpa.pooling](culpa.pooling.html.md): How big the next pool should be: the strategy generalised binary splitting is given.
 - [culpa.prereq](culpa.prereq.html.md): Stacked changes: when the candidates are not independent.
+- [culpa.rounds](culpa.rounds.html.md): Many runs at once: find the culprits in two rounds, when machines are idle.
 - [culpa.search](culpa.search.html.md): The search: from expensive yes/no evaluations to maximal good sets.
 - [culpa.sim](culpa.sim.html.md): Simulated worlds: known culprits, interactions and flakes, to measure a strategy.
 - [culpa.spectrum](culpa.spectrum.html.md): Read one big run of many scenarios as many tests at once.

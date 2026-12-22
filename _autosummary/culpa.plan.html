@@ -94,6 +94,7 @@
 <li class="toctree-l3 current"><a class="current reference internal" href="#">culpa.plan</a></li>
 <li class="toctree-l3"><a class="reference internal" href="culpa.pooling.html">culpa.pooling</a></li>
 <li class="toctree-l3"><a class="reference internal" href="culpa.prereq.html">culpa.prereq</a></li>
+<li class="toctree-l3"><a class="reference internal" href="culpa.rounds.html">culpa.rounds</a></li>
 <li class="toctree-l3"><a class="reference internal" href="culpa.search.html">culpa.search</a></li>
 <li class="toctree-l3"><a class="reference internal" href="culpa.sim.html">culpa.sim</a></li>
 <li class="toctree-l3"><a class="reference internal" href="culpa.spectrum.html">culpa.spectrum</a></li>
@@ -178,6 +179,9 @@ assumptions (independent items, one culprit per failing pool) are in doubt.</p>
 <tr class="row-even"><td><p><a class="reference internal" href="#culpa.plan.DORFMAN_BREAK_EVEN" title="culpa.plan.DORFMAN_BREAK_EVEN"><code class="xref py py-obj docutils literal notranslate"><span class="pre">DORFMAN_BREAK_EVEN</span></code></a></p></td>
 <td><p>Dorfman two-stage pooling beats one-at-a-time below this rate.</p></td>
 </tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#culpa.plan.MAX_COPIES" title="culpa.plan.MAX_COPIES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MAX_COPIES</span></code></a></p></td>
+<td><p>more save next to nothing.</p></td>
+</tr>
 </tbody>
 </table>
 <p class="rubric">Functions</p>
@@ -198,8 +202,17 @@ assumptions (independent items, one culprit per failing pool) are in doubt.</p>
 <tr class="row-odd"><td><p><a class="reference internal" href="#culpa.plan.funnel" title="culpa.plan.funnel"><code class="xref py py-obj docutils literal notranslate"><span class="pre">funnel</span></code></a>(n, p, *[, run_cost, tiers, interactions])</p></td>
 <td><p>Price big bang, increments and one-at-a-time, after optional per-item tiers.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#culpa.plan.split_per_item" title="culpa.plan.split_per_item"><code class="xref py py-obj docutils literal notranslate"><span class="pre">split_per_item</span></code></a>(p, k)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#culpa.plan.schedules" title="culpa.plan.schedules"><code class="xref py py-obj docutils literal notranslate"><span class="pre">schedules</span></code></a>(n, p, *[, machines])</p></td>
+<td><p>Runs against rounds: the ways to localise <code class="docutils literal notranslate"><span class="pre">n</span></code> items, soonest finished first.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#culpa.plan.split_per_item" title="culpa.plan.split_per_item"><code class="xref py py-obj docutils literal notranslate"><span class="pre">split_per_item</span></code></a>(p, k)</p></td>
 <td><p>Expected runs per item to localise pools of <code class="docutils literal notranslate"><span class="pre">k</span></code> by adaptive splitting.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#culpa.plan.two_round_design" title="culpa.plan.two_round_design"><code class="xref py py-obj docutils literal notranslate"><span class="pre">two_round_design</span></code></a>(n, p)</p></td>
+<td><p>The <code class="docutils literal notranslate"><span class="pre">(size,</span> <span class="pre">copies)</span></code> of the pools that take the fewest expected runs for <code class="docutils literal notranslate"><span class="pre">n</span></code> items.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#culpa.plan.two_round_runs" title="culpa.plan.two_round_runs"><code class="xref py py-obj docutils literal notranslate"><span class="pre">two_round_runs</span></code></a>(n, p, size, copies)</p></td>
+<td><p>The runs of each round: <code class="docutils literal notranslate"><span class="pre">n</span></code> items in <code class="docutils literal notranslate"><span class="pre">copies</span></code> pools of <code class="docutils literal notranslate"><span class="pre">size</span></code>, then what none cleared.</p></td>
 </tr>
 </tbody>
 </table>
@@ -212,7 +225,10 @@ assumptions (independent items, one culprit per failing pool) are in doubt.</p>
 <tr class="row-even"><td><p><a class="reference internal" href="#culpa.plan.Plan" title="culpa.plan.Plan"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Plan</span></code></a>(n, p, residual_p, options)</p></td>
 <td><p>The options compared, cheapest first, and why.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#culpa.plan.Tier" title="culpa.plan.Tier"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Tier</span></code></a>(name, cost, catch)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#culpa.plan.Schedule" title="culpa.plan.Schedule"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Schedule</span></code></a>(name, strategy, runs, rounds, waits)</p></td>
+<td><p>One way to localise everything: what it costs, and how long it takes.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#culpa.plan.Tier" title="culpa.plan.Tier"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Tier</span></code></a>(name, cost, catch)</p></td>
 <td><p>A per-item check run before the expensive oracle.</p></td>
 </tr>
 </tbody>
@@ -221,6 +237,16 @@ assumptions (independent items, one culprit per failing pool) are in doubt.</p>
 <dt class="sig sig-object py" id="culpa.plan.DORFMAN_BREAK_EVEN">
 <span class="sig-prename descclassname"><span class="pre">culpa.plan.</span></span><span class="sig-name descname"><span class="pre">DORFMAN_BREAK_EVEN</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">0.30663872564936523</span></span><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#culpa.plan.DORFMAN_BREAK_EVEN" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#culpa.plan.DORFMAN_BREAK_EVEN'">¶</a></dt>
 <dd><p>Dorfman two-stage pooling beats one-at-a-time below this rate.</p>
+</dd></dl>
+<dl class="py data">
+<dt class="sig sig-object py" id="culpa.plan.MAX_COPIES">
+<span class="sig-prename descclassname"><span class="pre">culpa.plan.</span></span><span class="sig-name descname"><span class="pre">MAX_COPIES</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">4</span></span><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#culpa.plan.MAX_COPIES" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#culpa.plan.MAX_COPIES'">¶</a></dt>
+<dd><p>more save next to nothing.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>Pools an item is put in at most, by <a class="reference internal" href="#culpa.plan.two_round_design" title="culpa.plan.two_round_design"><code class="xref py py-func docutils literal notranslate"><span class="pre">two_round_design()</span></code></a></p>
+</dd>
+</dl>
 </dd></dl>
 <dl class="py class">
 <dt class="sig sig-object py" id="culpa.plan.Option">
@@ -254,6 +280,39 @@ assumptions (independent items, one culprit per failing pool) are in doubt.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+</dd></dl>
+<dl class="py class">
+<dt class="sig sig-object py" id="culpa.plan.Schedule">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">culpa.plan.</span></span><span class="sig-name descname"><span class="pre">Schedule</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">strategy</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">runs</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rounds</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">waits</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/culpa/plan.html#Schedule"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#culpa.plan.Schedule" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#culpa.plan.Schedule'">¶</a></dt>
+<dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a></p>
+<p>One way to localise everything: what it costs, and how long it takes.</p>
+<dl class="field-list simple">
+</dl>
+<dl class="py attribute">
+<dt class="sig sig-object py" id="culpa.plan.Schedule.rounds">
+<span class="sig-name descname"><span class="pre">rounds</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" rel="nofollow noopener" title="(in Python v3.15)"><span class="pre">float</span><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a></span><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#culpa.plan.Schedule.rounds" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#culpa.plan.Schedule.rounds'">¶</a></dt>
+<dd><p>Batches started one after the other.</p>
+</dd></dl>
+<dl class="py attribute">
+<dt class="sig sig-object py" id="culpa.plan.Schedule.runs">
+<span class="sig-name descname"><span class="pre">runs</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" rel="nofollow noopener" title="(in Python v3.15)"><span class="pre">float</span><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a></span><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#culpa.plan.Schedule.runs" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#culpa.plan.Schedule.runs'">¶</a></dt>
+<dd><p>Expected oracle runs, all machines together.</p>
+</dd></dl>
+<dl class="py attribute">
+<dt class="sig sig-object py" id="culpa.plan.Schedule.strategy">
+<span class="sig-name descname"><span class="pre">strategy</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Optional" rel="nofollow noopener" title="(in Python v3.15)"><span class="pre">Optional</span><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" rel="nofollow noopener" title="(in Python v3.15)"><span class="pre">str</span><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a><span class="p"><span class="pre">]</span></span></span><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#culpa.plan.Schedule.strategy" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#culpa.plan.Schedule.strategy'">¶</a></dt>
+<dd><p>The <code class="docutils literal notranslate"><span class="pre">strategy</span></code> of <code class="xref py py-func docutils literal notranslate"><span class="pre">culpa.localize.localize()</span></code> that does it, if one does.</p>
+</dd></dl>
+<dl class="py attribute">
+<dt class="sig sig-object py" id="culpa.plan.Schedule.waits">
+<span class="sig-name descname"><span class="pre">waits</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" rel="nofollow noopener" title="(in Python v3.15)"><span class="pre">float</span><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a></span><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#culpa.plan.Schedule.waits" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#culpa.plan.Schedule.waits'">¶</a></dt>
+<dd><p>a round of more runs than machines takes several.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>Wall-clock time, in runs</p>
 </dd>
 </dl>
 </dd></dl>
@@ -368,6 +427,31 @@ time, and it is what to do when a run cannot be made of an arbitrary subset;</p>
 </div>
 </dd></dl>
 <dl class="py function">
+<dt class="sig sig-object py" id="culpa.plan.schedules">
+<span class="sig-prename descclassname"><span class="pre">culpa.plan.</span></span><span class="sig-name descname"><span class="pre">schedules</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">n</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">p</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">machines</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/culpa/plan.html#schedules"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#culpa.plan.schedules" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#culpa.plan.schedules'">¶</a></dt>
+<dd><p>Runs against rounds: the ways to localise <code class="docutils literal notranslate"><span class="pre">n</span></code> items, soonest finished first.</p>
+<p>Each starts with one run of everything; when that fails, each ends with one of what is
+kept. In between:</p>
+<ul class="simple">
+<li><p><strong>split</strong>: one run after the other, the fewest runs (<code class="docutils literal notranslate"><span class="pre">strategy='split'</span></code>);</p></li>
+<li><p><strong>two rounds</strong>: pools, then single items (<code class="docutils literal notranslate"><span class="pre">strategy='two-round'</span></code>);</p></li>
+<li><p><strong>one at a time</strong>: every item alone, all in one round.</p></li>
+</ul>
+<p><code class="docutils literal notranslate"><span class="pre">machines</span></code>: how many runs go at the same time (<code class="docutils literal notranslate"><span class="pre">None</span></code>: as many as asked for).</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><code><span id="line-1"><span class="gp">&gt;&gt;&gt; </span><span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">schedules</span><span class="p">(</span><span class="mi">200</span><span class="p">,</span> <span class="mf">0.02</span><span class="p">,</span> <span class="n">machines</span><span class="o">=</span><span class="mi">16</span><span class="p">):</span>
+</span><span id="line-2"><span class="gp">... </span>    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">s</span><span class="o">.</span><span class="n">name</span><span class="si">:</span><span class="s2">&lt;14</span><span class="si">}{</span><span class="n">s</span><span class="o">.</span><span class="n">runs</span><span class="si">:</span><span class="s2">&gt;6.0f</span><span class="si">}</span><span class="s2"> runs</span><span class="si">{</span><span class="n">s</span><span class="o">.</span><span class="n">waits</span><span class="si">:</span><span class="s2">&gt;5.0f</span><span class="si">}</span><span class="s2"> waits"</span><span class="p">)</span>
+</span><span id="line-3"><span class="go">two rounds        45 runs    6 waits</span>
+</span><span id="line-4"><span class="go">one at a time    198 runs   15 waits</span>
+</span><span id="line-5"><span class="go">split             32 runs   32 waits</span>
+</span></code></pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.List" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">List</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a>[<a class="reference internal" href="#culpa.plan.Schedule" title="culpa.plan.Schedule"><code class="xref py py-class docutils literal notranslate"><span class="pre">Schedule</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+<dl class="py function">
 <dt class="sig sig-object py" id="culpa.plan.split_per_item">
 <span class="sig-prename descclassname"><span class="pre">culpa.plan.</span></span><span class="sig-name descname"><span class="pre">split_per_item</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">p</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">k</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/culpa/plan.html#split_per_item"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#culpa.plan.split_per_item" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#culpa.plan.split_per_item'">¶</a></dt>
 <dd><p>Expected runs per item to localise pools of <code class="docutils literal notranslate"><span class="pre">k</span></code> by adaptive splitting.</p>
@@ -391,16 +475,56 @@ random worlds (<code class="docutils literal notranslate"><span class="pre">n</s
 </dd>
 </dl>
 </dd></dl>
+<dl class="py function">
+<dt class="sig sig-object py" id="culpa.plan.two_round_design">
+<span class="sig-prename descclassname"><span class="pre">culpa.plan.</span></span><span class="sig-name descname"><span class="pre">two_round_design</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">n</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">p</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/culpa/plan.html#two_round_design"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#culpa.plan.two_round_design" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#culpa.plan.two_round_design'">¶</a></dt>
+<dd><p>The <code class="docutils literal notranslate"><span class="pre">(size,</span> <span class="pre">copies)</span></code> of the pools that take the fewest expected runs for <code class="docutils literal notranslate"><span class="pre">n</span></code> items.</p>
+<p><code class="docutils literal notranslate"><span class="pre">(1,</span> <span class="pre">1)</span></code>, every item alone, when no pool pays.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><code><span id="line-1"><span class="gp">&gt;&gt;&gt; </span><span class="p">[</span><span class="n">two_round_design</span><span class="p">(</span><span class="mi">500</span><span class="p">,</span> <span class="n">p</span><span class="p">)</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="p">(</span><span class="mf">0.005</span><span class="p">,</span> <span class="mf">0.02</span><span class="p">,</span> <span class="mf">0.1</span><span class="p">,</span> <span class="mf">0.4</span><span class="p">)]</span>
+</span><span id="line-2"><span class="go">[(72, 4), (30, 4), (7, 2), (1, 1)]</span>
+</span></code></pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Tuple" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Tuple</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a>[<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">int</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a>, <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">int</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+<dl class="py function">
+<dt class="sig sig-object py" id="culpa.plan.two_round_runs">
+<span class="sig-prename descclassname"><span class="pre">culpa.plan.</span></span><span class="sig-name descname"><span class="pre">two_round_runs</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">n</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">p</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">size</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">copies</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/culpa/plan.html#two_round_runs"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#culpa.plan.two_round_runs" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#culpa.plan.two_round_runs'">¶</a></dt>
+<dd><p>The runs of each round: <code class="docutils literal notranslate"><span class="pre">n</span></code> items in <code class="docutils literal notranslate"><span class="pre">copies</span></code> pools of <code class="docutils literal notranslate"><span class="pre">size</span></code>, then what none cleared.</p>
+<p>The second is an expectation: the <code class="docutils literal notranslate"><span class="pre">d</span></code> broken items, and each healthy one whose every
+pool holds a broken one, averaged over <code class="docutils literal notranslate"><span class="pre">d</span></code>. (The pools of an item are unlucky
+together when <code class="docutils literal notranslate"><span class="pre">d</span></code> happens to be high, so the average rate alone is too hopeful.)</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><code><span id="line-1"><span class="gp">&gt;&gt;&gt; </span><span class="p">[</span><span class="nb">round</span><span class="p">(</span><span class="n">runs</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span> <span class="k">for</span> <span class="n">runs</span> <span class="ow">in</span> <span class="n">two_round_runs</span><span class="p">(</span><span class="mi">200</span><span class="p">,</span> <span class="mf">0.02</span><span class="p">,</span> <span class="mi">25</span><span class="p">,</span> <span class="mi">3</span><span class="p">)]</span>
+</span><span id="line-2"><span class="go">[24, 20.2]</span>
+</span></code></pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Tuple" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Tuple</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a>[<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">int</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a>, <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">float</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
 </section>
 </div></div><aside class="hidden text-sm xl:block" id="right-sidebar">
 <div class="sticky top-16 -mt-10 max-h-[calc(100vh-5rem)] h-full overflow-y-auto pt-6 space-y-2"><p class="font-medium">On this page</p>
 <ul>
 <li><a :data-current="activeSection === '#culpa.plan.DORFMAN_BREAK_EVEN'" class="reference internal" href="#culpa.plan.DORFMAN_BREAK_EVEN"><code class="docutils literal notranslate"><span class="pre">DORFMAN_BREAK_EVEN</span></code></a></li>
+<li><a :data-current="activeSection === '#culpa.plan.MAX_COPIES'" class="reference internal" href="#culpa.plan.MAX_COPIES"><code class="docutils literal notranslate"><span class="pre">MAX_COPIES</span></code></a></li>
 <li><a :data-current="activeSection === '#culpa.plan.Option'" class="reference internal" href="#culpa.plan.Option"><code class="docutils literal notranslate"><span class="pre">Option</span></code></a></li>
 <li><a :data-current="activeSection === '#culpa.plan.POOLING_CEILING'" class="reference internal" href="#culpa.plan.POOLING_CEILING"><code class="docutils literal notranslate"><span class="pre">POOLING_CEILING</span></code></a></li>
 <li><a :data-current="activeSection === '#culpa.plan.Plan'" class="reference internal" href="#culpa.plan.Plan"><code class="docutils literal notranslate"><span class="pre">Plan</span></code></a><ul>
 <li><a :data-current="activeSection === '#culpa.plan.Plan.best'" class="reference internal" href="#culpa.plan.Plan.best"><code class="docutils literal notranslate"><span class="pre">Plan.best</span></code></a></li>
 <li><a :data-current="activeSection === '#culpa.plan.Plan.table'" class="reference internal" href="#culpa.plan.Plan.table"><code class="docutils literal notranslate"><span class="pre">Plan.table()</span></code></a></li>
+</ul>
+</li>
+<li><a :data-current="activeSection === '#culpa.plan.Schedule'" class="reference internal" href="#culpa.plan.Schedule"><code class="docutils literal notranslate"><span class="pre">Schedule</span></code></a><ul>
+<li><a :data-current="activeSection === '#culpa.plan.Schedule.rounds'" class="reference internal" href="#culpa.plan.Schedule.rounds"><code class="docutils literal notranslate"><span class="pre">Schedule.rounds</span></code></a></li>
+<li><a :data-current="activeSection === '#culpa.plan.Schedule.runs'" class="reference internal" href="#culpa.plan.Schedule.runs"><code class="docutils literal notranslate"><span class="pre">Schedule.runs</span></code></a></li>
+<li><a :data-current="activeSection === '#culpa.plan.Schedule.strategy'" class="reference internal" href="#culpa.plan.Schedule.strategy"><code class="docutils literal notranslate"><span class="pre">Schedule.strategy</span></code></a></li>
+<li><a :data-current="activeSection === '#culpa.plan.Schedule.waits'" class="reference internal" href="#culpa.plan.Schedule.waits"><code class="docutils literal notranslate"><span class="pre">Schedule.waits</span></code></a></li>
 </ul>
 </li>
 <li><a :data-current="activeSection === '#culpa.plan.Tier'" class="reference internal" href="#culpa.plan.Tier"><code class="docutils literal notranslate"><span class="pre">Tier</span></code></a></li>
@@ -409,7 +533,10 @@ random worlds (<code class="docutils literal notranslate"><span class="pre">n</s
 <li><a :data-current="activeSection === '#culpa.plan.dorfman_per_item'" class="reference internal" href="#culpa.plan.dorfman_per_item"><code class="docutils literal notranslate"><span class="pre">dorfman_per_item()</span></code></a></li>
 <li><a :data-current="activeSection === '#culpa.plan.entropy'" class="reference internal" href="#culpa.plan.entropy"><code class="docutils literal notranslate"><span class="pre">entropy()</span></code></a></li>
 <li><a :data-current="activeSection === '#culpa.plan.funnel'" class="reference internal" href="#culpa.plan.funnel"><code class="docutils literal notranslate"><span class="pre">funnel()</span></code></a></li>
+<li><a :data-current="activeSection === '#culpa.plan.schedules'" class="reference internal" href="#culpa.plan.schedules"><code class="docutils literal notranslate"><span class="pre">schedules()</span></code></a></li>
 <li><a :data-current="activeSection === '#culpa.plan.split_per_item'" class="reference internal" href="#culpa.plan.split_per_item"><code class="docutils literal notranslate"><span class="pre">split_per_item()</span></code></a></li>
+<li><a :data-current="activeSection === '#culpa.plan.two_round_design'" class="reference internal" href="#culpa.plan.two_round_design"><code class="docutils literal notranslate"><span class="pre">two_round_design()</span></code></a></li>
+<li><a :data-current="activeSection === '#culpa.plan.two_round_runs'" class="reference internal" href="#culpa.plan.two_round_runs"><code class="docutils literal notranslate"><span class="pre">two_round_runs()</span></code></a></li>
 </ul>
 </div>
 </aside>
@@ -423,7 +550,7 @@ random worlds (<code class="docutils literal notranslate"><span class="pre">n</s
 </div>
 </footer>
 </div>
-<script src="../_static/documentation_options.js?v=bbaf98b3"></script>
+<script src="../_static/documentation_options.js?v=53b53b71"></script>
 <script src="../_static/doctools.js?v=fd6eb6e6"></script>
 <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

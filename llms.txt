@@ -17,11 +17,12 @@
 - [culpa.plan](_autosummary/culpa.plan.html.md): How many runs a localisation will cost, and how big each increment should be.
 - [culpa.pooling](_autosummary/culpa.pooling.html.md): How big the next pool should be: the strategy generalised binary splitting is given.
 - [culpa.prereq](_autosummary/culpa.prereq.html.md): Stacked changes: when the candidates are not independent.
+- [culpa.rounds](_autosummary/culpa.rounds.html.md): Many runs at once: find the culprits in two rounds, when machines are idle.
 - [culpa.search](_autosummary/culpa.search.html.md): The search: from expensive yes/no evaluations to maximal good sets.
 - [culpa.sim](_autosummary/culpa.sim.html.md): Simulated worlds: known culprits, interactions and flakes, to measure a strategy.
 - [culpa.spectrum](_autosummary/culpa.spectrum.html.md): Read one big run of many scenarios as many tests at once.
 - [culpa.split](_autosummary/culpa.split.html.md): Generalised binary splitting: find the items that fail on their own, near the bound.
-- [About this build](about-this-build.html.md): This documentation was built on 2026-12-22 05:11 UTC from commit 8ee4ab9 on branch main, for culpa 0...
+- [About this build](about-this-build.html.md): This documentation was built on 2026-12-22 06:41 UTC from commit 7b804fb on branch main, for culpa 0...
 
 ## Optional
 

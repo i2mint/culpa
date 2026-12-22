@@ -66,6 +66,13 @@ The minimal ones of `conflicts`, without those that passed when run again.
 * **Return type:**
   [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)], [`OutcomeLike`](culpa.base.html.md#culpa.base.OutcomeLike)]
 
+#### recording_many(evaluate_many)
+
+[`recording()`](#culpa.evidence.Evidence.recording), for an oracle that answers a batch of sets.
+
+* **Return type:**
+  [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)
+
 #### sort_items(items, `*`, conflicts=(), parents=None, preference=None)
 
 The [`Verdicts`](#culpa.evidence.Verdicts) the runs so far allow.

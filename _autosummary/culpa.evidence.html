@@ -94,6 +94,7 @@
 <li class="toctree-l3"><a class="reference internal" href="culpa.plan.html">culpa.plan</a></li>
 <li class="toctree-l3"><a class="reference internal" href="culpa.pooling.html">culpa.pooling</a></li>
 <li class="toctree-l3"><a class="reference internal" href="culpa.prereq.html">culpa.prereq</a></li>
+<li class="toctree-l3"><a class="reference internal" href="culpa.rounds.html">culpa.rounds</a></li>
 <li class="toctree-l3"><a class="reference internal" href="culpa.search.html">culpa.search</a></li>
 <li class="toctree-l3"><a class="reference internal" href="culpa.sim.html">culpa.sim</a></li>
 <li class="toctree-l3"><a class="reference internal" href="culpa.spectrum.html">culpa.spectrum</a></li>
@@ -203,6 +204,16 @@ good), so a failing set inside a passing one is a flake and says nothing.</p>
 </dl>
 </dd></dl>
 <dl class="py method">
+<dt class="sig sig-object py" id="culpa.evidence.Evidence.recording_many">
+<span class="sig-name descname"><span class="pre">recording_many</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">evaluate_many</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/culpa/evidence.html#Evidence.recording_many"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#culpa.evidence.Evidence.recording_many" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#culpa.evidence.Evidence.recording_many'">¶</a></dt>
+<dd><p><a class="reference internal" href="#culpa.evidence.Evidence.recording" title="culpa.evidence.Evidence.recording"><code class="xref py py-meth docutils literal notranslate"><span class="pre">recording()</span></code></a>, for an oracle that answers a batch of sets.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Callable" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Callable</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+<dl class="py method">
 <dt class="sig sig-object py" id="culpa.evidence.Evidence.sort_items">
 <span class="sig-name descname"><span class="pre">sort_items</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">items</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">conflicts</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">parents</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">preference</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/culpa/evidence.html#Evidence.sort_items"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#culpa.evidence.Evidence.sort_items" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#culpa.evidence.Evidence.sort_items'">¶</a></dt>
 <dd><p>The <a class="reference internal" href="#culpa.evidence.Verdicts" title="culpa.evidence.Verdicts"><code class="xref py py-class docutils literal notranslate"><span class="pre">Verdicts</span></code></a> the runs so far allow.</p>
@@ -266,6 +277,7 @@ good), so a failing set inside a passing one is a flake and says nothing.</p>
 <li><a :data-current="activeSection === '#culpa.evidence.Evidence'" class="reference internal" href="#culpa.evidence.Evidence"><code class="docutils literal notranslate"><span class="pre">Evidence</span></code></a><ul>
 <li><a :data-current="activeSection === '#culpa.evidence.Evidence.believed'" class="reference internal" href="#culpa.evidence.Evidence.believed"><code class="docutils literal notranslate"><span class="pre">Evidence.believed()</span></code></a></li>
 <li><a :data-current="activeSection === '#culpa.evidence.Evidence.recording'" class="reference internal" href="#culpa.evidence.Evidence.recording"><code class="docutils literal notranslate"><span class="pre">Evidence.recording()</span></code></a></li>
+<li><a :data-current="activeSection === '#culpa.evidence.Evidence.recording_many'" class="reference internal" href="#culpa.evidence.Evidence.recording_many"><code class="docutils literal notranslate"><span class="pre">Evidence.recording_many()</span></code></a></li>
 <li><a :data-current="activeSection === '#culpa.evidence.Evidence.sort_items'" class="reference internal" href="#culpa.evidence.Evidence.sort_items"><code class="docutils literal notranslate"><span class="pre">Evidence.sort_items()</span></code></a></li>
 </ul>
 </li>
@@ -289,7 +301,7 @@ good), so a failing set inside a passing one is a flake and says nothing.</p>
 </div>
 </footer>
 </div>
-<script src="../_static/documentation_options.js?v=bbaf98b3"></script>
+<script src="../_static/documentation_options.js?v=53b53b71"></script>
 <script src="../_static/doctools.js?v=fd6eb6e6"></script>
 <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

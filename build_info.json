@@ -1,32 +1,32 @@
 {
   "schema_version": 1,
-  "built_at": "2026-12-22T05:11:25Z",
+  "built_at": "2026-12-22T06:41:22Z",
   "package": {
     "name": "culpa",
-    "version": "0.0.7",
+    "version": "0.0.8",
     "display_name": "culpa",
     "source": "pyproject.toml"
   },
   "git": {
     "available": true,
-    "commit": "8ee4ab9a5937c1beb872fc58bb815e98b0c5ea6c",
-    "short_commit": "8ee4ab9",
+    "commit": "7b804fbc038a4dd7090140290a9f6a6aee187fb7",
+    "short_commit": "7b804fb",
     "branch": "main",
     "tags": [],
     "dirty": false,
     "remote_url": "https://github.com/i2mint/culpa",
-    "commit_url": "https://github.com/i2mint/culpa/commit/8ee4ab9a5937c1beb872fc58bb815e98b0c5ea6c",
+    "commit_url": "https://github.com/i2mint/culpa/commit/7b804fbc038a4dd7090140290a9f6a6aee187fb7",
     "error": null
   },
   "ci": {
     "provider": "github",
     "repository": "i2mint/culpa",
-    "sha": "8ee4ab9a5937c1beb872fc58bb815e98b0c5ea6c",
+    "sha": "7b804fbc038a4dd7090140290a9f6a6aee187fb7",
     "sha_in_history": true,
     "ref": "refs/heads/main",
     "ref_name": "main",
-    "run_id": "50978311561",
-    "run_url": "https://github.com/i2mint/culpa/actions/runs/50978311561",
+    "run_id": "50992380991",
+    "run_url": "https://github.com/i2mint/culpa/actions/runs/50992380991",
     "server_url": "https://github.com"
   },
   "tools": {
@@ -55,21 +55,21 @@
     "docs_dir": "docsrc"
   },
   "site": {
-    "modules_documented": 15,
-    "objects_documented": 132
+    "modules_documented": 16,
+    "objects_documented": 150
   },
   "pypi": {
     "checked": true,
-    "latest": "0.0.8",
+    "latest": "0.0.9",
     "relation": "behind",
     "error": null
   },
-  "reproduce": "git clone https://github.com/i2mint/culpa && cd culpa\ngit checkout 8ee4ab9a5937c1beb872fc58bb815e98b0c5ea6c\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
+  "reproduce": "git clone https://github.com/i2mint/culpa && cd culpa\ngit checkout 7b804fbc038a4dd7090140290a9f6a6aee187fb7\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
   "warnings": [],
   "alignment": {
     "aligned": false,
     "notes": [
-      "The documented version (0.0.7) is behind the latest release on PyPI (0.0.8): `pip install culpa` gives newer code than these docs describe."
+      "The documented version (0.0.8) is behind the latest release on PyPI (0.0.9): `pip install culpa` gives newer code than these docs describe."
     ]
   }
 }

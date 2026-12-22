@@ -51,27 +51,39 @@ assumptions (independent items, one culprit per failing pool) are in doubt.
 | [`POOLING_CEILING`](#culpa.plan.POOLING_CEILING)    | No pooling scheme beats one-at-a-time at or above this failure rate (Ungar 1960).   |
 |---------------------------------------------------------------------|-------------------------------------------------------------------------------------|
 | [`DORFMAN_BREAK_EVEN`](#culpa.plan.DORFMAN_BREAK_EVEN) | Dorfman two-stage pooling beats one-at-a-time below this rate.                      |
+| [`MAX_COPIES`](#culpa.plan.MAX_COPIES)         | more save next to nothing.                                                          |
 
 ### Functions
 
-| [`best_increment`](#culpa.plan.best_increment)(p, \*[, n, scheme])                | The increment size `k` that minimises expected runs per item (`1` = one at a time).   |
-|----------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------|
-| [`big_bang_runs`](#culpa.plan.big_bang_runs)(n, p, \*[, interactions])           | Expected runs to localise everything when all `n` items are integrated at once.       |
-| [`dorfman_per_item`](#culpa.plan.dorfman_per_item)(p, k)                            | Expected runs per item: test pools of `k`, then every member of a failing pool.       |
-| [`entropy`](#culpa.plan.entropy)(p)                                        | Binary entropy in bits: the least expected runs per item any adaptive search needs.   |
-| [`funnel`](#culpa.plan.funnel)(n, p, \*[, run_cost, tiers, interactions]) | Price big bang, increments and one-at-a-time, after optional per-item tiers.          |
-| [`split_per_item`](#culpa.plan.split_per_item)(p, k)                              | Expected runs per item to localise pools of `k` by adaptive splitting.                |
+| [`best_increment`](#culpa.plan.best_increment)(p, \*[, n, scheme])                | The increment size `k` that minimises expected runs per item (`1` = one at a time).    |
+|----------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------|
+| [`big_bang_runs`](#culpa.plan.big_bang_runs)(n, p, \*[, interactions])           | Expected runs to localise everything when all `n` items are integrated at once.        |
+| [`dorfman_per_item`](#culpa.plan.dorfman_per_item)(p, k)                            | Expected runs per item: test pools of `k`, then every member of a failing pool.        |
+| [`entropy`](#culpa.plan.entropy)(p)                                        | Binary entropy in bits: the least expected runs per item any adaptive search needs.    |
+| [`funnel`](#culpa.plan.funnel)(n, p, \*[, run_cost, tiers, interactions]) | Price big bang, increments and one-at-a-time, after optional per-item tiers.           |
+| [`schedules`](#culpa.plan.schedules)(n, p, \*[, machines])                   | Runs against rounds: the ways to localise `n` items, soonest finished first.           |
+| [`split_per_item`](#culpa.plan.split_per_item)(p, k)                              | Expected runs per item to localise pools of `k` by adaptive splitting.                 |
+| [`two_round_design`](#culpa.plan.two_round_design)(n, p)                            | The `(size, copies)` of the pools that take the fewest expected runs for `n` items.    |
+| [`two_round_runs`](#culpa.plan.two_round_runs)(n, p, size, copies)                | The runs of each round: `n` items in `copies` pools of `size`, then what none cleared. |
 
 ### Classes
 
-| [`Option`](#culpa.plan.Option)(name, increment, oracle_runs, cost[, ...])   | One way to validate the items, priced.            |
-|------------------------------------------------------------------------------------------------------|---------------------------------------------------|
-| [`Plan`](#culpa.plan.Plan)(n, p, residual_p, options)                     | The options compared, cheapest first, and why.    |
-| [`Tier`](#culpa.plan.Tier)(name, cost, catch)                             | A per-item check run before the expensive oracle. |
+| [`Option`](#culpa.plan.Option)(name, increment, oracle_runs, cost[, ...])   | One way to validate the items, priced.                                |
+|------------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------|
+| [`Plan`](#culpa.plan.Plan)(n, p, residual_p, options)                     | The options compared, cheapest first, and why.                        |
+| [`Schedule`](#culpa.plan.Schedule)(name, strategy, runs, rounds, waits)       | One way to localise everything: what it costs, and how long it takes. |
+| [`Tier`](#culpa.plan.Tier)(name, cost, catch)                             | A per-item check run before the expensive oracle.                     |
 
 ### culpa.plan.DORFMAN_BREAK_EVEN *= 0.30663872564936523*
 
 Dorfman two-stage pooling beats one-at-a-time below this rate.
+
+### culpa.plan.MAX_COPIES *= 4*
+
+more save next to nothing.
+
+* **Type:**
+  Pools an item is put in at most, by [`two_round_design()`](#culpa.plan.two_round_design)
 
 ### *class* culpa.plan.Option(name, increment, oracle_runs, cost, notes=list())
 
@@ -99,6 +111,31 @@ The options as a small text table.
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### *class* culpa.plan.Schedule(name, strategy, runs, rounds, waits)
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+One way to localise everything: what it costs, and how long it takes.
+
+#### rounds *: [float](https://docs.python.org/3/builtins/functions.html#float)*
+
+Batches started one after the other.
+
+#### runs *: [float](https://docs.python.org/3/builtins/functions.html#float)*
+
+Expected oracle runs, all machines together.
+
+#### strategy *: [Optional](https://docs.python.org/3/library/typing.html#typing.Optional)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]*
+
+The `strategy` of `culpa.localize.localize()` that does it, if one does.
+
+#### waits *: [float](https://docs.python.org/3/builtins/functions.html#float)*
+
+a round of more runs than machines takes several.
+
+* **Type:**
+  Wall-clock time, in runs
 
 ### *class* culpa.plan.Tier(name, cost, catch)
 
@@ -196,6 +233,30 @@ Three options, after the tiers have lowered `p` to its residual:
 ['one at a time', 'one at a time']
 ```
 
+### culpa.plan.schedules(n, p, `*`, machines=None)
+
+Runs against rounds: the ways to localise `n` items, soonest finished first.
+
+Each starts with one run of everything; when that fails, each ends with one of what is
+kept. In between:
+
+- **split**: one run after the other, the fewest runs (`strategy='split'`);
+- **two rounds**: pools, then single items (`strategy='two-round'`);
+- **one at a time**: every item alone, all in one round.
+
+`machines`: how many runs go at the same time (`None`: as many as asked for).
+
+```pycon
+>>> for s in schedules(200, 0.02, machines=16):
+...     print(f"{s.name:<14}{s.runs:>6.0f} runs{s.waits:>5.0f} waits")
+two rounds        45 runs    6 waits
+one at a time    198 runs   15 waits
+split             32 runs   32 waits
+```
+
+* **Return type:**
+  [`List`](https://docs.python.org/3/library/typing.html#typing.List)[[`Schedule`](#culpa.plan.Schedule)]
+
 ### culpa.plan.split_per_item(p, k)
 
 Expected runs per item to localise pools of `k` by adaptive splitting.
@@ -218,3 +279,33 @@ random worlds (`n = 200`, `p` from 0.005 to 0.3).
 
 * **Return type:**
   [`float`](https://docs.python.org/3/builtins/functions.html#float)
+
+### culpa.plan.two_round_design(n, p)
+
+The `(size, copies)` of the pools that take the fewest expected runs for `n` items.
+
+`(1, 1)`, every item alone, when no pool pays.
+
+```pycon
+>>> [two_round_design(500, p) for p in (0.005, 0.02, 0.1, 0.4)]
+[(72, 4), (30, 4), (7, 2), (1, 1)]
+```
+
+* **Return type:**
+  [`Tuple`](https://docs.python.org/3/library/typing.html#typing.Tuple)[[`int`](https://docs.python.org/3/builtins/functions.html#int), [`int`](https://docs.python.org/3/builtins/functions.html#int)]
+
+### culpa.plan.two_round_runs(n, p, size, copies)
+
+The runs of each round: `n` items in `copies` pools of `size`, then what none cleared.
+
+The second is an expectation: the `d` broken items, and each healthy one whose every
+pool holds a broken one, averaged over `d`. (The pools of an item are unlucky
+together when `d` happens to be high, so the average rate alone is too hopeful.)
+
+```pycon
+>>> [round(runs, 1) for runs in two_round_runs(200, 0.02, 25, 3)]
+[24, 20.2]
+```
+
+* **Return type:**
+  [`Tuple`](https://docs.python.org/3/library/typing.html#typing.Tuple)[[`int`](https://docs.python.org/3/builtins/functions.html#int), [`float`](https://docs.python.org/3/builtins/functions.html#float)]

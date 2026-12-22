@@ -1,4 +1,4 @@
-> built 2026-12-22 05:11 UTC from 8ee4ab9 (main) · culpa 0.0.7. Details: build_info.json
+> built 2026-12-22 06:41 UTC from 7b804fb (main) · culpa 0.0.8. Details: build_info.json
 
 # index.html.md
 
@@ -63,6 +63,34 @@ found = localize(modules, tiered(compiles, unit_tests, end_to_end))
 ```
 
 `tiered` runs its oracles cheapest first and stops at the first that does not pass. Each tier must be a sound filter for the next (a set that does not compile fails its end-to-end tests too), so the expensive tier runs only on sets every cheaper one passed. Items a cheap per-item check already flagged go in `known_culprits=` and cost no runs at all.
+
+## Many machines: fewer waits, more runs
+
+The default search runs one set at a time, so other machines sit idle. `strategy='two-round'` finds the culprits in two batches: every item in a few shuffled pools, then every item that no passing pool cleared, alone.
+
+```python
+from culpa import in_threads, localize
+
+found = localize(
+    modules,
+    evaluate,
+    strategy="two-round",
+    evaluate_many=in_threads(evaluate, workers=16),
+)
+found.runs, found.rounds
+```
+
+`evaluate_many` takes a list of sets and returns their outcomes in the same order, so a CI that starts many jobs at once fits too. The whole search for `n = 200` (mean of 200 simulated worlds, `p` not given; one wait is the time of one run):
+
+|     p |   default search: runs = waits |   two rounds: runs |   waits, 16 machines |   waits, 64 machines |
+|-------|--------------------------------|--------------------|----------------------|----------------------|
+| 0.005 |                             15 |                 21 |                  3.6 |                  2.9 |
+| 0.02  |                             39 |                 46 |                  5.6 |                  4   |
+| 0.05  |                             71 |                 99 |                  8.9 |                  4.6 |
+| 0.1   |                            113 |                180 |                 13.9 |                  5.9 |
+| 0.2   |                            172 |                224 |                 16.8 |                  6.8 |
+
+Give `p=` when you know it: 121 runs instead of 180 at 0.1. With flaky tests, give `confirm=` too: with 3% false failures it cut the searches that blamed a healthy item from 238 to 10 of 1,500 (40 items, 6% broken, `p` given). `culpa.schedules(n, p, machines=16)` lists the choices with their runs and waits. Interactions are still searched one run at a time.
 
 ## Big bang or increments?
 
@@ -131,26 +159,28 @@ splitting, near the information bound) followed by conflict shrinking
 - `read_spectrum()`: one run of many scenarios read as many tests (coverage);
 - [`culpa.sim`](_autosummary/culpa.sim.html.md#module-culpa.sim): simulated worlds to price a strategy before spending real runs;
 - [`culpa.pooling`](_autosummary/culpa.pooling.html.md#module-culpa.pooling): how big the next pool is, when nobody knows how much is broken;
+- [`culpa.rounds`](_autosummary/culpa.rounds.html.md#module-culpa.rounds): the culprits in two batches of runs, when machines are idle;
 - `split_clusters()`: items that break together, searched cluster by cluster;
 - [`culpa.search`](_autosummary/culpa.search.html.md#module-culpa.search), [`culpa.split`](_autosummary/culpa.split.html.md#module-culpa.split): the two searches, usable directly.
 
 ### Modules
 
-| [`base`](_autosummary/culpa.base.html.md#module-culpa.base)                                           | The vocabulary: items, sets of items, verdicts, and what an oracle returns.                          |
-|-------------------------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------|
-| [`batching`](_autosummary/culpa.batching.html.md#module-culpa.batching)                                   | How many changes to search together, given how often integration fails.                              |
-| [`clusters`](_autosummary/culpa.clusters.html.md#module-culpa.clusters)                                   | Items that break together: find the broken clusters first, then look inside them.                    |
-| [`cost`](_autosummary/culpa.cost.html.md#module-culpa.cost)                                           | What an evaluation costs — per validation tier, and per change.                                      |
-| [`evidence`](_autosummary/culpa.evidence.html.md#module-culpa.evidence)                                   | What a search that stopped early may still claim about each item.                                    |
-| [`localize`](_autosummary/culpa.localize.html.md#culpa.localize)(items, evaluate, \*[, strategy, p, ...]) | Test all `items` together; when that fails, find the culprits and interactions.                      |
-| [`picire_backend`](_autosummary/culpa.picire_backend.html.md#module-culpa.picire_backend)                       | An optional `shrink=` backend: delta debugging by [picire](https://github.com/renatahodovan/picire). |
-| [`plan`](_autosummary/culpa.plan.html.md#module-culpa.plan)                                           | How many runs a localisation will cost, and how big each increment should be.                        |
-| [`pooling`](_autosummary/culpa.pooling.html.md#module-culpa.pooling)                                     | How big the next pool should be: the strategy generalised binary splitting is given.                 |
-| [`prereq`](_autosummary/culpa.prereq.html.md#module-culpa.prereq)                                       | Stacked changes: when the candidates are not independent.                                            |
-| [`search`](_autosummary/culpa.search.html.md#module-culpa.search)                                       | The search: from expensive yes/no evaluations to maximal good sets.                                  |
-| [`sim`](_autosummary/culpa.sim.html.md#module-culpa.sim)                                             | Simulated worlds: known culprits, interactions and flakes, to measure a strategy.                    |
-| [`spectrum`](_autosummary/culpa.spectrum.html.md#module-culpa.spectrum)                                   | Read one big run of many scenarios as many tests at once.                                            |
-| [`split`](_autosummary/culpa.split.html.md#module-culpa.split)                                         | Generalised binary splitting: find the items that fail on their own, near the bound.                 |
+| [`base`](_autosummary/culpa.base.html.md#module-culpa.base)                                        | The vocabulary: items, sets of items, verdicts, and what an oracle returns.                          |
+|----------------------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------|
+| [`batching`](_autosummary/culpa.batching.html.md#module-culpa.batching)                                | How many changes to search together, given how often integration fails.                              |
+| [`clusters`](_autosummary/culpa.clusters.html.md#module-culpa.clusters)                                | Items that break together: find the broken clusters first, then look inside them.                    |
+| [`cost`](_autosummary/culpa.cost.html.md#module-culpa.cost)                                        | What an evaluation costs — per validation tier, and per change.                                      |
+| [`evidence`](_autosummary/culpa.evidence.html.md#module-culpa.evidence)                                | What a search that stopped early may still claim about each item.                                    |
+| [`localize`](_autosummary/culpa.localize.html.md#culpa.localize)(items, evaluate, \*[, strategy, ...]) | Test all `items` together; when that fails, find the culprits and interactions.                      |
+| [`picire_backend`](_autosummary/culpa.picire_backend.html.md#module-culpa.picire_backend)                    | An optional `shrink=` backend: delta debugging by [picire](https://github.com/renatahodovan/picire). |
+| [`plan`](_autosummary/culpa.plan.html.md#module-culpa.plan)                                        | How many runs a localisation will cost, and how big each increment should be.                        |
+| [`pooling`](_autosummary/culpa.pooling.html.md#module-culpa.pooling)                                  | How big the next pool should be: the strategy generalised binary splitting is given.                 |
+| [`prereq`](_autosummary/culpa.prereq.html.md#module-culpa.prereq)                                    | Stacked changes: when the candidates are not independent.                                            |
+| [`rounds`](_autosummary/culpa.rounds.html.md#module-culpa.rounds)                                    | Many runs at once: find the culprits in two rounds, when machines are idle.                          |
+| [`search`](_autosummary/culpa.search.html.md#module-culpa.search)                                    | The search: from expensive yes/no evaluations to maximal good sets.                                  |
+| [`sim`](_autosummary/culpa.sim.html.md#module-culpa.sim)                                          | Simulated worlds: known culprits, interactions and flakes, to measure a strategy.                    |
+| [`spectrum`](_autosummary/culpa.spectrum.html.md#module-culpa.spectrum)                                | Read one big run of many scenarios as many tests at once.                                            |
+| [`split`](_autosummary/culpa.split.html.md#module-culpa.split)                                      | Generalised binary splitting: find the items that fail on their own, near the bound.                 |
 
 
 # _autosummary/culpa.base.html.md
@@ -891,6 +921,13 @@ The minimal ones of `conflicts`, without those that passed when run again.
 * **Return type:**
   [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)], [`OutcomeLike`](_autosummary/culpa.base.html.md#culpa.base.OutcomeLike)]
 
+#### recording_many(evaluate_many)
+
+[`recording()`](_autosummary/culpa.evidence.html.md#culpa.evidence.Evidence.recording), for an oracle that answers a batch of sets.
+
+* **Return type:**
+  [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)
+
 #### sort_items(items, `*`, conflicts=(), parents=None, preference=None)
 
 The [`Verdicts`](_autosummary/culpa.evidence.html.md#culpa.evidence.Verdicts) the runs so far allow.
@@ -942,7 +979,7 @@ Alias for field number 3
 
 # culpa.localize
 
-### culpa.localize(items, evaluate, \*, strategy='split', p=None, pool_size=None, risk=None, clusters=None, shrink=<function quickxplain>, known_culprits=(), known_conflicts=(), depends_on=None, weight=None, confirm=None, all_conflicts=False, max_runs=None, max_seconds=None, use_cache=True, on_event=None)
+### culpa.localize(items, evaluate, \*, strategy='split', evaluate_many=None, p=None, pool_size=None, risk=None, clusters=None, shrink=<function quickxplain>, known_culprits=(), known_conflicts=(), depends_on=None, weight=None, confirm=None, all_conflicts=False, max_runs=None, max_seconds=None, use_cache=True, on_event=None)
 
 Test all `items` together; when that fails, find the culprits and interactions.
 
@@ -950,17 +987,25 @@ Test all `items` together; when that fails, find the culprits and interactions.
   * **items** ([`Iterable`](https://docs.python.org/3/library/typing.html#typing.Iterable)[[`Hashable`](https://docs.python.org/3/library/typing.html#typing.Hashable)]) – What can be in or out (hashable ids; they are ordered by `str`).
   * **evaluate** ([`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)], [`OutcomeLike`](_autosummary/culpa.base.html.md#culpa.base.OutcomeLike)]) – The oracle, `set -> outcome` (or `set -> bool`, True meaning
     good). Compose tiers with `tiered()`.
-  * **strategy** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – `'split'` (default) or `'conflicts'`; see the module docstring.
+  * **strategy** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – `'split'` (default), `'conflicts'` or `'two-round'`; see the
+    module docstring.
+  * **evaluate_many** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`Sequence`](https://docs.python.org/3/library/typing.html#typing.Sequence)[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]], [`Iterable`](https://docs.python.org/3/library/typing.html#typing.Iterable)[[`OutcomeLike`](_autosummary/culpa.base.html.md#culpa.base.OutcomeLike)]]]) – For `'two-round'`: the oracle for a batch of sets,
+    `[set, ...] -> [outcome, ...]`, such as
+    `culpa.in_threads(evaluate, workers=8)`. Default: `evaluate`, one set
+    after the other. The runs outside the two rounds (everything together,
+    interactions, the kept set) still go through `evaluate`, and `confirm`
+    reruns the culprits one after the other.
   * **p** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`float`](https://docs.python.org/3/builtins/functions.html#float)]) – Prior probability that an item is broken (`'split'` sizes its pools from
-    it); estimated from the culprits found when `None`.
+    it); estimated from the culprits found when `None`. `'two-round'` cannot
+    estimate it, and assumes [`culpa.rounds.ASSUMED_RATE`](_autosummary/culpa.rounds.html.md#culpa.rounds.ASSUMED_RATE).
   * **pool_size** ([`Union`](https://docs.python.org/3/library/typing.html#typing.Union)[[`None`](https://docs.python.org/3/builtins/constants.html#None), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`PoolState`](_autosummary/culpa.pooling.html.md#culpa.pooling.PoolState)], [`int`](https://docs.python.org/3/builtins/functions.html#int)]]) – How `'split'` sizes its pools when `p` is not known:
     `'estimated'` (default), `'gallop'` (fewer runs when at most about one
     item in ten is broken), `'zigzag'` (when only a handful are), or a
     function; see [`culpa.pooling`](_autosummary/culpa.pooling.html.md#module-culpa.pooling).
   * **risk** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Mapping`](https://docs.python.org/3/library/typing.html#typing.Mapping)[[`Hashable`](https://docs.python.org/3/library/typing.html#typing.Hashable), [`float`](https://docs.python.org/3/builtins/functions.html#float)]]) – `item -> probability it is broken`, between 0 and 1 (a
     `ValueError` otherwise). Items at [`culpa.split.ALONE_FROM`](_autosummary/culpa.split.html.md#culpa.split.ALONE_FROM) or above
-    are tested alone; the rest are pooled least risky first, and shrinking
-    tries the riskiest first. A per-unit failure history fits as is; scores
+    are tested alone; the rest are pooled (least risky first by `'split'`), and
+    shrinking tries the riskiest first. A per-unit failure history fits as is; scores
     of another scale (a fault-localisation score, lines of code) must be
     calibrated first: [`culpa.spectrum.Spectrum.as_risk()`](_autosummary/culpa.spectrum.html.md#culpa.spectrum.Spectrum.as_risk).
   * **clusters** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Iterable`](https://docs.python.org/3/library/typing.html#typing.Iterable)[[`Iterable`](https://docs.python.org/3/library/typing.html#typing.Iterable)[[`Hashable`](https://docs.python.org/3/library/typing.html#typing.Hashable)]]]) – Groups of items that tend to break together (the modules of a package,
@@ -985,9 +1030,11 @@ Test all `items` together; when that fails, find the culprits and interactions.
     between the items and one maximal good set (default False: cheaper). Sets
     `conflicts_complete` when the search finishes.
   * **max_runs** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`int`](https://docs.python.org/3/builtins/functions.html#int)]) – Budgets; the answer so far is returned when one trips,
-    with the items it does not settle in `undecided`.
+    with the items it does not settle in `undecided`. A run, or a batch given
+    to `evaluate_many`, is not interrupted: seconds are checked before each.
   * **max_seconds** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`float`](https://docs.python.org/3/builtins/functions.html#float)]) – Budgets; the answer so far is returned when one trips,
-    with the items it does not settle in `undecided`.
+    with the items it does not settle in `undecided`. A run, or a batch given
+    to `evaluate_many`, is not interrupted: seconds are checked before each.
   * **use_cache** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – Never run the same set twice (default True).
   * **on_event** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)], [`None`](https://docs.python.org/3/builtins/constants.html#None)]]) – `(event_name, payload)` progress callback.
 * **Return type:**
@@ -1100,27 +1147,39 @@ assumptions (independent items, one culprit per failing pool) are in doubt.
 | [`POOLING_CEILING`](_autosummary/culpa.plan.html.md#culpa.plan.POOLING_CEILING)    | No pooling scheme beats one-at-a-time at or above this failure rate (Ungar 1960).   |
 |---------------------------------------------------------------------|-------------------------------------------------------------------------------------|
 | [`DORFMAN_BREAK_EVEN`](_autosummary/culpa.plan.html.md#culpa.plan.DORFMAN_BREAK_EVEN) | Dorfman two-stage pooling beats one-at-a-time below this rate.                      |
+| [`MAX_COPIES`](_autosummary/culpa.plan.html.md#culpa.plan.MAX_COPIES)         | more save next to nothing.                                                          |
 
 ### Functions
 
-| [`best_increment`](_autosummary/culpa.plan.html.md#culpa.plan.best_increment)(p, \*[, n, scheme])                | The increment size `k` that minimises expected runs per item (`1` = one at a time).   |
-|----------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------|
-| [`big_bang_runs`](_autosummary/culpa.plan.html.md#culpa.plan.big_bang_runs)(n, p, \*[, interactions])           | Expected runs to localise everything when all `n` items are integrated at once.       |
-| [`dorfman_per_item`](_autosummary/culpa.plan.html.md#culpa.plan.dorfman_per_item)(p, k)                            | Expected runs per item: test pools of `k`, then every member of a failing pool.       |
-| [`entropy`](_autosummary/culpa.plan.html.md#culpa.plan.entropy)(p)                                        | Binary entropy in bits: the least expected runs per item any adaptive search needs.   |
-| [`funnel`](_autosummary/culpa.plan.html.md#culpa.plan.funnel)(n, p, \*[, run_cost, tiers, interactions]) | Price big bang, increments and one-at-a-time, after optional per-item tiers.          |
-| [`split_per_item`](_autosummary/culpa.plan.html.md#culpa.plan.split_per_item)(p, k)                              | Expected runs per item to localise pools of `k` by adaptive splitting.                |
+| [`best_increment`](_autosummary/culpa.plan.html.md#culpa.plan.best_increment)(p, \*[, n, scheme])                | The increment size `k` that minimises expected runs per item (`1` = one at a time).    |
+|----------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------|
+| [`big_bang_runs`](_autosummary/culpa.plan.html.md#culpa.plan.big_bang_runs)(n, p, \*[, interactions])           | Expected runs to localise everything when all `n` items are integrated at once.        |
+| [`dorfman_per_item`](_autosummary/culpa.plan.html.md#culpa.plan.dorfman_per_item)(p, k)                            | Expected runs per item: test pools of `k`, then every member of a failing pool.        |
+| [`entropy`](_autosummary/culpa.plan.html.md#culpa.plan.entropy)(p)                                        | Binary entropy in bits: the least expected runs per item any adaptive search needs.    |
+| [`funnel`](_autosummary/culpa.plan.html.md#culpa.plan.funnel)(n, p, \*[, run_cost, tiers, interactions]) | Price big bang, increments and one-at-a-time, after optional per-item tiers.           |
+| [`schedules`](_autosummary/culpa.plan.html.md#culpa.plan.schedules)(n, p, \*[, machines])                   | Runs against rounds: the ways to localise `n` items, soonest finished first.           |
+| [`split_per_item`](_autosummary/culpa.plan.html.md#culpa.plan.split_per_item)(p, k)                              | Expected runs per item to localise pools of `k` by adaptive splitting.                 |
+| [`two_round_design`](_autosummary/culpa.plan.html.md#culpa.plan.two_round_design)(n, p)                            | The `(size, copies)` of the pools that take the fewest expected runs for `n` items.    |
+| [`two_round_runs`](_autosummary/culpa.plan.html.md#culpa.plan.two_round_runs)(n, p, size, copies)                | The runs of each round: `n` items in `copies` pools of `size`, then what none cleared. |
 
 ### Classes
 
-| [`Option`](_autosummary/culpa.plan.html.md#culpa.plan.Option)(name, increment, oracle_runs, cost[, ...])   | One way to validate the items, priced.            |
-|------------------------------------------------------------------------------------------------------|---------------------------------------------------|
-| [`Plan`](_autosummary/culpa.plan.html.md#culpa.plan.Plan)(n, p, residual_p, options)                     | The options compared, cheapest first, and why.    |
-| [`Tier`](_autosummary/culpa.plan.html.md#culpa.plan.Tier)(name, cost, catch)                             | A per-item check run before the expensive oracle. |
+| [`Option`](_autosummary/culpa.plan.html.md#culpa.plan.Option)(name, increment, oracle_runs, cost[, ...])   | One way to validate the items, priced.                                |
+|------------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------|
+| [`Plan`](_autosummary/culpa.plan.html.md#culpa.plan.Plan)(n, p, residual_p, options)                     | The options compared, cheapest first, and why.                        |
+| [`Schedule`](_autosummary/culpa.plan.html.md#culpa.plan.Schedule)(name, strategy, runs, rounds, waits)       | One way to localise everything: what it costs, and how long it takes. |
+| [`Tier`](_autosummary/culpa.plan.html.md#culpa.plan.Tier)(name, cost, catch)                             | A per-item check run before the expensive oracle.                     |
 
 ### culpa.plan.DORFMAN_BREAK_EVEN *= 0.30663872564936523*
 
 Dorfman two-stage pooling beats one-at-a-time below this rate.
+
+### culpa.plan.MAX_COPIES *= 4*
+
+more save next to nothing.
+
+* **Type:**
+  Pools an item is put in at most, by [`two_round_design()`](_autosummary/culpa.plan.html.md#culpa.plan.two_round_design)
 
 ### *class* culpa.plan.Option(name, increment, oracle_runs, cost, notes=list())
 
@@ -1148,6 +1207,31 @@ The options as a small text table.
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### *class* culpa.plan.Schedule(name, strategy, runs, rounds, waits)
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+One way to localise everything: what it costs, and how long it takes.
+
+#### rounds *: [float](https://docs.python.org/3/builtins/functions.html#float)*
+
+Batches started one after the other.
+
+#### runs *: [float](https://docs.python.org/3/builtins/functions.html#float)*
+
+Expected oracle runs, all machines together.
+
+#### strategy *: [Optional](https://docs.python.org/3/library/typing.html#typing.Optional)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]*
+
+The `strategy` of `culpa.localize.localize()` that does it, if one does.
+
+#### waits *: [float](https://docs.python.org/3/builtins/functions.html#float)*
+
+a round of more runs than machines takes several.
+
+* **Type:**
+  Wall-clock time, in runs
 
 ### *class* culpa.plan.Tier(name, cost, catch)
 
@@ -1245,6 +1329,30 @@ Three options, after the tiers have lowered `p` to its residual:
 ['one at a time', 'one at a time']
 ```
 
+### culpa.plan.schedules(n, p, `*`, machines=None)
+
+Runs against rounds: the ways to localise `n` items, soonest finished first.
+
+Each starts with one run of everything; when that fails, each ends with one of what is
+kept. In between:
+
+- **split**: one run after the other, the fewest runs (`strategy='split'`);
+- **two rounds**: pools, then single items (`strategy='two-round'`);
+- **one at a time**: every item alone, all in one round.
+
+`machines`: how many runs go at the same time (`None`: as many as asked for).
+
+```pycon
+>>> for s in schedules(200, 0.02, machines=16):
+...     print(f"{s.name:<14}{s.runs:>6.0f} runs{s.waits:>5.0f} waits")
+two rounds        45 runs    6 waits
+one at a time    198 runs   15 waits
+split             32 runs   32 waits
+```
+
+* **Return type:**
+  [`List`](https://docs.python.org/3/library/typing.html#typing.List)[[`Schedule`](_autosummary/culpa.plan.html.md#culpa.plan.Schedule)]
+
 ### culpa.plan.split_per_item(p, k)
 
 Expected runs per item to localise pools of `k` by adaptive splitting.
@@ -1267,6 +1375,36 @@ random worlds (`n = 200`, `p` from 0.005 to 0.3).
 
 * **Return type:**
   [`float`](https://docs.python.org/3/builtins/functions.html#float)
+
+### culpa.plan.two_round_design(n, p)
+
+The `(size, copies)` of the pools that take the fewest expected runs for `n` items.
+
+`(1, 1)`, every item alone, when no pool pays.
+
+```pycon
+>>> [two_round_design(500, p) for p in (0.005, 0.02, 0.1, 0.4)]
+[(72, 4), (30, 4), (7, 2), (1, 1)]
+```
+
+* **Return type:**
+  [`Tuple`](https://docs.python.org/3/library/typing.html#typing.Tuple)[[`int`](https://docs.python.org/3/builtins/functions.html#int), [`int`](https://docs.python.org/3/builtins/functions.html#int)]
+
+### culpa.plan.two_round_runs(n, p, size, copies)
+
+The runs of each round: `n` items in `copies` pools of `size`, then what none cleared.
+
+The second is an expectation: the `d` broken items, and each healthy one whose every
+pool holds a broken one, averaged over `d`. (The pools of an item are unlucky
+together when `d` happens to be high, so the average rate alone is too hopeful.)
+
+```pycon
+>>> [round(runs, 1) for runs in two_round_runs(200, 0.02, 25, 3)]
+[24, 20.2]
+```
+
+* **Return type:**
+  [`Tuple`](https://docs.python.org/3/library/typing.html#typing.Tuple)[[`int`](https://docs.python.org/3/builtins/functions.html#int), [`float`](https://docs.python.org/3/builtins/functions.html#float)]
 
 
 # _autosummary/culpa.pooling.html.md
@@ -1658,6 +1796,163 @@ Merging these brings the rest along for free.
 
 * **Return type:**
   [`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)
+
+
+# _autosummary/culpa.rounds.html.md
+
+# culpa.rounds
+
+Many runs at once: find the culprits in two rounds, when machines are idle.
+
+[`culpa.split.split_culprits()`](_autosummary/culpa.split.html.md#culpa.split.split_culprits) spends the fewest runs, but each run waits for the one
+before it. With several machines the wait matters more than the count. A **round** is a
+batch of runs started together, and [`split_in_two_rounds()`](_autosummary/culpa.rounds.html.md#culpa.rounds.split_in_two_rounds) needs two:
+
+1. **Pools**: every item goes into a few pools, each shuffled differently. One pool that
+   passes clears all its members.
+2. **Singles**: every item that no passing pool cleared is run alone.
+
+This is conservative two-stage group testing: every culprit was seen failing on its own,
+so nothing is only deduced. With one pool per item it is Dorfman’s scheme; with two to
+four it needs fewer runs when few items are broken
+([`culpa.plan.two_round_design()`](_autosummary/culpa.plan.html.md#culpa.plan.two_round_design) chooses).
+
+The seam is `evaluate_many`: a list of sets in, their outcomes out, in the same order.
+[`in_threads()`](_autosummary/culpa.rounds.html.md#culpa.rounds.in_threads) makes one from an ordinary oracle; a CI that takes many jobs at once is
+another.
+
+```pycon
+>>> from culpa.base import as_oracle
+>>> broken = {'c07', 'c31'}
+>>> many = in_threads(as_oracle(lambda s: not broken & s), workers=4)
+>>> found = split_in_two_rounds([f'c{i:02d}' for i in range(60)], many, p=0.03)
+>>> sorted(found.culprits), found.rounds, found.runs < 60
+(['c07', 'c31'], 2, True)
+```
+
+### Module Attributes
+
+| [`EvaluateMany`](_autosummary/culpa.rounds.html.md#culpa.rounds.EvaluateMany)   | the sets of one round in, their outcomes out, in the same order.        |
+|-----------------------------------------------------------------|-------------------------------------------------------------------------|
+| [`ASSUMED_RATE`](_autosummary/culpa.rounds.html.md#culpa.rounds.ASSUMED_RATE)   | The rate of broken items the pools are sized for when nobody gives one. |
+
+### Functions
+
+| [`ask_many`](_autosummary/culpa.rounds.html.md#culpa.rounds.ask_many)(evaluate_many, subsets)                | The outcomes of `subsets`, or a `ValueError` when some are missing.              |
+|--------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------|
+| [`in_threads`](_autosummary/culpa.rounds.html.md#culpa.rounds.in_threads)(evaluate, \*, workers)               | `evaluate` as a batch oracle that runs up to `workers` sets at the same time.    |
+| [`one_by_one`](_autosummary/culpa.rounds.html.md#culpa.rounds.one_by_one)(evaluate)                            | `evaluate` as a batch oracle that runs the sets in turn: the default, no faster. |
+| [`shuffled_pools`](_autosummary/culpa.rounds.html.md#culpa.rounds.shuffled_pools)(items, \*, size, copies[, seed]) | Pools of at most `size`, with every item in `copies` of them.                    |
+| [`split_in_two_rounds`](_autosummary/culpa.rounds.html.md#culpa.rounds.split_in_two_rounds)(items, evaluate_many, \*)   | Find the items of `items` that fail on their own, in two rounds of runs.         |
+
+### culpa.rounds.ASSUMED_RATE *= 0.02*
+
+The rate of broken items the pools are sized for when nobody gives one.
+
+### culpa.rounds.EvaluateMany
+
+the sets of one round in, their outcomes out, in the same order.
+
+* **Type:**
+  A batch oracle
+
+alias of `Callable`[[[`Sequence`](https://docs.python.org/3/library/typing.html#typing.Sequence)[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]], [`Iterable`](https://docs.python.org/3/library/typing.html#typing.Iterable)[[`OutcomeLike`](_autosummary/culpa.base.html.md#culpa.base.OutcomeLike)]]
+
+### culpa.rounds.ask_many(evaluate_many, subsets)
+
+The outcomes of `subsets`, or a `ValueError` when some are missing.
+
+```pycon
+>>> ask_many(lambda subsets: [], [frozenset('a')])
+Traceback (most recent call last):
+...
+ValueError: evaluate_many answered 0 outcomes for 1 sets: it owes one for each, in order.
+```
+
+* **Return type:**
+  [`List`](https://docs.python.org/3/library/typing.html#typing.List)[[`OutcomeLike`](_autosummary/culpa.base.html.md#culpa.base.OutcomeLike)]
+
+### culpa.rounds.in_threads(evaluate, `*`, workers)
+
+`evaluate` as a batch oracle that runs up to `workers` sets at the same time.
+
+`evaluate` must be safe to call from several threads: each call needs its own
+working copy of whatever it integrates the items into.
+
+* **Return type:**
+  [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`Sequence`](https://docs.python.org/3/library/typing.html#typing.Sequence)[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]], [`Iterable`](https://docs.python.org/3/library/typing.html#typing.Iterable)[[`OutcomeLike`](_autosummary/culpa.base.html.md#culpa.base.OutcomeLike)]]
+
+### culpa.rounds.one_by_one(evaluate)
+
+`evaluate` as a batch oracle that runs the sets in turn: the default, no faster.
+
+[`split_in_two_rounds()`](_autosummary/culpa.rounds.html.md#culpa.rounds.split_in_two_rounds) gives it one set at a time, so that a budget in seconds is
+looked at before each run, and each run counts as a round.
+
+```pycon
+>>> from culpa.base import as_oracle
+>>> many = one_by_one(as_oracle(lambda s: 'b' not in s))
+>>> [outcome.verdict.value for outcome in many([frozenset('a'), frozenset('ab')])]
+['pass', 'fail']
+```
+
+* **Return type:**
+  [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`Sequence`](https://docs.python.org/3/library/typing.html#typing.Sequence)[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]], [`Iterable`](https://docs.python.org/3/library/typing.html#typing.Iterable)[[`OutcomeLike`](_autosummary/culpa.base.html.md#culpa.base.OutcomeLike)]]
+
+### culpa.rounds.shuffled_pools(items, `*`, size, copies, seed=0)
+
+Pools of at most `size`, with every item in `copies` of them.
+
+The first copy keeps the order of `items`, so neighbours that break together share
+a pool; the others are shuffled, so an item shares its pools with different ones.
+
+```pycon
+>>> shuffled_pools('abcdef', size=3, copies=1)
+[['a', 'b', 'c'], ['d', 'e', 'f']]
+>>> pools = shuffled_pools('abcdef', size=3, copies=2)
+>>> len(pools), sorted(pools[2] + pools[3])
+(4, ['a', 'b', 'c', 'd', 'e', 'f'])
+```
+
+* **Return type:**
+  [`List`](https://docs.python.org/3/library/typing.html#typing.List)[[`List`](https://docs.python.org/3/library/typing.html#typing.List)[[`Hashable`](https://docs.python.org/3/library/typing.html#typing.Hashable)]]
+
+### culpa.rounds.split_in_two_rounds(items, evaluate_many, `*`, p=None, risk=None, depends_on=None, confirm_many=None, max_runs=None, max_seconds=None, seed=0, on_event=None)
+
+Find the items of `items` that fail on their own, in two rounds of runs.
+
+* **Parameters:**
+  * **items** ([`Iterable`](https://docs.python.org/3/library/typing.html#typing.Iterable)[[`Hashable`](https://docs.python.org/3/library/typing.html#typing.Hashable)]) – The candidates.
+  * **evaluate_many** ([`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`Sequence`](https://docs.python.org/3/library/typing.html#typing.Sequence)[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]], [`Iterable`](https://docs.python.org/3/library/typing.html#typing.Iterable)[[`OutcomeLike`](_autosummary/culpa.base.html.md#culpa.base.OutcomeLike)]]) – The batch oracle: `[set, ...] -> [outcome, ...]`.
+  * **p** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`float`](https://docs.python.org/3/builtins/functions.html#float)]) – Prior probability that an item is broken; it sizes the pools
+    ([`ASSUMED_RATE`](_autosummary/culpa.rounds.html.md#culpa.rounds.ASSUMED_RATE) when `None`). A wrong rate costs runs, never a
+    wrong answer.
+  * **risk** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Mapping`](https://docs.python.org/3/library/typing.html#typing.Mapping)[[`Hashable`](https://docs.python.org/3/library/typing.html#typing.Hashable), [`float`](https://docs.python.org/3/builtins/functions.html#float)]]) – `item -> probability it is broken`. Items at
+    [`culpa.split.ALONE_FROM`](_autosummary/culpa.split.html.md#culpa.split.ALONE_FROM) or above are run alone in the first round.
+  * **depends_on** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Mapping`](https://docs.python.org/3/library/typing.html#typing.Mapping)[[`Hashable`](https://docs.python.org/3/library/typing.html#typing.Hashable), [`Hashable`](https://docs.python.org/3/library/typing.html#typing.Hashable)]]) – `item -> the item it needs`. A set is run with everything it
+    needs, and an item that needs a culprit goes to `Split.blocked`.
+  * **confirm_many** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`Sequence`](https://docs.python.org/3/library/typing.html#typing.Sequence)[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]], [`Iterable`](https://docs.python.org/3/library/typing.html#typing.Iterable)[[`OutcomeLike`](_autosummary/culpa.base.html.md#culpa.base.OutcomeLike)]]]) – A batch oracle that really runs a set again (for flaky ones): a
+    third round, in which each culprit must fail once more to be believed.
+  * **max_runs** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`int`](https://docs.python.org/3/builtins/functions.html#int)]) – Budget. A round that would pass it is cut short, and is the last.
+  * **max_seconds** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`float`](https://docs.python.org/3/builtins/functions.html#float)]) – Budget, looked at before each batch (a batch is not interrupted).
+  * **seed** ([`int`](https://docs.python.org/3/builtins/functions.html#int)) – Which shuffle the pools are drawn with.
+  * **on_event** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)], [`None`](https://docs.python.org/3/builtins/constants.html#None)]]) – `(event_name, payload)` progress callback: `'round'` (how many
+    sets) before each round, `'split_run'` for each of its runs, then `'culprit'` and
+    `'unexplained'`.
+* **Return type:**
+  [`Split`](_autosummary/culpa.split.html.md#culpa.split.Split)
+* **Returns:**
+  A [`culpa.split.Split`](_autosummary/culpa.split.html.md#culpa.split.Split), with its `rounds` counted. A failing set that no
+  single item explains is in `unexplained`, for [`culpa.search`](_autosummary/culpa.search.html.md#module-culpa.search) to shrink.
+
+```pycon
+>>> from culpa.base import as_oracle
+>>> pair = {'a', 'b'}                     # fail only together
+>>> many = one_by_one(as_oracle(lambda s: not (pair <= s or 'g' in s)))
+>>> s = split_in_two_rounds('abcdefgh', many, p=0.1)
+>>> s.culprits, [set_key(u) for u in s.unexplained]
+(['g'], [('a', 'b', 'c', 'd')])
+```
 
 
 # _autosummary/culpa.search.html.md
@@ -2283,7 +2578,7 @@ no pool pays above it
 * **Type:**
   An item at least this likely to be broken is tested alone
 
-### *class* culpa.split.Split(culprits=list(), cleared=list(), unexplained=list(), runs=0, error='', errored=False, refuted=list(), blocked=list())
+### *class* culpa.split.Split(culprits=list(), cleared=list(), unexplained=list(), runs=0, rounds=0, error='', errored=False, refuted=list(), blocked=list())
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -2310,6 +2605,13 @@ evidence of a flaky oracle.
 
 * **Type:**
   Culprits the `confirm` oracle did not reproduce
+
+#### rounds *: [int](https://docs.python.org/3/builtins/functions.html#int)* *= 0*
+
+as many as `runs` when each waits for the last.
+
+* **Type:**
+  Batches of runs asked for together
 
 #### unexplained *: [List](https://docs.python.org/3/library/typing.html#typing.List)[[frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]*
 
@@ -2429,18 +2731,18 @@ An item that needs a culprit is not run:
 
 # About this build
 
-This documentation was built on **2026-12-22 05:11 UTC** from commit 8ee4ab9 on branch main, for **culpa 0.0.7** (from pyproject.toml).
+This documentation was built on **2026-12-22 06:41 UTC** from commit 7b804fb on branch main, for **culpa 0.0.8** (from pyproject.toml).
 
 #### WARNING
 The documentation and the package may be misaligned:
 
-- The documented version (0.0.7) is behind the latest release on PyPI (0.0.8): `pip install culpa` gives newer code than these docs describe.
+- The documented version (0.0.8) is behind the latest release on PyPI (0.0.9): `pip install culpa` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 8ee4ab9a5937c1beb872fc58bb815e98b0c5ea6c |
+| Commit              | 7b804fbc038a4dd7090140290a9f6a6aee187fb7 |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -2451,9 +2753,9 @@ The documentation and the package may be misaligned:
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | i2mint/culpa                                                                  |
-| Run          | 50978311561                                                                   |
+| Run          | 50992380991                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | 8ee4ab9a5937c1beb872fc58bb815e98b0c5ea6c (in the history of the built commit) |
+| Event commit | 7b804fbc038a4dd7090140290a9f6a6aee187fb7 (in the history of the built commit) |
 
 ## Tools
 
@@ -2478,13 +2780,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: 0.0.8, newer than the documented version (0.0.7).
+Latest release: 0.0.9, newer than the documented version (0.0.8).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/culpa && cd culpa
-git checkout 8ee4ab9a5937c1beb872fc58bb815e98b0c5ea6c
+git checkout 7b804fbc038a4dd7090140290a9f6a6aee187fb7
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

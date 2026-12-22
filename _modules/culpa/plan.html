@@ -124,6 +124,7 @@
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/culpa.plan.html">culpa.plan</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/culpa.pooling.html">culpa.pooling</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/culpa.prereq.html">culpa.prereq</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/culpa.rounds.html">culpa.rounds</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/culpa.search.html">culpa.search</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/culpa.sim.html">culpa.sim</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/culpa.spectrum.html">culpa.spectrum</a></li>
@@ -225,256 +226,388 @@
 </span><span id="line-49">
 </span><span id="line-50"><span class="kn">import</span><span class="w"> </span><span class="nn">math</span>
 </span><span id="line-51"><span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span><span class="p">,</span> <span class="n">field</span>
-</span><span id="line-52"><span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Dict</span><span class="p">,</span> <span class="n">List</span><span class="p">,</span> <span class="n">Optional</span><span class="p">,</span> <span class="n">Sequence</span>
+</span><span id="line-52"><span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Dict</span><span class="p">,</span> <span class="n">List</span><span class="p">,</span> <span class="n">Optional</span><span class="p">,</span> <span class="n">Sequence</span><span class="p">,</span> <span class="n">Tuple</span>
 </span><span id="line-53">
 </span><span id="line-54"><span class="c1">#: No pooling scheme beats one-at-a-time at or above this failure rate (Ungar 1960).</span>
 </span><span id="line-55"><span class="n">POOLING_CEILING</span> <span class="o">=</span> <span class="p">(</span><span class="mi">3</span> <span class="o">-</span> <span class="n">math</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="mi">5</span><span class="p">))</span> <span class="o">/</span> <span class="mi">2</span>
 </span><span id="line-56"><span class="c1">#: Dorfman two-stage pooling beats one-at-a-time below this rate.</span>
 </span><span id="line-57"><span class="n">DORFMAN_BREAK_EVEN</span> <span class="o">=</span> <span class="mi">1</span> <span class="o">-</span> <span class="mi">3</span> <span class="o">**</span> <span class="p">(</span><span class="o">-</span><span class="mi">1</span> <span class="o">/</span> <span class="mi">3</span><span class="p">)</span>
-</span><span id="line-58">
-</span><span id="line-59">
-</span><span id="line-60"><span class="k">def</span><span class="w"> </span><span class="nf">_check_p</span><span class="p">(</span><span class="n">p</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-</span><span id="line-61">    <span class="k">if</span> <span class="ow">not</span> <span class="mi">0</span> <span class="o">&lt;=</span> <span class="n">p</span> <span class="o">&lt;=</span> <span class="mi">1</span><span class="p">:</span>
-</span><span id="line-62">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"A failure rate is between 0 and 1, not </span><span class="si">{</span><span class="n">p</span><span class="si">!r}</span><span class="s2">."</span><span class="p">)</span>
+</span><span id="line-58"><span class="c1">#: Pools an item is put in at most, by :func:`two_round_design`: more save next to nothing.</span>
+</span><span id="line-59"><span class="n">MAX_COPIES</span> <span class="o">=</span> <span class="mi">4</span>
+</span><span id="line-60"><span class="c1">#: Log of the chance below which a number of broken items is left out of an average.</span>
+</span><span id="line-61"><span class="n">_NEGLIGIBLE</span> <span class="o">=</span> <span class="n">math</span><span class="o">.</span><span class="n">log</span><span class="p">(</span><span class="mf">1e-9</span><span class="p">)</span>
+</span><span id="line-62">
 </span><span id="line-63">
-</span><span id="line-64">
+</span><span id="line-64"><span class="k">def</span><span class="w"> </span><span class="nf">_check_p</span><span class="p">(</span><span class="n">p</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="line-65">    <span class="k">if</span> <span class="ow">not</span> <span class="mi">0</span> <span class="o">&lt;=</span> <span class="n">p</span> <span class="o">&lt;=</span> <span class="mi">1</span><span class="p">:</span>
+</span><span id="line-66">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"A failure rate is between 0 and 1, not </span><span class="si">{</span><span class="n">p</span><span class="si">!r}</span><span class="s2">."</span><span class="p">)</span>
+</span><span id="line-67">
+</span><span id="line-68">
 <div class="viewcode-block" id="entropy">
 <a class="viewcode-back" href="../../_autosummary/culpa.plan.html#culpa.plan.entropy">[docs]</a>
-</span><span id="line-65"><span class="k">def</span><span class="w"> </span><span class="nf">entropy</span><span class="p">(</span><span class="n">p</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
-</span><span id="line-66"><span class="w">    </span><span class="sd">"""Binary entropy in bits: the least expected runs per item any adaptive search needs.</span>
-</span><span id="line-67">
-</span><span id="line-68"><span class="sd">    &gt;&gt;&gt; round(entropy(0.5), 3), round(entropy(0.01), 4)</span>
-</span><span id="line-69"><span class="sd">    (1.0, 0.0808)</span>
-</span><span id="line-70"><span class="sd">    """</span>
-</span><span id="line-71">    <span class="n">_check_p</span><span class="p">(</span><span class="n">p</span><span class="p">)</span>
-</span><span id="line-72">    <span class="k">if</span> <span class="n">p</span> <span class="ow">in</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">):</span>
-</span><span id="line-73">        <span class="k">return</span> <span class="mf">0.0</span>
-</span><span id="line-74">    <span class="k">return</span> <span class="o">-</span><span class="n">p</span> <span class="o">*</span> <span class="n">math</span><span class="o">.</span><span class="n">log2</span><span class="p">(</span><span class="n">p</span><span class="p">)</span> <span class="o">-</span> <span class="p">(</span><span class="mi">1</span> <span class="o">-</span> <span class="n">p</span><span class="p">)</span> <span class="o">*</span> <span class="n">math</span><span class="o">.</span><span class="n">log2</span><span class="p">(</span><span class="mi">1</span> <span class="o">-</span> <span class="n">p</span><span class="p">)</span></div>
+</span><span id="line-69"><span class="k">def</span><span class="w"> </span><span class="nf">entropy</span><span class="p">(</span><span class="n">p</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
+</span><span id="line-70"><span class="w">    </span><span class="sd">"""Binary entropy in bits: the least expected runs per item any adaptive search needs.</span>
+</span><span id="line-71">
+</span><span id="line-72"><span class="sd">    &gt;&gt;&gt; round(entropy(0.5), 3), round(entropy(0.01), 4)</span>
+</span><span id="line-73"><span class="sd">    (1.0, 0.0808)</span>
+</span><span id="line-74"><span class="sd">    """</span>
+</span><span id="line-75">    <span class="n">_check_p</span><span class="p">(</span><span class="n">p</span><span class="p">)</span>
+</span><span id="line-76">    <span class="k">if</span> <span class="n">p</span> <span class="ow">in</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">):</span>
+</span><span id="line-77">        <span class="k">return</span> <span class="mf">0.0</span>
+</span><span id="line-78">    <span class="k">return</span> <span class="o">-</span><span class="n">p</span> <span class="o">*</span> <span class="n">math</span><span class="o">.</span><span class="n">log2</span><span class="p">(</span><span class="n">p</span><span class="p">)</span> <span class="o">-</span> <span class="p">(</span><span class="mi">1</span> <span class="o">-</span> <span class="n">p</span><span class="p">)</span> <span class="o">*</span> <span class="n">math</span><span class="o">.</span><span class="n">log2</span><span class="p">(</span><span class="mi">1</span> <span class="o">-</span> <span class="n">p</span><span class="p">)</span></div>
 
-</span><span id="line-75">
-</span><span id="line-76">
+</span><span id="line-79">
+</span><span id="line-80">
 <div class="viewcode-block" id="dorfman_per_item">
 <a class="viewcode-back" href="../../_autosummary/culpa.plan.html#culpa.plan.dorfman_per_item">[docs]</a>
-</span><span id="line-77"><span class="k">def</span><span class="w"> </span><span class="nf">dorfman_per_item</span><span class="p">(</span><span class="n">p</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">k</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
-</span><span id="line-78"><span class="w">    </span><span class="sd">"""Expected runs per item: test pools of ``k``, then every member of a failing pool.</span>
-</span><span id="line-79">
-</span><span id="line-80"><span class="sd">    &gt;&gt;&gt; round(dorfman_per_item(0.01, 11), 3)</span>
-</span><span id="line-81"><span class="sd">    0.196</span>
-</span><span id="line-82"><span class="sd">    """</span>
-</span><span id="line-83">    <span class="n">_check_p</span><span class="p">(</span><span class="n">p</span><span class="p">)</span>
-</span><span id="line-84">    <span class="k">if</span> <span class="n">k</span> <span class="o">&lt;</span> <span class="mi">1</span><span class="p">:</span>
-</span><span id="line-85">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"k is at least 1"</span><span class="p">)</span>
-</span><span id="line-86">    <span class="k">if</span> <span class="n">k</span> <span class="o">==</span> <span class="mi">1</span><span class="p">:</span>
-</span><span id="line-87">        <span class="k">return</span> <span class="mf">1.0</span>
-</span><span id="line-88">    <span class="k">return</span> <span class="mi">1</span> <span class="o">/</span> <span class="n">k</span> <span class="o">+</span> <span class="mi">1</span> <span class="o">-</span> <span class="p">(</span><span class="mi">1</span> <span class="o">-</span> <span class="n">p</span><span class="p">)</span> <span class="o">**</span> <span class="n">k</span></div>
+</span><span id="line-81"><span class="k">def</span><span class="w"> </span><span class="nf">dorfman_per_item</span><span class="p">(</span><span class="n">p</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">k</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
+</span><span id="line-82"><span class="w">    </span><span class="sd">"""Expected runs per item: test pools of ``k``, then every member of a failing pool.</span>
+</span><span id="line-83">
+</span><span id="line-84"><span class="sd">    &gt;&gt;&gt; round(dorfman_per_item(0.01, 11), 3)</span>
+</span><span id="line-85"><span class="sd">    0.196</span>
+</span><span id="line-86"><span class="sd">    """</span>
+</span><span id="line-87">    <span class="n">_check_p</span><span class="p">(</span><span class="n">p</span><span class="p">)</span>
+</span><span id="line-88">    <span class="k">if</span> <span class="n">k</span> <span class="o">&lt;</span> <span class="mi">1</span><span class="p">:</span>
+</span><span id="line-89">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"k is at least 1"</span><span class="p">)</span>
+</span><span id="line-90">    <span class="k">if</span> <span class="n">k</span> <span class="o">==</span> <span class="mi">1</span><span class="p">:</span>
+</span><span id="line-91">        <span class="k">return</span> <span class="mf">1.0</span>
+</span><span id="line-92">    <span class="k">return</span> <span class="mi">1</span> <span class="o">/</span> <span class="n">k</span> <span class="o">+</span> <span class="mi">1</span> <span class="o">-</span> <span class="p">(</span><span class="mi">1</span> <span class="o">-</span> <span class="n">p</span><span class="p">)</span> <span class="o">**</span> <span class="n">k</span></div>
 
-</span><span id="line-89">
-</span><span id="line-90">
+</span><span id="line-93">
+</span><span id="line-94">
 <div class="viewcode-block" id="split_per_item">
 <a class="viewcode-back" href="../../_autosummary/culpa.plan.html#culpa.plan.split_per_item">[docs]</a>
-</span><span id="line-91"><span class="k">def</span><span class="w"> </span><span class="nf">split_per_item</span><span class="p">(</span><span class="n">p</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">k</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
-</span><span id="line-92"><span class="w">    </span><span class="sd">"""Expected runs per item to localise pools of ``k`` by adaptive splitting.</span>
-</span><span id="line-93">
-</span><span id="line-94"><span class="sd">    Information accounting: the ``k`` items carry ``k h(p)`` bits; the pool's own</span>
-</span><span id="line-95"><span class="sd">    run yields ``h(q)`` of them (``q = 1 - (1-p)**k``, the chance the pool fails);</span>
-</span><span id="line-96"><span class="sd">    the search inside a failing pool needs the rest, plus a confirming run for each</span>
-</span><span id="line-97"><span class="sd">    culprit the halving only deduced (about half of them). Per item:</span>
-</span><span id="line-98"><span class="sd">    ``(1 - h(q)) / k + h(p) + p / 2``. Pool size barely matters once</span>
-</span><span id="line-99"><span class="sd">    the search is adaptive (it is smallest where ``q = 1/2``, Hwang's choice of pool),</span>
-</span><span id="line-100"><span class="sd">    and :func:`culpa.split.split_culprits` measures within a few percent of it on</span>
-</span><span id="line-101"><span class="sd">    random worlds (``n = 200``, ``p`` from 0.005 to 0.3).</span>
-</span><span id="line-102">
-</span><span id="line-103"><span class="sd">    &gt;&gt;&gt; round(split_per_item(0.1, 200), 3)</span>
-</span><span id="line-104"><span class="sd">    0.524</span>
-</span><span id="line-105"><span class="sd">    &gt;&gt;&gt; split_per_item(0.9, 200)     # above the ceiling: no better than one at a time</span>
-</span><span id="line-106"><span class="sd">    1.0</span>
-</span><span id="line-107"><span class="sd">    """</span>
-</span><span id="line-108">    <span class="n">_check_p</span><span class="p">(</span><span class="n">p</span><span class="p">)</span>
-</span><span id="line-109">    <span class="k">if</span> <span class="n">k</span> <span class="o">&lt;</span> <span class="mi">1</span><span class="p">:</span>
-</span><span id="line-110">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"k is at least 1"</span><span class="p">)</span>
-</span><span id="line-111">    <span class="k">if</span> <span class="n">k</span> <span class="o">==</span> <span class="mi">1</span><span class="p">:</span>
-</span><span id="line-112">        <span class="k">return</span> <span class="mf">1.0</span>
-</span><span id="line-113">    <span class="k">if</span> <span class="n">p</span> <span class="o">&gt;=</span> <span class="n">POOLING_CEILING</span><span class="p">:</span>
-</span><span id="line-114">        <span class="c1"># A pool fails if any member does, so above Ungar's ceiling no pooled test</span>
-</span><span id="line-115">        <span class="c1"># carries enough information: individual testing is optimal (the entropy</span>
-</span><span id="line-116">        <span class="c1"># bound, which falls again towards p = 1, is not reachable with such tests).</span>
-</span><span id="line-117">        <span class="k">return</span> <span class="mf">1.0</span>
-</span><span id="line-118">    <span class="n">q</span> <span class="o">=</span> <span class="mi">1</span> <span class="o">-</span> <span class="p">(</span><span class="mi">1</span> <span class="o">-</span> <span class="n">p</span><span class="p">)</span> <span class="o">**</span> <span class="n">k</span>
-</span><span id="line-119">    <span class="k">return</span> <span class="nb">min</span><span class="p">(</span><span class="mf">1.0</span><span class="p">,</span> <span class="p">(</span><span class="mi">1</span> <span class="o">-</span> <span class="n">entropy</span><span class="p">(</span><span class="n">q</span><span class="p">))</span> <span class="o">/</span> <span class="n">k</span> <span class="o">+</span> <span class="n">entropy</span><span class="p">(</span><span class="n">p</span><span class="p">)</span> <span class="o">+</span> <span class="n">p</span> <span class="o">/</span> <span class="mi">2</span><span class="p">)</span></div>
+</span><span id="line-95"><span class="k">def</span><span class="w"> </span><span class="nf">split_per_item</span><span class="p">(</span><span class="n">p</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">k</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
+</span><span id="line-96"><span class="w">    </span><span class="sd">"""Expected runs per item to localise pools of ``k`` by adaptive splitting.</span>
+</span><span id="line-97">
+</span><span id="line-98"><span class="sd">    Information accounting: the ``k`` items carry ``k h(p)`` bits; the pool's own</span>
+</span><span id="line-99"><span class="sd">    run yields ``h(q)`` of them (``q = 1 - (1-p)**k``, the chance the pool fails);</span>
+</span><span id="line-100"><span class="sd">    the search inside a failing pool needs the rest, plus a confirming run for each</span>
+</span><span id="line-101"><span class="sd">    culprit the halving only deduced (about half of them). Per item:</span>
+</span><span id="line-102"><span class="sd">    ``(1 - h(q)) / k + h(p) + p / 2``. Pool size barely matters once</span>
+</span><span id="line-103"><span class="sd">    the search is adaptive (it is smallest where ``q = 1/2``, Hwang's choice of pool),</span>
+</span><span id="line-104"><span class="sd">    and :func:`culpa.split.split_culprits` measures within a few percent of it on</span>
+</span><span id="line-105"><span class="sd">    random worlds (``n = 200``, ``p`` from 0.005 to 0.3).</span>
+</span><span id="line-106">
+</span><span id="line-107"><span class="sd">    &gt;&gt;&gt; round(split_per_item(0.1, 200), 3)</span>
+</span><span id="line-108"><span class="sd">    0.524</span>
+</span><span id="line-109"><span class="sd">    &gt;&gt;&gt; split_per_item(0.9, 200)     # above the ceiling: no better than one at a time</span>
+</span><span id="line-110"><span class="sd">    1.0</span>
+</span><span id="line-111"><span class="sd">    """</span>
+</span><span id="line-112">    <span class="n">_check_p</span><span class="p">(</span><span class="n">p</span><span class="p">)</span>
+</span><span id="line-113">    <span class="k">if</span> <span class="n">k</span> <span class="o">&lt;</span> <span class="mi">1</span><span class="p">:</span>
+</span><span id="line-114">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"k is at least 1"</span><span class="p">)</span>
+</span><span id="line-115">    <span class="k">if</span> <span class="n">k</span> <span class="o">==</span> <span class="mi">1</span><span class="p">:</span>
+</span><span id="line-116">        <span class="k">return</span> <span class="mf">1.0</span>
+</span><span id="line-117">    <span class="k">if</span> <span class="n">p</span> <span class="o">&gt;=</span> <span class="n">POOLING_CEILING</span><span class="p">:</span>
+</span><span id="line-118">        <span class="c1"># A pool fails if any member does, so above Ungar's ceiling no pooled test</span>
+</span><span id="line-119">        <span class="c1"># carries enough information: individual testing is optimal (the entropy</span>
+</span><span id="line-120">        <span class="c1"># bound, which falls again towards p = 1, is not reachable with such tests).</span>
+</span><span id="line-121">        <span class="k">return</span> <span class="mf">1.0</span>
+</span><span id="line-122">    <span class="n">q</span> <span class="o">=</span> <span class="mi">1</span> <span class="o">-</span> <span class="p">(</span><span class="mi">1</span> <span class="o">-</span> <span class="n">p</span><span class="p">)</span> <span class="o">**</span> <span class="n">k</span>
+</span><span id="line-123">    <span class="k">return</span> <span class="nb">min</span><span class="p">(</span><span class="mf">1.0</span><span class="p">,</span> <span class="p">(</span><span class="mi">1</span> <span class="o">-</span> <span class="n">entropy</span><span class="p">(</span><span class="n">q</span><span class="p">))</span> <span class="o">/</span> <span class="n">k</span> <span class="o">+</span> <span class="n">entropy</span><span class="p">(</span><span class="n">p</span><span class="p">)</span> <span class="o">+</span> <span class="n">p</span> <span class="o">/</span> <span class="mi">2</span><span class="p">)</span></div>
 
-</span><span id="line-120">
-</span><span id="line-121">
-</span><span id="line-122"><span class="n">_PER_ITEM</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"dorfman"</span><span class="p">:</span> <span class="n">dorfman_per_item</span><span class="p">,</span> <span class="s2">"split"</span><span class="p">:</span> <span class="n">split_per_item</span><span class="p">}</span>
-</span><span id="line-123">
 </span><span id="line-124">
+</span><span id="line-125">
+<div class="viewcode-block" id="two_round_runs">
+<a class="viewcode-back" href="../../_autosummary/culpa.plan.html#culpa.plan.two_round_runs">[docs]</a>
+</span><span id="line-126"><span class="k">def</span><span class="w"> </span><span class="nf">two_round_runs</span><span class="p">(</span><span class="n">n</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">p</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">size</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">copies</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">float</span><span class="p">]:</span>
+</span><span id="line-127"><span class="w">    </span><span class="sd">"""The runs of each round: ``n`` items in ``copies`` pools of ``size``, then what none cleared.</span>
+</span><span id="line-128">
+</span><span id="line-129"><span class="sd">    The second is an expectation: the ``d`` broken items, and each healthy one whose every</span>
+</span><span id="line-130"><span class="sd">    pool holds a broken one, averaged over ``d``. (The pools of an item are unlucky</span>
+</span><span id="line-131"><span class="sd">    together when ``d`` happens to be high, so the average rate alone is too hopeful.)</span>
+</span><span id="line-132">
+</span><span id="line-133"><span class="sd">    &gt;&gt;&gt; [round(runs, 1) for runs in two_round_runs(200, 0.02, 25, 3)]</span>
+</span><span id="line-134"><span class="sd">    [24, 20.2]</span>
+</span><span id="line-135"><span class="sd">    """</span>
+</span><span id="line-136">    <span class="n">_check_p</span><span class="p">(</span><span class="n">p</span><span class="p">)</span>
+</span><span id="line-137">    <span class="k">if</span> <span class="n">size</span> <span class="o">&lt;</span> <span class="mi">1</span> <span class="ow">or</span> <span class="n">copies</span> <span class="o">&lt;</span> <span class="mi">1</span><span class="p">:</span>
+</span><span id="line-138">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"size and copies are at least 1"</span><span class="p">)</span>
+</span><span id="line-139">    <span class="k">if</span> <span class="n">size</span> <span class="o">==</span> <span class="mi">1</span> <span class="ow">or</span> <span class="n">n</span> <span class="o">&lt;=</span> <span class="mi">1</span><span class="p">:</span>
+</span><span id="line-140">        <span class="k">return</span> <span class="n">n</span><span class="p">,</span> <span class="mf">0.0</span>
+</span><span id="line-141">    <span class="n">n_pools</span> <span class="o">=</span> <span class="n">math</span><span class="o">.</span><span class="n">ceil</span><span class="p">(</span><span class="n">n</span> <span class="o">/</span> <span class="n">size</span><span class="p">)</span>
+</span><span id="line-142">    <span class="n">others</span> <span class="o">=</span> <span class="n">n</span> <span class="o">/</span> <span class="n">n_pools</span> <span class="o">-</span> <span class="mi">1</span>  <span class="c1"># members of a pool beside the item, pools dealt evenly</span>
+</span><span id="line-143">
+</span><span id="line-144">    <span class="k">def</span><span class="w"> </span><span class="nf">log_choose</span><span class="p">(</span><span class="n">a</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">b</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
+</span><span id="line-145">        <span class="k">return</span> <span class="n">math</span><span class="o">.</span><span class="n">lgamma</span><span class="p">(</span><span class="n">a</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span> <span class="o">-</span> <span class="n">math</span><span class="o">.</span><span class="n">lgamma</span><span class="p">(</span><span class="n">b</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span> <span class="o">-</span> <span class="n">math</span><span class="o">.</span><span class="n">lgamma</span><span class="p">(</span><span class="n">a</span> <span class="o">-</span> <span class="n">b</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span>
+</span><span id="line-146">
+</span><span id="line-147">    <span class="n">singles</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">n</span><span class="p">)</span> <span class="k">if</span> <span class="n">p</span> <span class="o">==</span> <span class="mi">1</span> <span class="k">else</span> <span class="mf">0.0</span>
+</span><span id="line-148">    <span class="k">for</span> <span class="n">d</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="n">n</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span> <span class="k">if</span> <span class="mi">0</span> <span class="o">&lt;</span> <span class="n">p</span> <span class="o">&lt;</span> <span class="mi">1</span> <span class="k">else</span> <span class="p">():</span>
+</span><span id="line-149">        <span class="n">log_chance</span> <span class="o">=</span> <span class="n">log_choose</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">d</span><span class="p">)</span> <span class="o">+</span> <span class="n">d</span> <span class="o">*</span> <span class="n">math</span><span class="o">.</span><span class="n">log</span><span class="p">(</span><span class="n">p</span><span class="p">)</span> <span class="o">+</span> <span class="p">(</span><span class="n">n</span> <span class="o">-</span> <span class="n">d</span><span class="p">)</span> <span class="o">*</span> <span class="n">math</span><span class="o">.</span><span class="n">log1p</span><span class="p">(</span><span class="o">-</span><span class="n">p</span><span class="p">)</span>
+</span><span id="line-150">        <span class="k">if</span> <span class="n">log_chance</span> <span class="o">&lt;</span> <span class="n">_NEGLIGIBLE</span><span class="p">:</span>
+</span><span id="line-151">            <span class="k">if</span> <span class="n">d</span> <span class="o">&gt;</span> <span class="n">n</span> <span class="o">*</span> <span class="n">p</span><span class="p">:</span>
+</span><span id="line-152">                <span class="k">break</span>
+</span><span id="line-153">            <span class="k">continue</span>
+</span><span id="line-154">        <span class="n">lucky</span> <span class="o">=</span> <span class="mf">0.0</span>  <span class="c1"># the chance that a healthy item's pool holds none of the d</span>
+</span><span id="line-155">        <span class="k">if</span> <span class="n">n</span> <span class="o">-</span> <span class="mi">1</span> <span class="o">-</span> <span class="n">d</span> <span class="o">&gt;=</span> <span class="n">others</span><span class="p">:</span>
+</span><span id="line-156">            <span class="n">lucky</span> <span class="o">=</span> <span class="n">math</span><span class="o">.</span><span class="n">exp</span><span class="p">(</span><span class="n">log_choose</span><span class="p">(</span><span class="n">n</span> <span class="o">-</span> <span class="mi">1</span> <span class="o">-</span> <span class="n">d</span><span class="p">,</span> <span class="n">others</span><span class="p">)</span> <span class="o">-</span> <span class="n">log_choose</span><span class="p">(</span><span class="n">n</span> <span class="o">-</span> <span class="mi">1</span><span class="p">,</span> <span class="n">others</span><span class="p">))</span>
+</span><span id="line-157">        <span class="n">singles</span> <span class="o">+=</span> <span class="n">math</span><span class="o">.</span><span class="n">exp</span><span class="p">(</span><span class="n">log_chance</span><span class="p">)</span> <span class="o">*</span> <span class="p">(</span><span class="n">d</span> <span class="o">+</span> <span class="p">(</span><span class="n">n</span> <span class="o">-</span> <span class="n">d</span><span class="p">)</span> <span class="o">*</span> <span class="p">(</span><span class="mi">1</span> <span class="o">-</span> <span class="n">lucky</span><span class="p">)</span> <span class="o">**</span> <span class="n">copies</span><span class="p">)</span>
+</span><span id="line-158">    <span class="k">return</span> <span class="n">copies</span> <span class="o">*</span> <span class="n">n_pools</span><span class="p">,</span> <span class="n">singles</span></div>
+
+</span><span id="line-159">
+</span><span id="line-160">
+<div class="viewcode-block" id="two_round_design">
+<a class="viewcode-back" href="../../_autosummary/culpa.plan.html#culpa.plan.two_round_design">[docs]</a>
+</span><span id="line-161"><span class="k">def</span><span class="w"> </span><span class="nf">two_round_design</span><span class="p">(</span><span class="n">n</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">p</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">]:</span>
+</span><span id="line-162"><span class="w">    </span><span class="sd">"""The ``(size, copies)`` of the pools that take the fewest expected runs for ``n`` items.</span>
+</span><span id="line-163">
+</span><span id="line-164"><span class="sd">    ``(1, 1)``, every item alone, when no pool pays.</span>
+</span><span id="line-165">
+</span><span id="line-166"><span class="sd">    &gt;&gt;&gt; [two_round_design(500, p) for p in (0.005, 0.02, 0.1, 0.4)]</span>
+</span><span id="line-167"><span class="sd">    [(72, 4), (30, 4), (7, 2), (1, 1)]</span>
+</span><span id="line-168"><span class="sd">    """</span>
+</span><span id="line-169">    <span class="n">_check_p</span><span class="p">(</span><span class="n">p</span><span class="p">)</span>
+</span><span id="line-170">    <span class="c1"># One size for each number of pools: the smallest that makes no more of them.</span>
+</span><span id="line-171">    <span class="n">sizes</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">({</span><span class="n">math</span><span class="o">.</span><span class="n">ceil</span><span class="p">(</span><span class="n">n</span> <span class="o">/</span> <span class="n">pools</span><span class="p">)</span> <span class="k">for</span> <span class="n">pools</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="n">n</span><span class="p">)})</span> <span class="k">if</span> <span class="n">n</span> <span class="o">&gt;</span> <span class="mi">1</span> <span class="k">else</span> <span class="p">[]</span>
+</span><span id="line-172">    <span class="n">designs</span> <span class="o">=</span> <span class="p">[(</span><span class="n">s</span><span class="p">,</span> <span class="n">c</span><span class="p">)</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="n">MAX_COPIES</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">sizes</span> <span class="k">if</span> <span class="n">s</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">]</span>
+</span><span id="line-173">    <span class="k">return</span> <span class="nb">min</span><span class="p">(</span>
+</span><span id="line-174">        <span class="p">[(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">),</span> <span class="o">*</span><span class="n">designs</span><span class="p">],</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">design</span><span class="p">:</span> <span class="nb">sum</span><span class="p">(</span><span class="n">two_round_runs</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">p</span><span class="p">,</span> <span class="o">*</span><span class="n">design</span><span class="p">))</span>
+</span><span id="line-175">    <span class="p">)</span></div>
+
+</span><span id="line-176">
+</span><span id="line-177">
+</span><span id="line-178"><span class="n">_PER_ITEM</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"dorfman"</span><span class="p">:</span> <span class="n">dorfman_per_item</span><span class="p">,</span> <span class="s2">"split"</span><span class="p">:</span> <span class="n">split_per_item</span><span class="p">}</span>
+</span><span id="line-179">
+</span><span id="line-180">
 <div class="viewcode-block" id="best_increment">
 <a class="viewcode-back" href="../../_autosummary/culpa.plan.html#culpa.plan.best_increment">[docs]</a>
-</span><span id="line-125"><span class="k">def</span><span class="w"> </span><span class="nf">best_increment</span><span class="p">(</span>
-</span><span id="line-126">    <span class="n">p</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">n</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">scheme</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"dorfman"</span>
-</span><span id="line-127"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
-</span><span id="line-128"><span class="w">    </span><span class="sd">"""The increment size ``k`` that minimises expected runs per item (``1`` = one at a time).</span>
-</span><span id="line-129">
-</span><span id="line-130"><span class="sd">    &gt;&gt;&gt; [best_increment(p, scheme='dorfman') for p in (0.001, 0.01, 0.05, 0.2, 0.4)]</span>
-</span><span id="line-131"><span class="sd">    [32, 11, 5, 3, 1]</span>
-</span><span id="line-132"><span class="sd">    &gt;&gt;&gt; best_increment(0.0001, n=500, scheme='dorfman')</span>
-</span><span id="line-133"><span class="sd">    101</span>
-</span><span id="line-134"><span class="sd">    """</span>
-</span><span id="line-135">    <span class="n">_check_p</span><span class="p">(</span><span class="n">p</span><span class="p">)</span>
-</span><span id="line-136">    <span class="n">per_item</span> <span class="o">=</span> <span class="n">_PER_ITEM</span><span class="p">[</span><span class="n">scheme</span><span class="p">]</span>
-</span><span id="line-137">    <span class="n">upper</span> <span class="o">=</span> <span class="n">n</span> <span class="k">if</span> <span class="n">n</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="nb">max</span><span class="p">(</span><span class="mi">2</span><span class="p">,</span> <span class="nb">int</span><span class="p">(</span><span class="mi">10</span> <span class="o">/</span> <span class="n">math</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">p</span><span class="p">))</span> <span class="k">if</span> <span class="n">p</span> <span class="o">&gt;</span> <span class="mi">0</span> <span class="k">else</span> <span class="mi">10</span><span class="o">**</span><span class="mi">6</span><span class="p">)</span>
-</span><span id="line-138">    <span class="k">if</span> <span class="n">p</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
-</span><span id="line-139">        <span class="k">return</span> <span class="n">upper</span>
-</span><span id="line-140">    <span class="n">best_k</span><span class="p">,</span> <span class="n">best</span> <span class="o">=</span> <span class="mi">1</span><span class="p">,</span> <span class="mf">1.0</span>
-</span><span id="line-141">    <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">2</span><span class="p">,</span> <span class="n">upper</span> <span class="o">+</span> <span class="mi">1</span><span class="p">):</span>
-</span><span id="line-142">        <span class="n">cost</span> <span class="o">=</span> <span class="n">per_item</span><span class="p">(</span><span class="n">p</span><span class="p">,</span> <span class="n">k</span><span class="p">)</span>
-</span><span id="line-143">        <span class="k">if</span> <span class="n">cost</span> <span class="o">&lt;</span> <span class="n">best</span> <span class="o">-</span> <span class="mf">1e-12</span><span class="p">:</span>
-</span><span id="line-144">            <span class="n">best_k</span><span class="p">,</span> <span class="n">best</span> <span class="o">=</span> <span class="n">k</span><span class="p">,</span> <span class="n">cost</span>
-</span><span id="line-145">    <span class="k">return</span> <span class="n">best_k</span></div>
+</span><span id="line-181"><span class="k">def</span><span class="w"> </span><span class="nf">best_increment</span><span class="p">(</span>
+</span><span id="line-182">    <span class="n">p</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">n</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">scheme</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"dorfman"</span>
+</span><span id="line-183"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+</span><span id="line-184"><span class="w">    </span><span class="sd">"""The increment size ``k`` that minimises expected runs per item (``1`` = one at a time).</span>
+</span><span id="line-185">
+</span><span id="line-186"><span class="sd">    &gt;&gt;&gt; [best_increment(p, scheme='dorfman') for p in (0.001, 0.01, 0.05, 0.2, 0.4)]</span>
+</span><span id="line-187"><span class="sd">    [32, 11, 5, 3, 1]</span>
+</span><span id="line-188"><span class="sd">    &gt;&gt;&gt; best_increment(0.0001, n=500, scheme='dorfman')</span>
+</span><span id="line-189"><span class="sd">    101</span>
+</span><span id="line-190"><span class="sd">    """</span>
+</span><span id="line-191">    <span class="n">_check_p</span><span class="p">(</span><span class="n">p</span><span class="p">)</span>
+</span><span id="line-192">    <span class="n">per_item</span> <span class="o">=</span> <span class="n">_PER_ITEM</span><span class="p">[</span><span class="n">scheme</span><span class="p">]</span>
+</span><span id="line-193">    <span class="n">upper</span> <span class="o">=</span> <span class="n">n</span> <span class="k">if</span> <span class="n">n</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="nb">max</span><span class="p">(</span><span class="mi">2</span><span class="p">,</span> <span class="nb">int</span><span class="p">(</span><span class="mi">10</span> <span class="o">/</span> <span class="n">math</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">p</span><span class="p">))</span> <span class="k">if</span> <span class="n">p</span> <span class="o">&gt;</span> <span class="mi">0</span> <span class="k">else</span> <span class="mi">10</span><span class="o">**</span><span class="mi">6</span><span class="p">)</span>
+</span><span id="line-194">    <span class="k">if</span> <span class="n">p</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+</span><span id="line-195">        <span class="k">return</span> <span class="n">upper</span>
+</span><span id="line-196">    <span class="n">best_k</span><span class="p">,</span> <span class="n">best</span> <span class="o">=</span> <span class="mi">1</span><span class="p">,</span> <span class="mf">1.0</span>
+</span><span id="line-197">    <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">2</span><span class="p">,</span> <span class="n">upper</span> <span class="o">+</span> <span class="mi">1</span><span class="p">):</span>
+</span><span id="line-198">        <span class="n">cost</span> <span class="o">=</span> <span class="n">per_item</span><span class="p">(</span><span class="n">p</span><span class="p">,</span> <span class="n">k</span><span class="p">)</span>
+</span><span id="line-199">        <span class="k">if</span> <span class="n">cost</span> <span class="o">&lt;</span> <span class="n">best</span> <span class="o">-</span> <span class="mf">1e-12</span><span class="p">:</span>
+</span><span id="line-200">            <span class="n">best_k</span><span class="p">,</span> <span class="n">best</span> <span class="o">=</span> <span class="n">k</span><span class="p">,</span> <span class="n">cost</span>
+</span><span id="line-201">    <span class="k">return</span> <span class="n">best_k</span></div>
 
-</span><span id="line-146">
-</span><span id="line-147">
+</span><span id="line-202">
+</span><span id="line-203">
 <div class="viewcode-block" id="big_bang_runs">
 <a class="viewcode-back" href="../../_autosummary/culpa.plan.html#culpa.plan.big_bang_runs">[docs]</a>
-</span><span id="line-148"><span class="k">def</span><span class="w"> </span><span class="nf">big_bang_runs</span><span class="p">(</span><span class="n">n</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">p</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">interactions</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.0</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
-</span><span id="line-149"><span class="w">    </span><span class="sd">"""Expected runs to localise everything when all ``n`` items are integrated at once.</span>
-</span><span id="line-150">
-</span><span id="line-151"><span class="sd">    The ``k = n`` case of :func:`split_per_item`, plus about ``2 log2 n`` runs for</span>
-</span><span id="line-152"><span class="sd">    each expected interaction (QuickXplain on a conflict of two), and one final run of</span>
-</span><span id="line-153"><span class="sd">    the kept set as a whole.</span>
-</span><span id="line-154">
-</span><span id="line-155"><span class="sd">    &gt;&gt;&gt; round(big_bang_runs(200, 0.1), 1)</span>
-</span><span id="line-156"><span class="sd">    105.8</span>
-</span><span id="line-157"><span class="sd">    """</span>
-</span><span id="line-158">    <span class="n">_check_p</span><span class="p">(</span><span class="n">p</span><span class="p">)</span>
-</span><span id="line-159">    <span class="k">if</span> <span class="n">n</span> <span class="o">&lt;=</span> <span class="mi">1</span><span class="p">:</span>
-</span><span id="line-160">        <span class="k">return</span> <span class="mf">1.0</span>
-</span><span id="line-161">    <span class="k">return</span> <span class="n">n</span> <span class="o">*</span> <span class="n">split_per_item</span><span class="p">(</span><span class="n">p</span><span class="p">,</span> <span class="n">n</span><span class="p">)</span> <span class="o">+</span> <span class="n">interactions</span> <span class="o">*</span> <span class="mi">2</span> <span class="o">*</span> <span class="n">math</span><span class="o">.</span><span class="n">log2</span><span class="p">(</span><span class="n">n</span><span class="p">)</span> <span class="o">+</span> <span class="mi">1</span></div>
+</span><span id="line-204"><span class="k">def</span><span class="w"> </span><span class="nf">big_bang_runs</span><span class="p">(</span><span class="n">n</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">p</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">interactions</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.0</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
+</span><span id="line-205"><span class="w">    </span><span class="sd">"""Expected runs to localise everything when all ``n`` items are integrated at once.</span>
+</span><span id="line-206">
+</span><span id="line-207"><span class="sd">    The ``k = n`` case of :func:`split_per_item`, plus about ``2 log2 n`` runs for</span>
+</span><span id="line-208"><span class="sd">    each expected interaction (QuickXplain on a conflict of two), and one final run of</span>
+</span><span id="line-209"><span class="sd">    the kept set as a whole.</span>
+</span><span id="line-210">
+</span><span id="line-211"><span class="sd">    &gt;&gt;&gt; round(big_bang_runs(200, 0.1), 1)</span>
+</span><span id="line-212"><span class="sd">    105.8</span>
+</span><span id="line-213"><span class="sd">    """</span>
+</span><span id="line-214">    <span class="n">_check_p</span><span class="p">(</span><span class="n">p</span><span class="p">)</span>
+</span><span id="line-215">    <span class="k">if</span> <span class="n">n</span> <span class="o">&lt;=</span> <span class="mi">1</span><span class="p">:</span>
+</span><span id="line-216">        <span class="k">return</span> <span class="mf">1.0</span>
+</span><span id="line-217">    <span class="k">return</span> <span class="n">n</span> <span class="o">*</span> <span class="n">split_per_item</span><span class="p">(</span><span class="n">p</span><span class="p">,</span> <span class="n">n</span><span class="p">)</span> <span class="o">+</span> <span class="n">interactions</span> <span class="o">*</span> <span class="mi">2</span> <span class="o">*</span> <span class="n">math</span><span class="o">.</span><span class="n">log2</span><span class="p">(</span><span class="n">n</span><span class="p">)</span> <span class="o">+</span> <span class="mi">1</span></div>
 
-</span><span id="line-162">
-</span><span id="line-163">
+</span><span id="line-218">
+</span><span id="line-219">
 <div class="viewcode-block" id="Tier">
 <a class="viewcode-back" href="../../_autosummary/culpa.plan.html#culpa.plan.Tier">[docs]</a>
-</span><span id="line-164"><span class="nd">@dataclass</span>
-</span><span id="line-165"><span class="k">class</span><span class="w"> </span><span class="nc">Tier</span><span class="p">:</span>
-</span><span id="line-166"><span class="w">    </span><span class="sd">"""A per-item check run before the expensive oracle.</span>
-</span><span id="line-167">
-</span><span id="line-168"><span class="sd">    ``cost``: one item's check, in the same unit as the oracle's run cost.</span>
-</span><span id="line-169"><span class="sd">    ``catch``: the fraction of broken items it detects (its sensitivity).</span>
-</span><span id="line-170"><span class="sd">    """</span>
-</span><span id="line-171">
-</span><span id="line-172">    <span class="n">name</span><span class="p">:</span> <span class="nb">str</span>
-</span><span id="line-173">    <span class="n">cost</span><span class="p">:</span> <span class="nb">float</span>
-</span><span id="line-174">    <span class="n">catch</span><span class="p">:</span> <span class="nb">float</span></div>
+</span><span id="line-220"><span class="nd">@dataclass</span>
+</span><span id="line-221"><span class="k">class</span><span class="w"> </span><span class="nc">Tier</span><span class="p">:</span>
+</span><span id="line-222"><span class="w">    </span><span class="sd">"""A per-item check run before the expensive oracle.</span>
+</span><span id="line-223">
+</span><span id="line-224"><span class="sd">    ``cost``: one item's check, in the same unit as the oracle's run cost.</span>
+</span><span id="line-225"><span class="sd">    ``catch``: the fraction of broken items it detects (its sensitivity).</span>
+</span><span id="line-226"><span class="sd">    """</span>
+</span><span id="line-227">
+</span><span id="line-228">    <span class="n">name</span><span class="p">:</span> <span class="nb">str</span>
+</span><span id="line-229">    <span class="n">cost</span><span class="p">:</span> <span class="nb">float</span>
+</span><span id="line-230">    <span class="n">catch</span><span class="p">:</span> <span class="nb">float</span></div>
 
-</span><span id="line-175">
-</span><span id="line-176">
+</span><span id="line-231">
+</span><span id="line-232">
 <div class="viewcode-block" id="Option">
 <a class="viewcode-back" href="../../_autosummary/culpa.plan.html#culpa.plan.Option">[docs]</a>
-</span><span id="line-177"><span class="nd">@dataclass</span>
-</span><span id="line-178"><span class="k">class</span><span class="w"> </span><span class="nc">Option</span><span class="p">:</span>
-</span><span id="line-179"><span class="w">    </span><span class="sd">"""One way to validate the items, priced."""</span>
-</span><span id="line-180">
-</span><span id="line-181">    <span class="n">name</span><span class="p">:</span> <span class="nb">str</span>
-</span><span id="line-182">    <span class="n">increment</span><span class="p">:</span> <span class="nb">int</span>
-</span><span id="line-183">    <span class="n">oracle_runs</span><span class="p">:</span> <span class="nb">float</span>
-</span><span id="line-184">    <span class="n">cost</span><span class="p">:</span> <span class="nb">float</span>
-</span><span id="line-185">    <span class="n">notes</span><span class="p">:</span> <span class="n">List</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="nb">list</span><span class="p">)</span></div>
+</span><span id="line-233"><span class="nd">@dataclass</span>
+</span><span id="line-234"><span class="k">class</span><span class="w"> </span><span class="nc">Option</span><span class="p">:</span>
+</span><span id="line-235"><span class="w">    </span><span class="sd">"""One way to validate the items, priced."""</span>
+</span><span id="line-236">
+</span><span id="line-237">    <span class="n">name</span><span class="p">:</span> <span class="nb">str</span>
+</span><span id="line-238">    <span class="n">increment</span><span class="p">:</span> <span class="nb">int</span>
+</span><span id="line-239">    <span class="n">oracle_runs</span><span class="p">:</span> <span class="nb">float</span>
+</span><span id="line-240">    <span class="n">cost</span><span class="p">:</span> <span class="nb">float</span>
+</span><span id="line-241">    <span class="n">notes</span><span class="p">:</span> <span class="n">List</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="nb">list</span><span class="p">)</span></div>
 
-</span><span id="line-186">
-</span><span id="line-187">
+</span><span id="line-242">
+</span><span id="line-243">
 <div class="viewcode-block" id="Plan">
 <a class="viewcode-back" href="../../_autosummary/culpa.plan.html#culpa.plan.Plan">[docs]</a>
-</span><span id="line-188"><span class="nd">@dataclass</span>
-</span><span id="line-189"><span class="k">class</span><span class="w"> </span><span class="nc">Plan</span><span class="p">:</span>
-</span><span id="line-190"><span class="w">    </span><span class="sd">"""The options compared, cheapest first, and why."""</span>
-</span><span id="line-191">
-</span><span id="line-192">    <span class="n">n</span><span class="p">:</span> <span class="nb">int</span>
-</span><span id="line-193">    <span class="n">p</span><span class="p">:</span> <span class="nb">float</span>
-</span><span id="line-194">    <span class="n">residual_p</span><span class="p">:</span> <span class="nb">float</span>
-</span><span id="line-195">    <span class="n">options</span><span class="p">:</span> <span class="n">List</span><span class="p">[</span><span class="n">Option</span><span class="p">]</span>
-</span><span id="line-196">
-</span><span id="line-197">    <span class="nd">@property</span>
-</span><span id="line-198">    <span class="k">def</span><span class="w"> </span><span class="nf">best</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Option</span><span class="p">:</span>
-</span><span id="line-199"><span class="w">        </span><span class="sd">"""The cheapest option."""</span>
-</span><span id="line-200">        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">options</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
-</span><span id="line-201">
+</span><span id="line-244"><span class="nd">@dataclass</span>
+</span><span id="line-245"><span class="k">class</span><span class="w"> </span><span class="nc">Plan</span><span class="p">:</span>
+</span><span id="line-246"><span class="w">    </span><span class="sd">"""The options compared, cheapest first, and why."""</span>
+</span><span id="line-247">
+</span><span id="line-248">    <span class="n">n</span><span class="p">:</span> <span class="nb">int</span>
+</span><span id="line-249">    <span class="n">p</span><span class="p">:</span> <span class="nb">float</span>
+</span><span id="line-250">    <span class="n">residual_p</span><span class="p">:</span> <span class="nb">float</span>
+</span><span id="line-251">    <span class="n">options</span><span class="p">:</span> <span class="n">List</span><span class="p">[</span><span class="n">Option</span><span class="p">]</span>
+</span><span id="line-252">
+</span><span id="line-253">    <span class="nd">@property</span>
+</span><span id="line-254">    <span class="k">def</span><span class="w"> </span><span class="nf">best</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Option</span><span class="p">:</span>
+</span><span id="line-255"><span class="w">        </span><span class="sd">"""The cheapest option."""</span>
+</span><span id="line-256">        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">options</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+</span><span id="line-257">
 <div class="viewcode-block" id="Plan.table">
 <a class="viewcode-back" href="../../_autosummary/culpa.plan.html#culpa.plan.Plan.table">[docs]</a>
-</span><span id="line-202">    <span class="k">def</span><span class="w"> </span><span class="nf">table</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span id="line-203"><span class="w">        </span><span class="sd">"""The options as a small text table."""</span>
-</span><span id="line-204">        <span class="n">rows</span> <span class="o">=</span> <span class="p">[</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="s1">'option'</span><span class="si">:</span><span class="s2">&lt;34</span><span class="si">}{</span><span class="s1">'k'</span><span class="si">:</span><span class="s2">&gt;6</span><span class="si">}{</span><span class="s1">'oracle runs'</span><span class="si">:</span><span class="s2">&gt;14</span><span class="si">}{</span><span class="s1">'cost'</span><span class="si">:</span><span class="s2">&gt;12</span><span class="si">}</span><span class="s2">"</span><span class="p">]</span>
-</span><span id="line-205">        <span class="k">for</span> <span class="n">o</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">options</span><span class="p">:</span>
-</span><span id="line-206">            <span class="n">rows</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
-</span><span id="line-207">                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">o</span><span class="o">.</span><span class="n">name</span><span class="si">:</span><span class="s2">&lt;34</span><span class="si">}{</span><span class="n">o</span><span class="o">.</span><span class="n">increment</span><span class="si">:</span><span class="s2">&gt;6</span><span class="si">}{</span><span class="n">o</span><span class="o">.</span><span class="n">oracle_runs</span><span class="si">:</span><span class="s2">&gt;14.1f</span><span class="si">}{</span><span class="n">o</span><span class="o">.</span><span class="n">cost</span><span class="si">:</span><span class="s2">&gt;12.1f</span><span class="si">}</span><span class="s2">"</span>
-</span><span id="line-208">            <span class="p">)</span>
-</span><span id="line-209">        <span class="k">return</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">rows</span><span class="p">)</span></div>
+</span><span id="line-258">    <span class="k">def</span><span class="w"> </span><span class="nf">table</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span id="line-259"><span class="w">        </span><span class="sd">"""The options as a small text table."""</span>
+</span><span id="line-260">        <span class="n">rows</span> <span class="o">=</span> <span class="p">[</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="s1">'option'</span><span class="si">:</span><span class="s2">&lt;34</span><span class="si">}{</span><span class="s1">'k'</span><span class="si">:</span><span class="s2">&gt;6</span><span class="si">}{</span><span class="s1">'oracle runs'</span><span class="si">:</span><span class="s2">&gt;14</span><span class="si">}{</span><span class="s1">'cost'</span><span class="si">:</span><span class="s2">&gt;12</span><span class="si">}</span><span class="s2">"</span><span class="p">]</span>
+</span><span id="line-261">        <span class="k">for</span> <span class="n">o</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">options</span><span class="p">:</span>
+</span><span id="line-262">            <span class="n">rows</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+</span><span id="line-263">                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">o</span><span class="o">.</span><span class="n">name</span><span class="si">:</span><span class="s2">&lt;34</span><span class="si">}{</span><span class="n">o</span><span class="o">.</span><span class="n">increment</span><span class="si">:</span><span class="s2">&gt;6</span><span class="si">}{</span><span class="n">o</span><span class="o">.</span><span class="n">oracle_runs</span><span class="si">:</span><span class="s2">&gt;14.1f</span><span class="si">}{</span><span class="n">o</span><span class="o">.</span><span class="n">cost</span><span class="si">:</span><span class="s2">&gt;12.1f</span><span class="si">}</span><span class="s2">"</span>
+</span><span id="line-264">            <span class="p">)</span>
+</span><span id="line-265">        <span class="k">return</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">rows</span><span class="p">)</span></div>
 </div>
 
-</span><span id="line-210">
-</span><span id="line-211">
+</span><span id="line-266">
+</span><span id="line-267">
 <div class="viewcode-block" id="funnel">
 <a class="viewcode-back" href="../../_autosummary/culpa.plan.html#culpa.plan.funnel">[docs]</a>
-</span><span id="line-212"><span class="k">def</span><span class="w"> </span><span class="nf">funnel</span><span class="p">(</span>
-</span><span id="line-213">    <span class="n">n</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
-</span><span id="line-214">    <span class="n">p</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
-</span><span id="line-215">    <span class="o">*</span><span class="p">,</span>
-</span><span id="line-216">    <span class="n">run_cost</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">1.0</span><span class="p">,</span>
-</span><span id="line-217">    <span class="n">tiers</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">Tier</span><span class="p">]</span> <span class="o">=</span> <span class="p">(),</span>
-</span><span id="line-218">    <span class="n">interactions</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.0</span><span class="p">,</span>
-</span><span id="line-219"><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Plan</span><span class="p">:</span>
-</span><span id="line-220"><span class="w">    </span><span class="sd">"""Price big bang, increments and one-at-a-time, after optional per-item tiers.</span>
-</span><span id="line-221">
-</span><span id="line-222"><span class="sd">    Three options, after the tiers have lowered ``p`` to its residual:</span>
-</span><span id="line-223">
-</span><span id="line-224"><span class="sd">    - **big bang, then localise**: everything at once, localised by adaptive</span>
-</span><span id="line-225"><span class="sd">      splitting (:func:`big_bang_runs`, what :func:`culpa.localize.localize` does);</span>
-</span><span id="line-226"><span class="sd">    - **increments of k**: slices of ``k`` items, a failing slice localised by</span>
-</span><span id="line-227"><span class="sd">      testing each member alone (Dorfman), at the best ``k``. This is the strangler</span>
-</span><span id="line-228"><span class="sd">      with slices; it costs more runs than the big bang but fewer than one at a</span>
-</span><span id="line-229"><span class="sd">      time, and it is what to do when a run cannot be made of an arbitrary subset;</span>
-</span><span id="line-230"><span class="sd">    - **one at a time**: ``n`` runs.</span>
-</span><span id="line-231">
-</span><span id="line-232"><span class="sd">    Args:</span>
-</span><span id="line-233"><span class="sd">        n: Items to validate (modules, changes).</span>
-</span><span id="line-234"><span class="sd">        p: Probability that an item is broken before any check.</span>
-</span><span id="line-235"><span class="sd">        run_cost: Cost of one run of the expensive oracle (minutes, euros: any unit).</span>
-</span><span id="line-236"><span class="sd">        tiers: Cheap per-item checks run first, each lowering the residual ``p``.</span>
-</span><span id="line-237"><span class="sd">        interactions: Expected number of pairs that fail only together.</span>
-</span><span id="line-238">
-</span><span id="line-239"><span class="sd">    &gt;&gt;&gt; plan = funnel(500, 0.45, run_cost=60, tiers=[Tier('compile', 0.05, 0.9)])</span>
-</span><span id="line-240"><span class="sd">    &gt;&gt;&gt; plan.best.name, round(plan.residual_p, 3)</span>
-</span><span id="line-241"><span class="sd">    ('big bang, then localise', 0.045)</span>
-</span><span id="line-242"><span class="sd">    &gt;&gt;&gt; funnel(500, 0.45, run_cost=60).best.name</span>
-</span><span id="line-243"><span class="sd">    'one at a time'</span>
-</span><span id="line-244"><span class="sd">    &gt;&gt;&gt; [funnel(200, p).best.name for p in (0.9, 1.0)]</span>
-</span><span id="line-245"><span class="sd">    ['one at a time', 'one at a time']</span>
-</span><span id="line-246"><span class="sd">    """</span>
-</span><span id="line-247">    <span class="n">_check_p</span><span class="p">(</span><span class="n">p</span><span class="p">)</span>
-</span><span id="line-248">    <span class="n">residual</span> <span class="o">=</span> <span class="n">p</span>
-</span><span id="line-249">    <span class="n">tier_cost</span> <span class="o">=</span> <span class="mf">0.0</span>
-</span><span id="line-250">    <span class="n">notes</span> <span class="o">=</span> <span class="p">[]</span>
-</span><span id="line-251">    <span class="k">for</span> <span class="n">tier</span> <span class="ow">in</span> <span class="n">tiers</span><span class="p">:</span>
-</span><span id="line-252">        <span class="n">tier_cost</span> <span class="o">+=</span> <span class="n">n</span> <span class="o">*</span> <span class="n">tier</span><span class="o">.</span><span class="n">cost</span>
-</span><span id="line-253">        <span class="n">residual</span> <span class="o">*=</span> <span class="mi">1</span> <span class="o">-</span> <span class="n">tier</span><span class="o">.</span><span class="n">catch</span>
-</span><span id="line-254">        <span class="n">notes</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">tier</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">n</span><span class="si">}</span><span class="s2"> checks, catches </span><span class="si">{</span><span class="n">tier</span><span class="o">.</span><span class="n">catch</span><span class="si">:</span><span class="s2">.0%</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-</span><span id="line-255">    <span class="n">interaction_runs</span> <span class="o">=</span> <span class="n">interactions</span> <span class="o">*</span> <span class="mi">2</span> <span class="o">*</span> <span class="n">math</span><span class="o">.</span><span class="n">log2</span><span class="p">(</span><span class="nb">max</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="mi">2</span><span class="p">))</span>
-</span><span id="line-256">    <span class="n">options</span> <span class="o">=</span> <span class="p">[]</span>
-</span><span id="line-257">    <span class="n">bb</span> <span class="o">=</span> <span class="n">big_bang_runs</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">residual</span><span class="p">,</span> <span class="n">interactions</span><span class="o">=</span><span class="n">interactions</span><span class="p">)</span>
-</span><span id="line-258">    <span class="n">options</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
-</span><span id="line-259">        <span class="n">Option</span><span class="p">(</span><span class="s2">"big bang, then localise"</span><span class="p">,</span> <span class="n">n</span><span class="p">,</span> <span class="n">bb</span><span class="p">,</span> <span class="n">tier_cost</span> <span class="o">+</span> <span class="n">bb</span> <span class="o">*</span> <span class="n">run_cost</span><span class="p">,</span> <span class="nb">list</span><span class="p">(</span><span class="n">notes</span><span class="p">))</span>
-</span><span id="line-260">    <span class="p">)</span>
-</span><span id="line-261">    <span class="n">k</span> <span class="o">=</span> <span class="n">best_increment</span><span class="p">(</span><span class="n">residual</span><span class="p">,</span> <span class="n">n</span><span class="o">=</span><span class="n">n</span><span class="p">,</span> <span class="n">scheme</span><span class="o">=</span><span class="s2">"dorfman"</span><span class="p">)</span>
-</span><span id="line-262">    <span class="k">if</span> <span class="mi">1</span> <span class="o">&lt;</span> <span class="n">k</span> <span class="o">&lt;</span> <span class="n">n</span><span class="p">:</span>
-</span><span id="line-263">        <span class="n">runs</span> <span class="o">=</span> <span class="n">n</span> <span class="o">*</span> <span class="n">dorfman_per_item</span><span class="p">(</span><span class="n">residual</span><span class="p">,</span> <span class="n">k</span><span class="p">)</span> <span class="o">+</span> <span class="n">interaction_runs</span>
-</span><span id="line-264">        <span class="n">options</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
-</span><span id="line-265">            <span class="n">Option</span><span class="p">(</span><span class="s2">"increments of k"</span><span class="p">,</span> <span class="n">k</span><span class="p">,</span> <span class="n">runs</span><span class="p">,</span> <span class="n">tier_cost</span> <span class="o">+</span> <span class="n">runs</span> <span class="o">*</span> <span class="n">run_cost</span><span class="p">,</span> <span class="nb">list</span><span class="p">(</span><span class="n">notes</span><span class="p">))</span>
-</span><span id="line-266">        <span class="p">)</span>
-</span><span id="line-267">    <span class="n">runs</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">n</span><span class="p">)</span> <span class="o">+</span> <span class="n">interaction_runs</span>
-</span><span id="line-268">    <span class="n">options</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
-</span><span id="line-269">        <span class="n">Option</span><span class="p">(</span><span class="s2">"one at a time"</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="n">runs</span><span class="p">,</span> <span class="n">tier_cost</span> <span class="o">+</span> <span class="n">runs</span> <span class="o">*</span> <span class="n">run_cost</span><span class="p">,</span> <span class="nb">list</span><span class="p">(</span><span class="n">notes</span><span class="p">))</span>
-</span><span id="line-270">    <span class="p">)</span>
-</span><span id="line-271">    <span class="n">options</span><span class="o">.</span><span class="n">sort</span><span class="p">(</span><span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">o</span><span class="p">:</span> <span class="n">o</span><span class="o">.</span><span class="n">cost</span><span class="p">)</span>
-</span><span id="line-272">    <span class="k">return</span> <span class="n">Plan</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">p</span><span class="p">,</span> <span class="n">residual</span><span class="p">,</span> <span class="n">options</span><span class="p">)</span></div>
+</span><span id="line-268"><span class="k">def</span><span class="w"> </span><span class="nf">funnel</span><span class="p">(</span>
+</span><span id="line-269">    <span class="n">n</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+</span><span id="line-270">    <span class="n">p</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
+</span><span id="line-271">    <span class="o">*</span><span class="p">,</span>
+</span><span id="line-272">    <span class="n">run_cost</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">1.0</span><span class="p">,</span>
+</span><span id="line-273">    <span class="n">tiers</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">Tier</span><span class="p">]</span> <span class="o">=</span> <span class="p">(),</span>
+</span><span id="line-274">    <span class="n">interactions</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.0</span><span class="p">,</span>
+</span><span id="line-275"><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Plan</span><span class="p">:</span>
+</span><span id="line-276"><span class="w">    </span><span class="sd">"""Price big bang, increments and one-at-a-time, after optional per-item tiers.</span>
+</span><span id="line-277">
+</span><span id="line-278"><span class="sd">    Three options, after the tiers have lowered ``p`` to its residual:</span>
+</span><span id="line-279">
+</span><span id="line-280"><span class="sd">    - **big bang, then localise**: everything at once, localised by adaptive</span>
+</span><span id="line-281"><span class="sd">      splitting (:func:`big_bang_runs`, what :func:`culpa.localize.localize` does);</span>
+</span><span id="line-282"><span class="sd">    - **increments of k**: slices of ``k`` items, a failing slice localised by</span>
+</span><span id="line-283"><span class="sd">      testing each member alone (Dorfman), at the best ``k``. This is the strangler</span>
+</span><span id="line-284"><span class="sd">      with slices; it costs more runs than the big bang but fewer than one at a</span>
+</span><span id="line-285"><span class="sd">      time, and it is what to do when a run cannot be made of an arbitrary subset;</span>
+</span><span id="line-286"><span class="sd">    - **one at a time**: ``n`` runs.</span>
+</span><span id="line-287">
+</span><span id="line-288"><span class="sd">    Args:</span>
+</span><span id="line-289"><span class="sd">        n: Items to validate (modules, changes).</span>
+</span><span id="line-290"><span class="sd">        p: Probability that an item is broken before any check.</span>
+</span><span id="line-291"><span class="sd">        run_cost: Cost of one run of the expensive oracle (minutes, euros: any unit).</span>
+</span><span id="line-292"><span class="sd">        tiers: Cheap per-item checks run first, each lowering the residual ``p``.</span>
+</span><span id="line-293"><span class="sd">        interactions: Expected number of pairs that fail only together.</span>
+</span><span id="line-294">
+</span><span id="line-295"><span class="sd">    &gt;&gt;&gt; plan = funnel(500, 0.45, run_cost=60, tiers=[Tier('compile', 0.05, 0.9)])</span>
+</span><span id="line-296"><span class="sd">    &gt;&gt;&gt; plan.best.name, round(plan.residual_p, 3)</span>
+</span><span id="line-297"><span class="sd">    ('big bang, then localise', 0.045)</span>
+</span><span id="line-298"><span class="sd">    &gt;&gt;&gt; funnel(500, 0.45, run_cost=60).best.name</span>
+</span><span id="line-299"><span class="sd">    'one at a time'</span>
+</span><span id="line-300"><span class="sd">    &gt;&gt;&gt; [funnel(200, p).best.name for p in (0.9, 1.0)]</span>
+</span><span id="line-301"><span class="sd">    ['one at a time', 'one at a time']</span>
+</span><span id="line-302"><span class="sd">    """</span>
+</span><span id="line-303">    <span class="n">_check_p</span><span class="p">(</span><span class="n">p</span><span class="p">)</span>
+</span><span id="line-304">    <span class="n">residual</span> <span class="o">=</span> <span class="n">p</span>
+</span><span id="line-305">    <span class="n">tier_cost</span> <span class="o">=</span> <span class="mf">0.0</span>
+</span><span id="line-306">    <span class="n">notes</span> <span class="o">=</span> <span class="p">[]</span>
+</span><span id="line-307">    <span class="k">for</span> <span class="n">tier</span> <span class="ow">in</span> <span class="n">tiers</span><span class="p">:</span>
+</span><span id="line-308">        <span class="n">tier_cost</span> <span class="o">+=</span> <span class="n">n</span> <span class="o">*</span> <span class="n">tier</span><span class="o">.</span><span class="n">cost</span>
+</span><span id="line-309">        <span class="n">residual</span> <span class="o">*=</span> <span class="mi">1</span> <span class="o">-</span> <span class="n">tier</span><span class="o">.</span><span class="n">catch</span>
+</span><span id="line-310">        <span class="n">notes</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">tier</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">n</span><span class="si">}</span><span class="s2"> checks, catches </span><span class="si">{</span><span class="n">tier</span><span class="o">.</span><span class="n">catch</span><span class="si">:</span><span class="s2">.0%</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+</span><span id="line-311">    <span class="n">interaction_runs</span> <span class="o">=</span> <span class="n">interactions</span> <span class="o">*</span> <span class="mi">2</span> <span class="o">*</span> <span class="n">math</span><span class="o">.</span><span class="n">log2</span><span class="p">(</span><span class="nb">max</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="mi">2</span><span class="p">))</span>
+</span><span id="line-312">    <span class="n">options</span> <span class="o">=</span> <span class="p">[]</span>
+</span><span id="line-313">    <span class="n">bb</span> <span class="o">=</span> <span class="n">big_bang_runs</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">residual</span><span class="p">,</span> <span class="n">interactions</span><span class="o">=</span><span class="n">interactions</span><span class="p">)</span>
+</span><span id="line-314">    <span class="n">options</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+</span><span id="line-315">        <span class="n">Option</span><span class="p">(</span><span class="s2">"big bang, then localise"</span><span class="p">,</span> <span class="n">n</span><span class="p">,</span> <span class="n">bb</span><span class="p">,</span> <span class="n">tier_cost</span> <span class="o">+</span> <span class="n">bb</span> <span class="o">*</span> <span class="n">run_cost</span><span class="p">,</span> <span class="nb">list</span><span class="p">(</span><span class="n">notes</span><span class="p">))</span>
+</span><span id="line-316">    <span class="p">)</span>
+</span><span id="line-317">    <span class="n">k</span> <span class="o">=</span> <span class="n">best_increment</span><span class="p">(</span><span class="n">residual</span><span class="p">,</span> <span class="n">n</span><span class="o">=</span><span class="n">n</span><span class="p">,</span> <span class="n">scheme</span><span class="o">=</span><span class="s2">"dorfman"</span><span class="p">)</span>
+</span><span id="line-318">    <span class="k">if</span> <span class="mi">1</span> <span class="o">&lt;</span> <span class="n">k</span> <span class="o">&lt;</span> <span class="n">n</span><span class="p">:</span>
+</span><span id="line-319">        <span class="n">runs</span> <span class="o">=</span> <span class="n">n</span> <span class="o">*</span> <span class="n">dorfman_per_item</span><span class="p">(</span><span class="n">residual</span><span class="p">,</span> <span class="n">k</span><span class="p">)</span> <span class="o">+</span> <span class="n">interaction_runs</span>
+</span><span id="line-320">        <span class="n">options</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+</span><span id="line-321">            <span class="n">Option</span><span class="p">(</span><span class="s2">"increments of k"</span><span class="p">,</span> <span class="n">k</span><span class="p">,</span> <span class="n">runs</span><span class="p">,</span> <span class="n">tier_cost</span> <span class="o">+</span> <span class="n">runs</span> <span class="o">*</span> <span class="n">run_cost</span><span class="p">,</span> <span class="nb">list</span><span class="p">(</span><span class="n">notes</span><span class="p">))</span>
+</span><span id="line-322">        <span class="p">)</span>
+</span><span id="line-323">    <span class="n">runs</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">n</span><span class="p">)</span> <span class="o">+</span> <span class="n">interaction_runs</span>
+</span><span id="line-324">    <span class="n">options</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+</span><span id="line-325">        <span class="n">Option</span><span class="p">(</span><span class="s2">"one at a time"</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="n">runs</span><span class="p">,</span> <span class="n">tier_cost</span> <span class="o">+</span> <span class="n">runs</span> <span class="o">*</span> <span class="n">run_cost</span><span class="p">,</span> <span class="nb">list</span><span class="p">(</span><span class="n">notes</span><span class="p">))</span>
+</span><span id="line-326">    <span class="p">)</span>
+</span><span id="line-327">    <span class="n">options</span><span class="o">.</span><span class="n">sort</span><span class="p">(</span><span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">o</span><span class="p">:</span> <span class="n">o</span><span class="o">.</span><span class="n">cost</span><span class="p">)</span>
+</span><span id="line-328">    <span class="k">return</span> <span class="n">Plan</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">p</span><span class="p">,</span> <span class="n">residual</span><span class="p">,</span> <span class="n">options</span><span class="p">)</span></div>
+
+</span><span id="line-329">
+</span><span id="line-330">
+<div class="viewcode-block" id="Schedule">
+<a class="viewcode-back" href="../../_autosummary/culpa.plan.html#culpa.plan.Schedule">[docs]</a>
+</span><span id="line-331"><span class="nd">@dataclass</span>
+</span><span id="line-332"><span class="k">class</span><span class="w"> </span><span class="nc">Schedule</span><span class="p">:</span>
+</span><span id="line-333"><span class="w">    </span><span class="sd">"""One way to localise everything: what it costs, and how long it takes."""</span>
+</span><span id="line-334">
+</span><span id="line-335">    <span class="n">name</span><span class="p">:</span> <span class="nb">str</span>
+</span><span id="line-336">    <span class="c1">#: The ``strategy`` of :func:`culpa.localize.localize` that does it, if one does.</span>
+</span><span id="line-337">    <span class="n">strategy</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span>
+</span><span id="line-338">    <span class="c1">#: Expected oracle runs, all machines together.</span>
+</span><span id="line-339">    <span class="n">runs</span><span class="p">:</span> <span class="nb">float</span>
+</span><span id="line-340">    <span class="c1">#: Batches started one after the other.</span>
+</span><span id="line-341">    <span class="n">rounds</span><span class="p">:</span> <span class="nb">float</span>
+</span><span id="line-342">    <span class="c1">#: Wall-clock time, in runs: a round of more runs than machines takes several.</span>
+</span><span id="line-343">    <span class="n">waits</span><span class="p">:</span> <span class="nb">float</span></div>
+
+</span><span id="line-344">
+</span><span id="line-345">
+<div class="viewcode-block" id="schedules">
+<a class="viewcode-back" href="../../_autosummary/culpa.plan.html#culpa.plan.schedules">[docs]</a>
+</span><span id="line-346"><span class="k">def</span><span class="w"> </span><span class="nf">schedules</span><span class="p">(</span><span class="n">n</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">p</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">machines</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">List</span><span class="p">[</span><span class="n">Schedule</span><span class="p">]:</span>
+</span><span id="line-347"><span class="w">    </span><span class="sd">"""Runs against rounds: the ways to localise ``n`` items, soonest finished first.</span>
+</span><span id="line-348">
+</span><span id="line-349"><span class="sd">    Each starts with one run of everything; when that fails, each ends with one of what is</span>
+</span><span id="line-350"><span class="sd">    kept. In between:</span>
+</span><span id="line-351">
+</span><span id="line-352"><span class="sd">    - **split**: one run after the other, the fewest runs (``strategy='split'``);</span>
+</span><span id="line-353"><span class="sd">    - **two rounds**: pools, then single items (``strategy='two-round'``);</span>
+</span><span id="line-354"><span class="sd">    - **one at a time**: every item alone, all in one round.</span>
+</span><span id="line-355">
+</span><span id="line-356"><span class="sd">    ``machines``: how many runs go at the same time (``None``: as many as asked for).</span>
+</span><span id="line-357">
+</span><span id="line-358"><span class="sd">    &gt;&gt;&gt; for s in schedules(200, 0.02, machines=16):</span>
+</span><span id="line-359"><span class="sd">    ...     print(f"{s.name:&lt;14}{s.runs:&gt;6.0f} runs{s.waits:&gt;5.0f} waits")</span>
+</span><span id="line-360"><span class="sd">    two rounds        45 runs    6 waits</span>
+</span><span id="line-361"><span class="sd">    one at a time    198 runs   15 waits</span>
+</span><span id="line-362"><span class="sd">    split             32 runs   32 waits</span>
+</span><span id="line-363"><span class="sd">    """</span>
+</span><span id="line-364">    <span class="k">if</span> <span class="n">machines</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">machines</span> <span class="o">&lt;</span> <span class="mi">1</span><span class="p">:</span>
+</span><span id="line-365">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"machines is at least 1, not </span><span class="si">{</span><span class="n">machines</span><span class="si">!r}</span><span class="s2">."</span><span class="p">)</span>
+</span><span id="line-366">
+</span><span id="line-367">    <span class="n">fails</span> <span class="o">=</span> <span class="mi">1</span> <span class="o">-</span> <span class="p">(</span><span class="mi">1</span> <span class="o">-</span> <span class="n">p</span><span class="p">)</span> <span class="o">**</span> <span class="n">n</span>  <span class="c1"># else the first run passes, and is the only one</span>
+</span><span id="line-368">
+</span><span id="line-369">    <span class="k">def</span><span class="w"> </span><span class="nf">schedule</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">strategy</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="o">*</span><span class="n">widths</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Schedule</span><span class="p">:</span>
+</span><span id="line-370"><span class="w">        </span><span class="sd">"""A first run, then when it fails rounds of these widths, and a last run."""</span>
+</span><span id="line-371">        <span class="n">widths</span> <span class="o">=</span> <span class="p">[</span><span class="n">w</span> <span class="k">for</span> <span class="n">w</span> <span class="ow">in</span> <span class="n">widths</span> <span class="k">if</span> <span class="n">w</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">]</span> <span class="o">+</span> <span class="p">[</span><span class="mi">1</span><span class="p">]</span>
+</span><span id="line-372">        <span class="n">waits</span> <span class="o">=</span> <span class="nb">sum</span><span class="p">(</span><span class="mi">1</span> <span class="k">if</span> <span class="n">machines</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">math</span><span class="o">.</span><span class="n">ceil</span><span class="p">(</span><span class="n">w</span> <span class="o">/</span> <span class="n">machines</span><span class="p">)</span> <span class="k">for</span> <span class="n">w</span> <span class="ow">in</span> <span class="n">widths</span><span class="p">)</span>
+</span><span id="line-373">        <span class="k">return</span> <span class="n">Schedule</span><span class="p">(</span>
+</span><span id="line-374">            <span class="n">name</span><span class="p">,</span>
+</span><span id="line-375">            <span class="n">strategy</span><span class="p">,</span>
+</span><span id="line-376">            <span class="n">runs</span><span class="o">=</span><span class="mi">1</span> <span class="o">+</span> <span class="n">fails</span> <span class="o">*</span> <span class="nb">sum</span><span class="p">(</span><span class="n">widths</span><span class="p">),</span>
+</span><span id="line-377">            <span class="n">rounds</span><span class="o">=</span><span class="mi">1</span> <span class="o">+</span> <span class="n">fails</span> <span class="o">*</span> <span class="nb">len</span><span class="p">(</span><span class="n">widths</span><span class="p">),</span>
+</span><span id="line-378">            <span class="n">waits</span><span class="o">=</span><span class="mi">1</span> <span class="o">+</span> <span class="n">fails</span> <span class="o">*</span> <span class="n">waits</span><span class="p">,</span>
+</span><span id="line-379">        <span class="p">)</span>
+</span><span id="line-380">
+</span><span id="line-381">    <span class="n">size</span><span class="p">,</span> <span class="n">copies</span> <span class="o">=</span> <span class="n">two_round_design</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">p</span><span class="p">)</span>
+</span><span id="line-382">    <span class="c1"># Averaged over the searches one run ends already, but for the last run.</span>
+</span><span id="line-383">    <span class="n">sequential</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="mf">1.0</span><span class="p">,</span> <span class="n">big_bang_runs</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">p</span><span class="p">)</span> <span class="o">-</span> <span class="p">(</span><span class="mi">1</span> <span class="o">-</span> <span class="n">fails</span><span class="p">))</span>
+</span><span id="line-384">    <span class="n">options</span> <span class="o">=</span> <span class="p">[</span>
+</span><span id="line-385">        <span class="n">Schedule</span><span class="p">(</span><span class="s2">"split"</span><span class="p">,</span> <span class="s2">"split"</span><span class="p">,</span> <span class="n">sequential</span><span class="p">,</span> <span class="n">sequential</span><span class="p">,</span> <span class="n">sequential</span><span class="p">),</span>
+</span><span id="line-386">        <span class="n">schedule</span><span class="p">(</span><span class="s2">"one at a time"</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="n">n</span><span class="p">),</span>
+</span><span id="line-387">    <span class="p">]</span>
+</span><span id="line-388">    <span class="k">if</span> <span class="n">size</span> <span class="o">&gt;</span> <span class="mi">1</span> <span class="ow">and</span> <span class="n">fails</span><span class="p">:</span>
+</span><span id="line-389">        <span class="n">pools</span><span class="p">,</span> <span class="n">singles</span> <span class="o">=</span> <span class="n">two_round_runs</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">p</span><span class="p">,</span> <span class="n">size</span><span class="p">,</span> <span class="n">copies</span><span class="p">)</span>
+</span><span id="line-390">        <span class="c1"># The singles are averaged over the first runs that pass too, where there are none.</span>
+</span><span id="line-391">        <span class="n">options</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">schedule</span><span class="p">(</span><span class="s2">"two rounds"</span><span class="p">,</span> <span class="s2">"two-round"</span><span class="p">,</span> <span class="n">pools</span><span class="p">,</span> <span class="n">singles</span> <span class="o">/</span> <span class="n">fails</span><span class="p">))</span>
+</span><span id="line-392">    <span class="k">return</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">options</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">s</span><span class="p">:</span> <span class="p">(</span><span class="n">s</span><span class="o">.</span><span class="n">waits</span><span class="p">,</span> <span class="n">s</span><span class="o">.</span><span class="n">runs</span><span class="p">))</span></div>
 
 </span></code></pre></div>
     </div></div>
@@ -489,7 +622,7 @@
 </footer>
     </div>
     
-    <script src="../../_static/documentation_options.js?v=bbaf98b3"></script>
+    <script src="../../_static/documentation_options.js?v=53b53b71"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
