@@ -607,3 +607,57 @@ def test_a_hint_that_needs_the_whole_pool_falls_back_to_halving():
         max_runs=9,
     )
     assert found.culprits == ["b"] and found.cleared == ["a"] and not found.error
+
+
+@pytest.mark.parametrize("spoilt", ["narrowed", "confirming"])
+def test_an_error_met_only_by_narrowing_does_not_end_the_search(spoilt):
+    """Narrowing tries sets the plain search never runs; one may not be runnable."""
+    items, bad, events = "abcdefgh", {"b", "g"}, []
+
+    def verdict(subset):
+        return Outcome(subset, Verdict.FAIL if bad <= subset else Verdict.PASS)
+
+    def gone(subset):
+        return Outcome(subset, Verdict.ERROR, note="gone")
+
+    plain = set()
+
+    def recorded(subset):
+        plain.add(subset)
+        return verdict(subset)
+
+    truth = find_maximal_good_sets(items, recorded)
+    assert truth.exhausted
+
+    def narrowed(subset):
+        if spoilt == "narrowed" and 0 < len(subset) < len(items):
+            return gone(subset)
+        # A check that takes "a" for a culprit leads to sets of its own to confirm.
+        return Outcome(subset, Verdict.FAIL if bad | {"a"} <= subset else Verdict.PASS)
+
+    def full(subset):
+        return verdict(subset) if subset in plain else gone(subset)
+
+    state = find_maximal_good_sets(
+        items,
+        full if spoilt == "confirming" else verdict,
+        narrow=lambda outcome, subset: narrowed,
+        on_event=lambda name, payload: events.append(name),
+    )
+    assert "narrowing_aborted" in events
+    assert not state.error and state.exhausted
+    assert state.conflicts == truth.conflicts
+    assert set(state.maximal_good_sets) == set(truth.maximal_good_sets)
+
+
+def test_an_error_the_full_check_meets_too_still_ends_the_search():
+    def broken(subset):
+        failed = len(subset) in (0, 8)
+        return Outcome(
+            subset, Verdict.ERROR if not failed else Verdict.FAIL, note="gone"
+        )
+
+    state = find_maximal_good_sets(
+        "abcdefgh", broken, narrow=lambda outcome, subset: broken
+    )
+    assert state.error == "gone" and not state.conflicts and not state.exhausted
