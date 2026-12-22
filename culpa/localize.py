@@ -36,7 +36,8 @@ from dataclasses import dataclass, field
 from typing import Callable, Dict, Iterable, List, Mapping, Optional, Sequence
 
 from culpa.base import Item, ItemSet, Outcome, OutcomeLike, Verdict, set_key
-from culpa.prereq import Dependencies
+from culpa.evidence import Evidence
+from culpa.prereq import Dependencies, close_up
 from culpa.search import (
     Evaluate,
     find_maximal_good_sets,
@@ -75,6 +76,14 @@ class Localization:
     error: str = ""
     #: Failing sets that passed when run again: evidence of a flaky oracle.
     suspected_flakes: List[ItemSet] = field(default_factory=list)
+    #: Items a search cut short (a budget, an ERROR) saw in a set that passed: none
+    #: fails on its own, and no failing set seen lies within them, but they never ran
+    #: all together, so they are not ``kept``. Empty when the search finished.
+    cleared: ItemSet = frozenset()
+    #: Items a search cut short has no answer for: never seen in a passing set, or
+    #: caught in a failing set nothing explains yet. Run them by another route (one at
+    #: a time, a person). Empty when the search finished.
+    undecided: ItemSet = frozenset()
 
     @property
     def conflicts(self) -> List[ItemSet]:
@@ -83,8 +92,12 @@ class Localization:
 
     @property
     def dropped(self) -> ItemSet:
-        """The items to leave out (or fix) so that the rest passes."""
-        return self.items - self.kept
+        """The items to leave out (or fix) so that the rest passes.
+
+        Only items some run spoke against: when the search was cut short, the ones it
+        did not get to are in ``cleared`` or ``undecided``, not here.
+        """
+        return self.items - self.kept - self.cleared - self.undecided
 
     def summary(self) -> str:
         """One paragraph for a person.
@@ -92,6 +105,11 @@ class Localization:
         >>> Localization(frozenset('ab'), culprits=[frozenset('a')], kept=frozenset('b'),
         ...              runs=3, exhausted=True).summary()
         'Kept 1 of 2 items in 3 runs. Culprits: a. The kept set is maximal.'
+
+        A search cut short names what it did not settle:
+
+        >>> print(localize('abcdefgh', lambda s: 'c' not in s, max_runs=3).summary())
+        Kept 0 of 8 items in 3 runs. 1 cleared (not yet run together), 7 undecided. Stopped: aborted: max_runs (3) reached.
         """
         parts = [
             f"Kept {len(self.kept)} of {len(self.items)} items in {self.runs} runs."
@@ -107,6 +125,11 @@ class Localization:
                 "Interactions: "
                 + "; ".join("+".join(sorted(map(str, c))) for c in self.interactions)
                 + "."
+            )
+        if self.cleared or self.undecided:
+            parts.append(
+                f"{len(self.cleared)} cleared (not yet run together), "
+                f"{len(self.undecided)} undecided."
             )
         if self.suspected_flakes:
             parts.append(f"{len(self.suspected_flakes)} suspected flake(s).")
@@ -266,7 +289,8 @@ def localize(
         all_conflicts: Find every minimal failing set, not only those that stand
             between the items and one maximal good set (default False: cheaper). Sets
             ``conflicts_complete`` when the search finishes.
-        max_runs, max_seconds: Budgets; the answer so far is returned when one trips.
+        max_runs, max_seconds: Budgets; the answer so far is returned when one trips,
+            with the items it does not settle in ``undecided``.
         use_cache: Never run the same set twice (default True).
         on_event: ``(event_name, payload)`` progress callback.
 
@@ -281,6 +305,15 @@ def localize(
     if confirm is not None:
         confirm = accepting_bools(confirm)
     oracle = cached(evaluate) if use_cache else evaluate
+    parents = {
+        child: parent
+        for child, parent in (depends_on or {}).items()
+        if child in universe and parent in universe
+    }
+    evidence = Evidence()
+    oracle = evidence.recording(oracle)
+    if confirm is not None:
+        confirm = evidence.recording(confirm)
     known = [frozenset({c}) for c in known_culprits if c in universe]
     known += [k for k in (frozenset(c) & universe for c in known_conflicts) if k]
     split_runs = 0
@@ -295,10 +328,20 @@ def localize(
             return None
         return max(0.0, max_seconds - (time.monotonic() - started))
 
+    def unsettled(conflicts: Sequence[ItemSet], kept: ItemSet = frozenset()) -> dict:
+        """``cleared`` and ``undecided``, for an answer cut short."""
+        # What needs a culprit goes with it, though no run could show that.
+        lost = close_up((i for c in conflicts if len(c) == 1 for i in c), parents)
+        cleared, undecided = evidence.sort_items(
+            universe - kept - lost, conflicts=conflicts
+        )
+        return {"cleared": cleared, "undecided": undecided}
+
     def unfinished(why: str, *, errored: bool) -> Localization:
         conflicts = sorted(known, key=_conflict_order)
         return Localization(
             items=universe,
+            **unsettled(conflicts),
             culprits=[c for c in conflicts if len(c) == 1],
             interactions=[c for c in conflicts if len(c) > 1],
             runs=split_runs,
@@ -367,13 +410,15 @@ def localize(
     goods = state.maximal_good_sets
     kept = min(goods, key=drop_cost) if goods else frozenset()
     conflicts = sorted(state.conflicts, key=_conflict_order)
+    exhausted = bool(goods) and not state.error
     return Localization(
         items=universe,
+        **({} if exhausted else unsettled(conflicts, kept)),
         culprits=[c for c in conflicts if len(c) == 1],
         interactions=[c for c in conflicts if len(c) > 1],
         kept=kept,
         runs=split_runs + state.evaluations,
-        exhausted=bool(state.maximal_good_sets) and not state.error,
+        exhausted=exhausted,
         conflicts_complete=all_conflicts and finished,
         stopped_because=state.stopped_because,
         error=state.error,

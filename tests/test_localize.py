@@ -252,3 +252,73 @@ def test_a_culprit_refuted_by_confirm_is_reported_as_a_flake():
     flaky = iter([False, False, False, False, False, True] + [True] * 50)
     found = localize("ab", lambda s: next(flaky), confirm=lambda s: True)
     assert found.suspected_flakes
+
+
+# --- A search cut short says what it did not settle (#6) ---------------------------
+
+
+def _check_partition(found, w):
+    groups = [found.kept, found.dropped, found.cleared, found.undecided]
+    assert frozenset().union(*groups) == found.items
+    assert sum(map(len, groups)) == len(found.items)
+    if found.exhausted:
+        assert not found.cleared and not found.undecided
+        return
+    # Nothing cleared is broken, and no culprit is lost: named, or undecided.
+    assert not found.cleared & w.culprits
+    assert w.culprits <= found.dropped | found.undecided
+    # Every dropped item has a found conflict to answer for it.
+    assert found.dropped == frozenset().union(*found.conflicts) - found.kept
+
+
+@pytest.mark.parametrize("strategy", ["split", "conflicts"])
+def test_a_budget_leaves_no_item_with_a_forced_verdict(strategy):
+    for seed in range(40):
+        for max_runs in (0, 1, 2, 5, 9, 17, 33, 65):
+            w = World.random(30, p=0.08, pair_rate=0.003, seed=seed)
+            found = localize(w.items, w.oracle, strategy=strategy, max_runs=max_runs)
+            _check_partition(found, w)
+
+
+@pytest.mark.parametrize("strategy", ["split", "conflicts"])
+def test_no_failure_seen_lies_within_the_cleared_items(strategy):
+    for seed in range(40):
+        for max_runs in (3, 6, 10, 15, 22):
+            w = World.random(24, p=0.0, pair_rate=0.008, seed=seed)
+            failed = []
+
+            def ev(s, w=w, failed=failed):
+                if w.truly_fails(s):
+                    failed.append(s)
+                return not w.truly_fails(s)
+
+            found = localize(w.items, ev, strategy=strategy, max_runs=max_runs)
+            assert not any(f <= found.cleared for f in failed)
+
+
+def test_an_error_leaves_the_items_it_hid_undecided():
+    def ev(s):
+        if s == {"a"}:
+            return Outcome(frozenset(s), Verdict.ERROR, note="no runner")
+        return Outcome(frozenset(s), Verdict.FAIL if "a" in s else Verdict.PASS)
+
+    found = localize("abcd", ev, p=0.3)
+    assert found.error == "no runner" and "a" in found.undecided
+    assert not found.dropped
+
+    first = localize("ab", lambda s: Outcome(frozenset(s), Verdict.ERROR, note="down"))
+    assert first.undecided == {"a", "b"} and not first.dropped
+
+
+def test_what_needs_a_culprit_is_dropped_with_it_not_undecided():
+    ev = as_oracle(lambda s: not s & {"a", "z"})
+    needs = {"b": "a", "c": "b"}
+    found = localize("abcxyz", ev, depends_on=needs, known_culprits=["a"], max_runs=0)
+    assert found.dropped == {"a", "b", "c"} and found.undecided == {"x", "y", "z"}
+
+
+def test_a_failure_inside_a_passing_set_decides_nothing():
+    from culpa.evidence import Evidence
+
+    evidence = Evidence(passed={frozenset("abc")}, failed={frozenset("ab")})
+    assert evidence.sort_items("abcd") == (frozenset("abc"), frozenset("d"))
