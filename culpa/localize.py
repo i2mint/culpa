@@ -90,6 +90,10 @@ class Localization:
     #: and adding back any dropped item makes it fail. False when a budget or an
     #: ERROR cut the search short (``kept`` is then the best set that passed so far).
     exhausted: bool = False
+    #: False when too many interactions overlap to compare every way of resolving them
+    #: (:mod:`culpa.hitting`): ``kept`` is maximal, but another set may drop less. It says
+    #: something of a finished search only (``exhausted``).
+    cheapest_proven: bool = True
     #: True when every minimal failing set was found (``all_conflicts=True`` and the
     #: search finished). By default the search stops at the first maximal good set,
     #: so further interactions among the dropped items may exist.
@@ -170,6 +174,10 @@ class Localization:
                 parts.append("Complete: every failing set was found.")
             elif self.exhausted:
                 parts.append("The kept set is maximal.")
+                if not self.cheapest_proven:
+                    parts.append(
+                        "Another may drop less: too many interactions overlap to tell."
+                    )
             else:
                 parts.append(f"Stopped: {self.stopped_because}.")
         return " ".join(parts)
@@ -557,6 +565,7 @@ def localize(
         runs=runs,
         rounds=split_rounds + state.evaluations,
         exhausted=True,
+        cheapest_proven=state.cheapest_proven,
         conflicts_complete=all_conflicts and state.exhausted,
         stopped_because=state.stopped_because,
         suspected_flakes=flakes,
