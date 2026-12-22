@@ -186,12 +186,18 @@ def accepting_bools(evaluate: Callable[[ItemSet], object]) -> Evaluate:
     return evaluate_any
 
 
-def cached(
-    evaluate: Evaluate, *, memo: Optional[Dict[ItemSet, OutcomeLike]] = None
-) -> Evaluate:
-    """``evaluate`` with a memory: a set is never run twice.
+def _accepting_bools_many(evaluate_many: EvaluateMany) -> EvaluateMany:
+    """:func:`accepting_bools`, for a batch."""
 
-    ``memo``: the memory to use, when it is shared with another oracle.
+    def evaluate_any(subsets: Sequence[ItemSet]) -> List[OutcomeLike]:
+        answers = ask_many(evaluate_many, subsets)
+        return [accepting_bools(lambda _: a)(s) for s, a in zip(subsets, answers)]
+
+    return evaluate_any
+
+
+def cached(evaluate: Evaluate) -> Evaluate:
+    """``evaluate`` with a memory: a set is never run twice.
 
     >>> from culpa.base import as_oracle
     >>> calls = []
@@ -200,24 +206,22 @@ def cached(
     >>> len(calls), again.cached
     (1, True)
     """
-    memo = {} if memo is None else memo
+    return _single(_cached_many(one_by_one(evaluate), {}))
 
-    def evaluate_once(subset: ItemSet) -> OutcomeLike:
-        subset = frozenset(subset)
-        if subset in memo:
-            return _Cached(memo[subset])
-        result = evaluate(subset)
-        if result.verdict in (Verdict.PASS, Verdict.FAIL):
-            memo[subset] = result  # an ERROR is not an answer; it may be retried
-        return result
 
-    return evaluate_once
+def _single(evaluate_many: EvaluateMany) -> Evaluate:
+    """An oracle for one set, from one for a batch."""
+
+    def evaluate(subset: ItemSet) -> OutcomeLike:
+        return evaluate_many([frozenset(subset)])[0]
+
+    return evaluate
 
 
 def _cached_many(
     evaluate_many: EvaluateMany, memo: Dict[ItemSet, OutcomeLike]
 ) -> EvaluateMany:
-    """:func:`cached`, for a batch: only the sets not in ``memo`` are run.
+    """``evaluate_many``, running only the sets not in ``memo``, where it adds its answers.
 
     >>> from culpa.base import as_oracle
     >>> batches = []
@@ -234,7 +238,7 @@ def _cached_many(
         for subset, outcome in zip(new, ask_many(evaluate_many, new) if new else ()):
             answers[subset] = outcome
             if outcome.verdict in (Verdict.PASS, Verdict.FAIL):
-                memo[subset] = outcome
+                memo[subset] = outcome  # an ERROR is not an answer; it may be retried
         return [answers[s] for s in subsets]
 
     return evaluate_new
@@ -315,15 +319,16 @@ def localize(
             interactions, the kept set) still go through ``evaluate``, and ``confirm``
             reruns the culprits one after the other.
         p: Prior probability that an item is broken (``'split'`` sizes its pools from
-            it); estimated from the culprits found when ``None``.
+            it); estimated from the culprits found when ``None``. ``'two-round'`` cannot
+            estimate it, and assumes :data:`culpa.rounds.ASSUMED_RATE`.
         pool_size: How ``'split'`` sizes its pools when ``p`` is not known:
             ``'estimated'`` (default), ``'gallop'`` (fewer runs when at most about one
             item in ten is broken), ``'zigzag'`` (when only a handful are), or a
             function; see :mod:`culpa.pooling`.
         risk: ``item -> probability it is broken``, between 0 and 1 (a
             ``ValueError`` otherwise). Items at :data:`culpa.split.ALONE_FROM` or above
-            are tested alone; the rest are pooled least risky first, and shrinking
-            tries the riskiest first. A per-unit failure history fits as is; scores
+            are tested alone; the rest are pooled (least risky first by ``'split'``), and
+            shrinking tries the riskiest first. A per-unit failure history fits as is; scores
             of another scale (a fault-localisation score, lines of code) must be
             calibrated first: :meth:`culpa.spectrum.Spectrum.as_risk`.
         clusters: Groups of items that tend to break together (the modules of a package,
@@ -348,7 +353,8 @@ def localize(
             between the items and one maximal good set (default False: cheaper). Sets
             ``conflicts_complete`` when the search finishes.
         max_runs, max_seconds: Budgets; the answer so far is returned when one trips,
-            with the items it does not settle in ``undecided``.
+            with the items it does not settle in ``undecided``. A run, or a batch given
+            to ``evaluate_many``, is not interrupted: seconds are checked before each.
         use_cache: Never run the same set twice (default True).
         on_event: ``(event_name, payload)`` progress callback.
 
@@ -367,17 +373,25 @@ def localize(
             "pool_size and clusters are for strategy='split': 'two-round' sizes its "
             "pools from p."
         )
+    if in_rounds and p is not None and not 0 <= p <= 1:
+        raise ValueError(f"p is a probability, between 0 and 1, not {p!r}.")
     as_pool_size(pool_size, p=p)  # refuse a bad rule before anything runs
     universe = frozenset(items)
     risk = check_risk(risk) if risk is not None else None
     evaluate = accepting_bools(evaluate)
     if confirm is not None:
         confirm = accepting_bools(confirm)
-    memo: Dict[ItemSet, OutcomeLike] = {}
-    oracle = cached(evaluate, memo=memo) if use_cache else evaluate
     parents = edges_within(depends_on or {}, universe)
     evidence = Evidence()
-    oracle = evidence.recording(oracle)
+    memo: Dict[ItemSet, OutcomeLike] = {}
+
+    def prepared(many: EvaluateMany) -> EvaluateMany:
+        """A batch oracle on the one memory and the one evidence of this search."""
+        return evidence.recording_many(_cached_many(many, memo) if use_cache else many)
+
+    oracle = _single(prepared(one_by_one(evaluate)))
+    if evaluate_many is not None:
+        evaluate_many = prepared(_accepting_bools_many(evaluate_many))
     if confirm is not None:
         confirm = evidence.recording(confirm)
     known = [frozenset({c}) for c in known_culprits if c in universe]
@@ -391,22 +405,13 @@ def localize(
             split = partial(split_clusters, clusters=groups)
     if in_rounds:
 
-        def many(subsets: Sequence[ItemSet]) -> List[OutcomeLike]:
-            """A round, its answers shared with ``oracle``: one memory, one evidence."""
-            ask = evaluate_many or one_by_one(evaluate)
-
-            def accepting(subsets: Sequence[ItemSet]) -> List[OutcomeLike]:
-                answers = dict(zip(subsets, ask_many(ask, subsets)))
-                return [accepting_bools(answers.get)(s) for s in subsets]
-
-            run = _cached_many(accepting, memo) if use_cache else accepting
-            answers = dict(zip(subsets, run(subsets)))
-            return [evidence.recording(answers.get)(s) for s in subsets]
-
-        def split(items, _evaluate, *, pool_size, confirm, **options) -> Split:
-            again = None if confirm is None else one_by_one(confirm)
+        def split(items, oracle, *, pool_size, confirm, **options) -> Split:
             return split_in_two_rounds(
-                items, many, confirm_many=again, depends_on=parents, **options
+                items,
+                evaluate_many or one_by_one(oracle),
+                confirm_many=None if confirm is None else one_by_one(confirm),
+                depends_on=parents,
+                **options,
             )
 
     split_runs = split_rounds = 0

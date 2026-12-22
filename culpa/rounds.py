@@ -40,7 +40,7 @@ from culpa.prereq import (
     edges_within,
     prerequisites_first,
 )
-from culpa.split import ALONE_FROM, Split, check_risk
+from culpa.split import ALONE_FROM, Split, _Stop, check_risk
 
 #: A batch oracle: the sets of one round in, their outcomes out, in the same order.
 EvaluateMany = Callable[[Sequence[ItemSet]], Iterable[OutcomeLike]]
@@ -52,6 +52,9 @@ ASSUMED_RATE = 0.02
 def one_by_one(evaluate: Evaluate) -> EvaluateMany:
     """``evaluate`` as a batch oracle that runs the sets in turn: the default, no faster.
 
+    :func:`split_in_two_rounds` gives it one set at a time, so that a budget in seconds is
+    looked at before each run, and each run counts as a round.
+
     >>> from culpa.base import as_oracle
     >>> many = one_by_one(as_oracle(lambda s: 'b' not in s))
     >>> [outcome.verdict.value for outcome in many([frozenset('a'), frozenset('ab')])]
@@ -61,6 +64,9 @@ def one_by_one(evaluate: Evaluate) -> EvaluateMany:
     def evaluate_many(subsets: Sequence[ItemSet]) -> List[OutcomeLike]:
         return [evaluate(subset) for subset in subsets]
 
+    evaluate_many.one_by_one = (
+        True  # each run waits for the last: see ``split_in_two_rounds``
+    )
     return evaluate_many
 
 
@@ -90,7 +96,10 @@ def ask_many(
     ...
     ValueError: evaluate_many answered 0 outcomes for 1 sets: it owes one for each, in order.
     """
-    outcomes = list(evaluate_many(subsets))
+    answer = evaluate_many(subsets)
+    if isinstance(answer, Mapping):
+        raise TypeError("evaluate_many answers a list of outcomes, not a mapping.")
+    outcomes = list(answer)
     if len(outcomes) != len(subsets):
         raise ValueError(
             f"evaluate_many answered {len(outcomes)} outcomes for {len(subsets)} sets: "
@@ -113,6 +122,8 @@ def shuffled_pools(
     >>> len(pools), sorted(pools[2] + pools[3])
     (4, ['a', 'b', 'c', 'd', 'e', 'f'])
     """
+    if not items:
+        return []
     rng = random.Random(seed)
     pools: List[List[Item]] = []
     order = list(items)
@@ -123,13 +134,6 @@ def shuffled_pools(
         pools.extend(order[a:b] for a, b in zip(cuts, cuts[1:]))
         order = rng.sample(order, len(order))
     return pools
-
-
-class _Stop(Exception):
-    def __init__(self, why: str, *, errored: bool = False):
-        super().__init__(why)
-        self.why = why
-        self.errored = errored
 
 
 def split_in_two_rounds(
@@ -160,7 +164,7 @@ def split_in_two_rounds(
         confirm_many: A batch oracle that really runs a set again (for flaky ones): a
             third round, in which each culprit must fail once more to be believed.
         max_runs: Budget. A round that would pass it is cut short, and is the last.
-        max_seconds: Budget, looked at before each round (a round is not interrupted).
+        max_seconds: Budget, looked at before each batch (a batch is not interrupted).
         seed: Which shuffle the pools are drawn with.
         on_event: ``(event_name, payload)`` progress callback: ``'round'`` (how many
             sets) before each round, ``'split_run'`` for each of its runs, then ``'culprit'`` and
@@ -197,31 +201,37 @@ def split_in_two_rounds(
         """Run ``pools`` together, and note in ``seen`` which of them failed."""
         subsets = list(dict.fromkeys(closed(pool) for pool in pools))
         subsets = [subset for subset in subsets if subset not in seen]
-        if not subsets:
-            return
-        if max_seconds is not None and time.monotonic() - started >= max_seconds:
-            raise _Stop(f"max_seconds ({max_seconds}) reached")
-        left = None if max_runs is None else max(0, max_runs - result.runs)
-        cut = subsets[:left]
+        serial = getattr(oracle, "one_by_one", False)
+        while subsets:
+            if max_seconds is not None and time.monotonic() - started >= max_seconds:
+                raise _Stop(f"max_seconds ({max_seconds}) reached")
+            left = len(subsets) if max_runs is None else max_runs - result.runs
+            if left < 1:
+                raise _Stop(f"max_runs ({max_runs}) reached")
+            # Answers the oracle had already are free, so a cut batch can leave budget.
+            batch = 1 if serial else left
+            ask(oracle, subsets[:batch], seen)
+            del subsets[:batch]
+
+    def ask(
+        oracle: EvaluateMany, subsets: List[ItemSet], seen: Dict[ItemSet, bool]
+    ) -> None:
+        emit("round", {"sets": len(subsets)})
+        outcomes = ask_many(oracle, subsets)
+        paid = sum(not getattr(outcome, "cached", False) for outcome in outcomes)
+        result.runs += paid
+        result.rounds += bool(paid)
         errors: List[str] = []
-        if cut:
-            emit("round", {"sets": len(cut)})
-            outcomes = ask_many(oracle, cut)
-            paid = sum(not getattr(outcome, "cached", False) for outcome in outcomes)
-            result.runs += paid
-            result.rounds += bool(paid)
-            for subset, outcome in zip(cut, outcomes):
-                named = set_key(map(str, subset))
-                emit("split_run", {"subset": named, "verdict": outcome.verdict.value})
-                if outcome.verdict is Verdict.ERROR:
-                    note = getattr(outcome, "note", "")
-                    errors.append(note or "an evaluation could not be performed")
-                else:
-                    seen[subset] = outcome.verdict is Verdict.FAIL
+        for subset, outcome in zip(subsets, outcomes):
+            named = set_key(map(str, subset))
+            emit("split_run", {"subset": named, "verdict": outcome.verdict.value})
+            if outcome.verdict is Verdict.ERROR:
+                note = getattr(outcome, "note", "")
+                errors.append(note or "an evaluation could not be performed")
+            else:
+                seen[subset] = outcome.verdict is Verdict.FAIL
         if errors:
             raise _Stop(errors[0], errored=True)
-        if len(cut) < len(subsets):
-            raise _Stop(f"max_runs ({max_runs}) reached")
 
     def passed(seen: Dict[ItemSet, bool]) -> ItemSet:
         return frozenset().union(*(s for s, failed in seen.items() if not failed))

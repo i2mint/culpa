@@ -39,7 +39,7 @@ from culpa.clusters import split_clusters
 from culpa.localize import Localization, cached, localize, tiered
 from culpa.plan import Plan, Tier, big_bang_runs, best_increment, funnel, schedules
 from culpa.pooling import POOL_SIZES, PoolState
-from culpa.rounds import EvaluateMany, in_threads, split_in_two_rounds
+from culpa.rounds import EvaluateMany, in_threads
 from culpa.search import (
     SHRINKS,
     SearchState,

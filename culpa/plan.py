@@ -333,6 +333,8 @@ class Schedule:
     """One way to localise everything: what it costs, and how long it takes."""
 
     name: str
+    #: The ``strategy`` of :func:`culpa.localize.localize` that does it, if one does.
+    strategy: Optional[str]
     #: Expected oracle runs, all machines together.
     runs: float
     #: Batches started one after the other.
@@ -344,7 +346,8 @@ class Schedule:
 def schedules(n: int, p: float, *, machines: Optional[int] = None) -> List[Schedule]:
     """Runs against rounds: the ways to localise ``n`` items, soonest finished first.
 
-    Each starts with one run of everything and ends with one of what is kept. In between:
+    Each starts with one run of everything; when that fails, each ends with one of what is
+    kept. In between:
 
     - **split**: one run after the other, the fewest runs (``strategy='split'``);
     - **two rounds**: pools, then single items (``strategy='two-round'``);
@@ -355,24 +358,34 @@ def schedules(n: int, p: float, *, machines: Optional[int] = None) -> List[Sched
     >>> for s in schedules(200, 0.02, machines=16):
     ...     print(f"{s.name:<14}{s.runs:>6.0f} runs{s.waits:>5.0f} waits")
     two rounds        45 runs    6 waits
-    one at a time    202 runs   15 waits
+    one at a time    198 runs   15 waits
     split             32 runs   32 waits
     """
     if machines is not None and machines < 1:
         raise ValueError(f"machines is at least 1, not {machines!r}.")
 
-    def schedule(name: str, *widths: float) -> Schedule:
-        """A first run, rounds of these widths, and a last run."""
-        widths = [1, *(w for w in widths if w > 0), 1]
+    fails = 1 - (1 - p) ** n  # else the first run passes, and is the only one
+
+    def schedule(name: str, strategy: Optional[str], *widths: float) -> Schedule:
+        """A first run, then when it fails rounds of these widths, and a last run."""
+        widths = [w for w in widths if w > 0] + [1]
         waits = sum(1 if machines is None else math.ceil(w / machines) for w in widths)
-        return Schedule(name, sum(widths), len(widths), waits)
+        return Schedule(
+            name,
+            strategy,
+            runs=1 + fails * sum(widths),
+            rounds=1 + fails * len(widths),
+            waits=1 + fails * waits,
+        )
 
     size, copies = two_round_design(n, p)
     sequential = big_bang_runs(n, p)
     options = [
-        Schedule("split", sequential, sequential, sequential),
-        schedule("one at a time", n),
+        Schedule("split", "split", sequential, sequential, sequential),
+        schedule("one at a time", None, n),
     ]
-    if size > 1:
-        options.append(schedule("two rounds", *two_round_runs(n, p, size, copies)))
+    if size > 1 and fails:
+        pools, singles = two_round_runs(n, p, size, copies)
+        # The singles are averaged over the first runs that pass too, where there are none.
+        options.append(schedule("two rounds", "two-round", pools, singles / fails))
     return sorted(options, key=lambda s: (s.waits, s.runs))
