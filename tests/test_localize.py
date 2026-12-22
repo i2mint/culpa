@@ -5,7 +5,7 @@ from dataclasses import replace
 import pytest
 
 from culpa import POOL_SIZES, Outcome, PoolState, Verdict, World, localize, measure
-from culpa import split_culprits, tiered
+from culpa import split_clusters, split_culprits, tiered
 from culpa.base import as_oracle
 from culpa.evidence import Evidence
 from itertools import combinations
@@ -567,3 +567,207 @@ def test_a_bad_pool_size_is_refused_before_anything_runs(bad):
     with pytest.raises(ValueError, match="pool_size"):
         localize("ab", lambda s: ran.append(s) or True, **bad)
     assert not ran
+
+
+# --- Items that break together (#4) -------------------------------------------------
+
+
+@pytest.mark.parametrize("truth", [True, False])
+@pytest.mark.parametrize("kwargs", [{}, {"p": 0.08}, {"pool_size": "gallop"}])
+def test_clusters_find_every_culprit_and_keep_a_maximal_set(kwargs, truth):
+    for seed in range(20):
+        w = World.random(
+            50, p=0.08, pair_rate=0.001, cluster_size=7, together=0.6, seed=seed
+        )
+        groups = w.clusters if truth else [w.items[:20], w.items[25:28], ["nowhere"]]
+        found = localize(w.items, w.oracle, clusters=groups, **kwargs)
+        assert {next(iter(c)) for c in found.culprits} == set(w.culprits)
+        assert found.exhausted and not w.truly_fails(found.kept)
+        assert all(w.truly_fails(found.kept | {i}) for i in found.dropped)
+
+
+def test_clusters_halve_the_runs_when_items_break_together():
+    world = {"n": 200, "p": 0.05, "worlds": 40, "cluster_size": 10, "together": 0.8}
+    plain = measure(lambda w: localize(w.items, w.oracle), **world)
+    aware = measure(lambda w: localize(w.items, w.oracle, clusters=w.clusters), **world)
+    assert aware["mean_runs"] < 0.5 * plain["mean_runs"]
+
+
+def test_one_failing_cluster_is_found_without_running_the_others_members():
+    groups = [[f"{name}{i}" for i in range(10)] for name in "abcdefgh"]
+    items = [i for g in groups for i in g]
+    ran = []
+
+    def ev(s):
+        ran.append(s)
+        return "d3" not in s
+
+    found = localize(items, ev, clusters=groups)
+    assert [sorted(c) for c in found.culprits] == [["d3"]]
+    for s in ran[
+        1:-1
+    ]:  # every pool is made of whole groups, or lies in the failing one
+        assert s <= set(groups[3]) or all(set(g) <= s or not set(g) & s for g in groups)
+
+
+def test_an_item_in_two_clusters_is_refused_before_anything_runs():
+    ran = []
+    with pytest.raises(ValueError, match="two clusters"):
+        localize("abc", lambda s: ran.append(s) or True, clusters=["ab", "bc"])
+    assert not ran
+
+
+def _split_clusters_on(w, *, error_at=None, **kwargs):
+    """``split_clusters`` on ``w``, checked against what its oracle and events said."""
+    failed, passed, events = [], [], []
+
+    def ev(s):
+        if len(failed) + len(passed) == error_at:
+            return Outcome(s, Verdict.ERROR, note="gone")
+        outcome = w.oracle(s)
+        (failed if outcome.verdict is Verdict.FAIL else passed).append(s)
+        return outcome
+
+    found = split_clusters(
+        w.items, ev, on_event=lambda *event: events.append(event), **kwargs
+    )
+    runs = [e["subset"] for name, e in events if name == "split_run"]
+    assert len(runs) == found.runs == w.runs + (found.errored and 1)
+    assert all(set(subset) <= set(w.items) for subset in runs)
+    named = [e["item"] for name, e in events if name == "culprit"]
+    assert sorted(named) == sorted(found.culprits)
+    clashes = [set(e["subset"]) for name, e in events if name == "unexplained"]
+    assert sorted(map(sorted, clashes)) == sorted(map(sorted, found.unexplained))
+    # A cluster seen failing is answered for, by a culprit in it or as unexplained; so
+    # is every failing set, unless the search stopped while halving it.
+    for s in failed:
+        if not found.error or s in kwargs["clusters"]:
+            assert s & set(found.culprits) or any(u <= s for u in found.unexplained)
+    seen_alone = {next(iter(s)) for s in failed if len(s) == 1}
+    assert seen_alone <= set(found.culprits) <= w.culprits
+    assert not set(found.cleared) & (w.culprits | set().union(*found.unexplained))
+    if not found.error:
+        settled = {*found.culprits, *found.cleared}.union(*found.unexplained)
+        assert settled == set(w.items) and set(found.culprits) == w.culprits
+    return found
+
+
+@pytest.mark.parametrize(
+    "kwargs",
+    [{}, {"p": 0.1}, {"pool_size": "zigzag"}, {"risk": {"i03": 0.9, "i07": 0.2}}],
+)
+def test_split_clusters_answers_for_every_failure_it_saw(kwargs):
+    for seed in range(12):
+
+        def world():
+            return World.random(
+                36, p=0.1, pair_rate=0.002, cluster_size=6, together=0.6, seed=seed
+            )
+
+        w = world()
+        kwargs = {**kwargs, "clusters": w.clusters[:4]}  # the other items stand alone
+        whole = _split_clusters_on(w, **kwargs)
+        assert not whole.error
+        for cut in range(whole.runs):
+            short = _split_clusters_on(world(), max_runs=cut, **kwargs)
+            assert short.error == f"max_runs ({cut}) reached" and not short.errored
+            broke = _split_clusters_on(world(), error_at=cut, **kwargs)
+            assert broke.error == "gone" and broke.errored
+
+
+def test_split_clusters_out_of_time_says_so_with_the_callers_budget():
+    found = split_clusters(
+        "abc", as_oracle(lambda s: False), clusters=[], max_seconds=0
+    )
+    assert found.error == "max_seconds (0) reached" and found.runs == 0
+
+
+@pytest.mark.parametrize("clusters", [["abc"], []])
+def test_split_clusters_confirms_each_culprit_once(clusters):
+    confirmed = []
+
+    def confirm(s):
+        confirmed.append(s)
+        return Outcome(s, Verdict.FAIL if "f" in s else Verdict.PASS)
+
+    ran = []
+    found = split_clusters(
+        "abcdef",
+        as_oracle(lambda s: ran.append(s) or not s & {"b", "f"}),
+        clusters=clusters,
+        confirm=confirm,  # 'b' does not reproduce
+        background=frozenset("z"),
+    )
+    assert found.culprits == ["f"] and found.refuted == [frozenset("b")]
+    assert "b" not in found.cleared and any("b" in u for u in found.unexplained)
+    assert sorted(map(sorted, confirmed)) == [["b", "z"], ["f", "z"]]
+    assert all("z" in s for s in ran) and ran.count(frozenset("fz")) == 1
+    assert found.runs == len(ran) + len(confirmed)
+
+
+def test_the_riskiest_member_makes_a_cluster_risky():
+    ran = []
+    split_clusters(
+        "abcdefgh",
+        as_oracle(lambda s: ran.append(s) or "d" not in s),
+        clusters=["ab", "cd", "ef"],
+        risk={"d": 0.9, "c": 0.1},
+    )
+    # The risky cluster runs first and alone, then its risky member does.
+    assert ran[0] == frozenset("cd") and frozenset("d") in ran
+
+
+def test_the_risk_of_a_member_counts_inside_its_cluster_too():
+    ran = []
+    split_clusters(
+        "abcdefgh",
+        as_oracle(lambda s: ran.append(s) or "g" not in s),
+        clusters=["abcdefgh"],
+        risk={"g": 0.9},
+    )
+    assert ran[:2] == [frozenset("abcdefgh"), frozenset("g")]
+
+
+def test_p_and_pool_size_say_how_clusters_are_pooled():
+    pairs = [f"{a}{b}" for a, b in zip("abcdefgh", "ABCDEFGH")]
+    items = "".join(pairs)
+
+    def first_pool(**kwargs):
+        ran = []
+        ev = as_oracle(lambda s: ran.append(s) or True)
+        split_clusters(items, ev, clusters=pairs, **kwargs)
+        return ran[0]
+
+    assert len(first_pool()) == 2  # one cluster: the estimate starts high
+    assert len(first_pool(p=0.01)) == 16
+    seen = []
+    assert len(first_pool(pool_size=lambda state: seen.append(state) or 3)) == 6
+    assert seen[0].total == 8  # clusters, not items
+
+
+def test_a_mapping_of_clusters_is_refused():
+    with pytest.raises(TypeError, match="groups of items"):
+        localize("ab", lambda s: True, clusters={"a": "one", "b": "one"})
+
+
+def test_clustered_worlds_keep_the_share_of_broken_items():
+    def broken(**kwargs):
+        worlds = [World.random(100, p=0.1, seed=s, **kwargs) for s in range(300)]
+        return sum(len(w.culprits) for w in worlds) / 300 / 100
+
+    assert 0.08 < broken(cluster_size=5, together=0.5) < 0.12
+    assert 0.09 < broken() < 0.11
+    with pytest.raises(ValueError, match="together"):
+        World.random(10, p=0.5, cluster_size=5, together=0.3)
+
+
+def test_clusters_cut_short_leave_nothing_with_a_forced_verdict():
+    for seed in range(10):
+        for max_runs in (1, 4, 9, 16):
+            w = World.random(40, p=0.1, cluster_size=5, together=0.6, seed=seed)
+            found, passed, failed = _cut_short(
+                w, clusters=w.clusters, max_runs=max_runs
+            )
+            assert w.culprits <= found.dropped | found.undecided
+            assert found.dropped <= w.culprits
+            assert not any(f <= found.kept | found.cleared for f in failed)

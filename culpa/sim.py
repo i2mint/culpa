@@ -36,6 +36,8 @@ class World:
     false_fail: float = 0.0
     seed: Optional[int] = None
     runs: int = 0
+    #: Groups of items that tend to break together (``World.random(cluster_size=)``).
+    clusters: List[ItemSet] = field(default_factory=list)
 
     def __post_init__(self):
         self._rng = random.Random(self.seed)
@@ -47,6 +49,8 @@ class World:
         p: float,
         *,
         pair_rate: float = 0.0,
+        cluster_size: int = 1,
+        together: float = 1.0,
         false_pass: float = 0.0,
         false_fail: float = 0.0,
         seed: Optional[int] = None,
@@ -56,11 +60,34 @@ class World:
         ``pair_rate`` is the probability that a given pair of otherwise healthy
         items breaks only together (interaction density: about
         ``pair_rate * n * (n - 1) / 2`` interactions expected).
+
+        With ``cluster_size`` above 1, items break in clusters of that size, made of
+        items drawn at random: a cluster is hit with probability ``p / together``, and
+        each member of a hit cluster is broken with probability ``together``. So ``p``
+        stays the share of broken items, and ``World.clusters`` holds the truth.
+
+        >>> w = World.random(40, p=0.1, cluster_size=8, together=0.8, seed=9)
+        >>> [len(w.culprits & cluster) for cluster in w.clusters]
+        [0, 0, 4, 0, 5]
         """
+        if cluster_size > 1 and not p <= together <= 1:
+            raise ValueError(f"together is between p ({p}) and 1, not {together!r}.")
         rng = random.Random(seed)
         width = len(str(max(n - 1, 0)))
         items = [f"i{j:0{max(2, width)}d}" for j in range(n)]
-        culprits = frozenset(i for i in items if rng.random() < p)
+        clusters: List[ItemSet] = []
+        if cluster_size > 1:
+            shuffled = rng.sample(items, n)
+            clusters = [
+                frozenset(shuffled[k : k + cluster_size])
+                for k in range(0, n, cluster_size)
+            ]
+            hit = [c for c in clusters if rng.random() * together < p]
+            culprits = frozenset(
+                i for c in hit for i in sorted(c) if rng.random() < together
+            )
+        else:
+            culprits = frozenset(i for i in items if rng.random() < p)
         healthy = [i for i in items if i not in culprits]
         interactions: List[ItemSet] = []
         if pair_rate > 0:
@@ -71,6 +98,7 @@ class World:
             items,
             culprits,
             interactions,
+            clusters=clusters,
             false_pass=false_pass,
             false_fail=false_fail,
             seed=None if seed is None else seed + 1,
