@@ -86,6 +86,7 @@
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/culpa.base.html">culpa.base</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/culpa.batching.html">culpa.batching</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/culpa.cost.html">culpa.cost</a></li>
+<li class="toctree-l3"><a class="reference internal" href="_autosummary/culpa.evidence.html">culpa.evidence</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/culpa.localize.html">culpa.localize</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/culpa.picire_backend.html">culpa.picire_backend</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/culpa.plan.html">culpa.plan</a></li>
@@ -232,7 +233,7 @@
 <li><p><code class="docutils literal notranslate"><span class="pre">confirm=</span></code> an oracle that really re-runs: each minimal failing set, culprits included, is confirmed once, for flaky tests. One confirmation cuts false culprits by about two thirds on a simulated oracle failing 15% of good runs at random, not to zero; a posterior over repeated runs is the planned next step.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">all_conflicts=True</span></code>: every minimal failing set, not only those standing between you and one maximal good set; the result’s <code class="docutils literal notranslate"><span class="pre">conflicts_complete</span></code> says whether the search finished. By default <code class="docutils literal notranslate"><span class="pre">exhausted</span></code> means the kept set is maximal (it ran as a whole and passed, and adding back any dropped item fails).</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">depends_on=</span></code> prerequisites (item → the item it needs): only closed sets are tested.</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">max_runs=</span></code>, <code class="docutils literal notranslate"><span class="pre">max_seconds=</span></code>: budgets; a partial answer is returned and says it is partial.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">max_runs=</span></code>, <code class="docutils literal notranslate"><span class="pre">max_seconds=</span></code>: budgets; a partial answer is returned and says it is partial. No verdict is forced on what it did not settle: <code class="docutils literal notranslate"><span class="pre">kept</span></code> is the best set that passed so far, <code class="docutils literal notranslate"><span class="pre">dropped</span></code> only what is known to fail when added to it, <code class="docutils literal notranslate"><span class="pre">cleared</span></code> what passed in some other set (<code class="docutils literal notranslate"><span class="pre">kept</span> <span class="pre">|</span> <span class="pre">cleared</span></code> is the next set worth running), and <code class="docutils literal notranslate"><span class="pre">undecided</span></code> what to run by another route (one at a time, a person).</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">culpa.search</span></code>: the conflict search itself (QuickXplain, Reiter’s minimal hitting sets, maximal good sets), extracted from <a class="reference external" href="https://github.com/i2mint/mergeset" rel="nofollow noopener">mergeset<svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a>, which uses it to find which pull requests can land together.</p></li>
 </ul>
 <p>License: MIT (see <code class="docutils literal notranslate"><span class="pre">LICENSE</span></code>; the repository-level licence covers every file).</p>
@@ -241,7 +242,7 @@
 
 </section>
 </section>
-<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-21 19:13 UTC from <a href="https://github.com/i2mint/culpa/commit/fcbf8c9a21a01372cf1cc7b763362c9622687ebb">fcbf8c9</a> (main) · culpa 0.0.2 · <a href="about-this-build.html">about this build</a></p>
+<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-22 01:08 UTC from <a href="https://github.com/i2mint/culpa/commit/2aee2d7232f302edfcfa33607a017b153a6f2234">2aee2d7</a> (main) · culpa 0.0.3 · <a href="about-this-build.html">about this build</a></p>
 </div></div><aside class="hidden text-sm xl:block" id="right-sidebar">
 <div class="sticky top-16 -mt-10 max-h-[calc(100vh-5rem)] h-full overflow-y-auto pt-6 space-y-2"><p class="font-medium">On this page</p>
 <ul>
@@ -262,7 +263,7 @@
 </div>
 </footer>
 </div>
-<script src="_static/documentation_options.js?v=e3a6060d"></script>
+<script src="_static/documentation_options.js?v=47de8214"></script>
 <script src="_static/doctools.js?v=fd6eb6e6"></script>
 <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="_static/clipboard.min.js?v=a7894cd8"></script>

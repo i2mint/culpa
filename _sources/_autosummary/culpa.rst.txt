@@ -13,6 +13,7 @@
    base
    batching
    cost
+   evidence
    localize
    picire_backend
    plan

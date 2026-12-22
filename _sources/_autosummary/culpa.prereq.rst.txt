@@ -20,6 +20,7 @@ culpa.prereq
       cone_weights
       count_closed_subsets
       descendants
+      edges_within
       largest_closed_subset
       stack_roots
       tips

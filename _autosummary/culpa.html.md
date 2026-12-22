@@ -29,6 +29,7 @@ splitting, near the information bound) followed by conflict shrinking
 |-------------------------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------|
 | [`batching`](culpa.batching.html.md#module-culpa.batching)                                   | How many changes to search together, given how often integration fails.                              |
 | [`cost`](culpa.cost.html.md#module-culpa.cost)                                           | What an evaluation costs — per validation tier, and per change.                                      |
+| [`evidence`](culpa.evidence.html.md#module-culpa.evidence)                                   | What a search that stopped early may still claim about each item.                                    |
 | [`localize`](culpa.localize.html.md#culpa.localize)(items, evaluate, \*[, strategy, p, ...]) | Test all `items` together; when that fails, find the culprits and interactions.                      |
 | [`picire_backend`](culpa.picire_backend.html.md#module-culpa.picire_backend)                       | An optional `shrink=` backend: delta debugging by [picire](https://github.com/renatahodovan/picire). |
 | [`plan`](culpa.plan.html.md#module-culpa.plan)                                           | How many runs a localisation will cost, and how big each increment should be.                        |

@@ -117,6 +117,7 @@
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/culpa.base.html">culpa.base</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/culpa.batching.html">culpa.batching</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/culpa.cost.html">culpa.cost</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/culpa.evidence.html">culpa.evidence</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/culpa.localize.html">culpa.localize</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/culpa.picire_backend.html">culpa.picire_backend</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/culpa.plan.html">culpa.plan</a></li>
@@ -245,44 +246,48 @@
 </span><span id="line-70">                <span class="c1"># errors of workers still running when another one reports a failure.</span>
 </span><span id="line-71">                <span class="n">raised</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">e</span><span class="p">)</span>
 </span><span id="line-72">                <span class="k">return</span> <span class="n">picire</span><span class="o">.</span><span class="n">Outcome</span><span class="o">.</span><span class="n">PASS</span>
-</span><span id="line-73">            <span class="k">return</span> <span class="n">picire</span><span class="o">.</span><span class="n">Outcome</span><span class="o">.</span><span class="n">FAIL</span> <span class="k">if</span> <span class="n">verdict</span> <span class="ow">is</span> <span class="n">Verdict</span><span class="o">.</span><span class="n">FAIL</span> <span class="k">else</span> <span class="n">picire</span><span class="o">.</span><span class="n">Outcome</span><span class="o">.</span><span class="n">PASS</span>
-</span><span id="line-74">
-</span><span id="line-75">        <span class="n">options</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">dd_options</span><span class="p">)</span>
-</span><span id="line-76">        <span class="k">if</span> <span class="n">parallel</span><span class="p">:</span>
-</span><span id="line-77">            <span class="k">if</span> <span class="n">proc_num</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-</span><span id="line-78">                <span class="n">options</span><span class="p">[</span><span class="s2">"proc_num"</span><span class="p">]</span> <span class="o">=</span> <span class="n">proc_num</span>
-</span><span id="line-79">        <span class="n">dd_class</span> <span class="o">=</span> <span class="n">picire</span><span class="o">.</span><span class="n">ParallelDD</span> <span class="k">if</span> <span class="n">parallel</span> <span class="k">else</span> <span class="n">picire</span><span class="o">.</span><span class="n">DD</span>
-</span><span id="line-80">        <span class="n">dd</span> <span class="o">=</span> <span class="n">dd_class</span><span class="p">(</span><span class="n">test</span><span class="p">,</span> <span class="n">cache</span><span class="o">=</span><span class="n">picire</span><span class="o">.</span><span class="n">CacheRegistry</span><span class="o">.</span><span class="n">registry</span><span class="p">[</span><span class="s2">"config"</span><span class="p">](),</span> <span class="o">**</span><span class="n">options</span><span class="p">)</span>
-</span><span id="line-81">        <span class="k">try</span><span class="p">:</span>
-</span><span id="line-82">            <span class="n">result</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span><span class="n">dd</span><span class="p">(</span><span class="n">candidates</span><span class="p">))</span>
-</span><span id="line-83">        <span class="k">except</span> <span class="n">picire</span><span class="o">.</span><span class="n">ReductionError</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
-</span><span id="line-84">            <span class="k">if</span> <span class="n">raised</span><span class="p">:</span>
-</span><span id="line-85">                <span class="k">raise</span> <span class="n">raised</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="kn">from</span><span class="w"> </span><span class="kc">None</span>
-</span><span id="line-86">            <span class="n">cause</span> <span class="o">=</span> <span class="n">e</span><span class="o">.</span><span class="n">__cause__</span>
-</span><span id="line-87">            <span class="c1"># picire asserts that each run starts from a failing configuration;</span>
-</span><span id="line-88">            <span class="c1"># quickxplain hands back the whole candidate set when it does not (a wrong</span>
-</span><span id="line-89">            <span class="c1"># hint is how this happens), and so do we.</span>
-</span><span id="line-90">            <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">cause</span><span class="p">,</span> <span class="ne">AssertionError</span><span class="p">)</span> <span class="ow">and</span> <span class="s2">"first configuration"</span> <span class="ow">in</span> <span class="nb">str</span><span class="p">(</span><span class="n">cause</span><span class="p">):</span>
-</span><span id="line-91">                <span class="k">return</span> <span class="nb">frozenset</span><span class="p">(</span><span class="n">candidates</span><span class="p">)</span>
-</span><span id="line-92">            <span class="k">if</span> <span class="n">cause</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-</span><span id="line-93">                <span class="k">raise</span> <span class="n">cause</span> <span class="kn">from</span><span class="w"> </span><span class="kc">None</span>
-</span><span id="line-94">            <span class="k">raise</span>
-</span><span id="line-95">        <span class="k">if</span> <span class="n">raised</span><span class="p">:</span>
-</span><span id="line-96">            <span class="k">raise</span> <span class="n">raised</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
-</span><span id="line-97">        <span class="k">return</span> <span class="n">result</span>
-</span><span id="line-98">
-</span><span id="line-99">    <span class="n">shrink</span><span class="o">.</span><span class="vm">__name__</span> <span class="o">=</span> <span class="s2">"picire_shrink"</span>
-</span><span id="line-100">    <span class="k">return</span> <span class="n">shrink</span></div>
-
-</span><span id="line-101">
+</span><span id="line-73">            <span class="k">return</span> <span class="p">(</span>
+</span><span id="line-74">                <span class="n">picire</span><span class="o">.</span><span class="n">Outcome</span><span class="o">.</span><span class="n">FAIL</span> <span class="k">if</span> <span class="n">verdict</span> <span class="ow">is</span> <span class="n">Verdict</span><span class="o">.</span><span class="n">FAIL</span> <span class="k">else</span> <span class="n">picire</span><span class="o">.</span><span class="n">Outcome</span><span class="o">.</span><span class="n">PASS</span>
+</span><span id="line-75">            <span class="p">)</span>
+</span><span id="line-76">
+</span><span id="line-77">        <span class="n">options</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">dd_options</span><span class="p">)</span>
+</span><span id="line-78">        <span class="k">if</span> <span class="n">parallel</span><span class="p">:</span>
+</span><span id="line-79">            <span class="k">if</span> <span class="n">proc_num</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="line-80">                <span class="n">options</span><span class="p">[</span><span class="s2">"proc_num"</span><span class="p">]</span> <span class="o">=</span> <span class="n">proc_num</span>
+</span><span id="line-81">        <span class="n">dd_class</span> <span class="o">=</span> <span class="n">picire</span><span class="o">.</span><span class="n">ParallelDD</span> <span class="k">if</span> <span class="n">parallel</span> <span class="k">else</span> <span class="n">picire</span><span class="o">.</span><span class="n">DD</span>
+</span><span id="line-82">        <span class="n">dd</span> <span class="o">=</span> <span class="n">dd_class</span><span class="p">(</span><span class="n">test</span><span class="p">,</span> <span class="n">cache</span><span class="o">=</span><span class="n">picire</span><span class="o">.</span><span class="n">CacheRegistry</span><span class="o">.</span><span class="n">registry</span><span class="p">[</span><span class="s2">"config"</span><span class="p">](),</span> <span class="o">**</span><span class="n">options</span><span class="p">)</span>
+</span><span id="line-83">        <span class="k">try</span><span class="p">:</span>
+</span><span id="line-84">            <span class="n">result</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span><span class="n">dd</span><span class="p">(</span><span class="n">candidates</span><span class="p">))</span>
+</span><span id="line-85">        <span class="k">except</span> <span class="n">picire</span><span class="o">.</span><span class="n">ReductionError</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+</span><span id="line-86">            <span class="k">if</span> <span class="n">raised</span><span class="p">:</span>
+</span><span id="line-87">                <span class="k">raise</span> <span class="n">raised</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="kn">from</span><span class="w"> </span><span class="kc">None</span>
+</span><span id="line-88">            <span class="n">cause</span> <span class="o">=</span> <span class="n">e</span><span class="o">.</span><span class="n">__cause__</span>
+</span><span id="line-89">            <span class="c1"># picire asserts that each run starts from a failing configuration;</span>
+</span><span id="line-90">            <span class="c1"># quickxplain hands back the whole candidate set when it does not (a wrong</span>
+</span><span id="line-91">            <span class="c1"># hint is how this happens), and so do we.</span>
+</span><span id="line-92">            <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">cause</span><span class="p">,</span> <span class="ne">AssertionError</span><span class="p">)</span> <span class="ow">and</span> <span class="s2">"first configuration"</span> <span class="ow">in</span> <span class="nb">str</span><span class="p">(</span>
+</span><span id="line-93">                <span class="n">cause</span>
+</span><span id="line-94">            <span class="p">):</span>
+</span><span id="line-95">                <span class="k">return</span> <span class="nb">frozenset</span><span class="p">(</span><span class="n">candidates</span><span class="p">)</span>
+</span><span id="line-96">            <span class="k">if</span> <span class="n">cause</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="line-97">                <span class="k">raise</span> <span class="n">cause</span> <span class="kn">from</span><span class="w"> </span><span class="kc">None</span>
+</span><span id="line-98">            <span class="k">raise</span>
+</span><span id="line-99">        <span class="k">if</span> <span class="n">raised</span><span class="p">:</span>
+</span><span id="line-100">            <span class="k">raise</span> <span class="n">raised</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+</span><span id="line-101">        <span class="k">return</span> <span class="n">result</span>
 </span><span id="line-102">
+</span><span id="line-103">    <span class="n">shrink</span><span class="o">.</span><span class="vm">__name__</span> <span class="o">=</span> <span class="s2">"picire_shrink"</span>
+</span><span id="line-104">    <span class="k">return</span> <span class="n">shrink</span></div>
+
+</span><span id="line-105">
+</span><span id="line-106">
 <div class="viewcode-block" id="lazy_picire_shrink">
 <a class="viewcode-back" href="../../_autosummary/culpa.picire_backend.html#culpa.picire_backend.lazy_picire_shrink">[docs]</a>
-</span><span id="line-103"><span class="k">def</span><span class="w"> </span><span class="nf">lazy_picire_shrink</span><span class="p">(</span>
-</span><span id="line-104">    <span class="n">evaluate</span><span class="p">:</span> <span class="n">Evaluate</span><span class="p">,</span> <span class="n">candidates</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">Item</span><span class="p">],</span> <span class="o">*</span><span class="p">,</span> <span class="n">background</span><span class="p">:</span> <span class="n">ItemSet</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">()</span>
-</span><span id="line-105"><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ItemSet</span><span class="p">:</span>
-</span><span id="line-106"><span class="w">    </span><span class="sd">"""The default-options picire shrink, importing picire on first use (the ``SHRINKS['picire']`` entry)."""</span>
-</span><span id="line-107">    <span class="k">return</span> <span class="n">picire_shrink</span><span class="p">()(</span><span class="n">evaluate</span><span class="p">,</span> <span class="n">candidates</span><span class="p">,</span> <span class="n">background</span><span class="o">=</span><span class="n">background</span><span class="p">)</span></div>
+</span><span id="line-107"><span class="k">def</span><span class="w"> </span><span class="nf">lazy_picire_shrink</span><span class="p">(</span>
+</span><span id="line-108">    <span class="n">evaluate</span><span class="p">:</span> <span class="n">Evaluate</span><span class="p">,</span> <span class="n">candidates</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">Item</span><span class="p">],</span> <span class="o">*</span><span class="p">,</span> <span class="n">background</span><span class="p">:</span> <span class="n">ItemSet</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">()</span>
+</span><span id="line-109"><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ItemSet</span><span class="p">:</span>
+</span><span id="line-110"><span class="w">    </span><span class="sd">"""The default-options picire shrink, importing picire on first use (the ``SHRINKS['picire']`` entry)."""</span>
+</span><span id="line-111">    <span class="k">return</span> <span class="n">picire_shrink</span><span class="p">()(</span><span class="n">evaluate</span><span class="p">,</span> <span class="n">candidates</span><span class="p">,</span> <span class="n">background</span><span class="o">=</span><span class="n">background</span><span class="p">)</span></div>
 
 </span></code></pre></div>
     </div></div>
@@ -297,7 +302,7 @@
 </footer>
     </div>
     
-    <script src="../../_static/documentation_options.js?v=e3a6060d"></script>
+    <script src="../../_static/documentation_options.js?v=47de8214"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>

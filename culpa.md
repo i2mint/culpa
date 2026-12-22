@@ -1,4 +1,4 @@
-> built 2026-12-21 19:13 UTC from fcbf8c9 (main) · culpa 0.0.2. Details: build_info.json
+> built 2026-12-22 01:08 UTC from 2aee2d7 (main) · culpa 0.0.3. Details: build_info.json
 
 # index.html.md
 
@@ -86,7 +86,7 @@ With an adaptive search the pool size barely matters below the ceiling, so the b
 - `confirm=` an oracle that really re-runs: each minimal failing set, culprits included, is confirmed once, for flaky tests. One confirmation cuts false culprits by about two thirds on a simulated oracle failing 15% of good runs at random, not to zero; a posterior over repeated runs is the planned next step.
 - `all_conflicts=True`: every minimal failing set, not only those standing between you and one maximal good set; the result’s `conflicts_complete` says whether the search finished. By default `exhausted` means the kept set is maximal (it ran as a whole and passed, and adding back any dropped item fails).
 - `depends_on=` prerequisites (item → the item it needs): only closed sets are tested.
-- `max_runs=`, `max_seconds=`: budgets; a partial answer is returned and says it is partial.
+- `max_runs=`, `max_seconds=`: budgets; a partial answer is returned and says it is partial. No verdict is forced on what it did not settle: `kept` is the best set that passed so far, `dropped` only what is known to fail when added to it, `cleared` what passed in some other set (`kept | cleared` is the next set worth running), and `undecided` what to run by another route (one at a time, a person).
 - `culpa.search`: the conflict search itself (QuickXplain, Reiter’s minimal hitting sets, maximal good sets), extracted from [mergeset](https://github.com/i2mint/mergeset), which uses it to find which pull requests can land together.
 
 License: MIT (see `LICENSE`; the repository-level licence covers every file).
@@ -135,6 +135,7 @@ splitting, near the information bound) followed by conflict shrinking
 |-------------------------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------|
 | [`batching`](_autosummary/culpa.batching.html.md#module-culpa.batching)                                   | How many changes to search together, given how often integration fails.                              |
 | [`cost`](_autosummary/culpa.cost.html.md#module-culpa.cost)                                           | What an evaluation costs — per validation tier, and per change.                                      |
+| [`evidence`](_autosummary/culpa.evidence.html.md#module-culpa.evidence)                                   | What a search that stopped early may still claim about each item.                                    |
 | [`localize`](_autosummary/culpa.localize.html.md#culpa.localize)(items, evaluate, \*[, strategy, p, ...]) | Test all `items` together; when that fails, find the culprits and interactions.                      |
 | [`picire_backend`](_autosummary/culpa.picire_backend.html.md#module-culpa.picire_backend)                       | An optional `shrink=` backend: delta debugging by [picire](https://github.com/renatahodovan/picire). |
 | [`plan`](_autosummary/culpa.plan.html.md#module-culpa.plan)                                           | How many runs a localisation will cost, and how big each increment should be.                        |
@@ -714,6 +715,123 @@ having: most sets never reach the second term.
   [`float`](https://docs.python.org/3/builtins/functions.html#float)
 
 
+# _autosummary/culpa.evidence.html.md
+
+# culpa.evidence
+
+What a search that stopped early may still claim about each item.
+
+A search that finishes sorts every item into *kept* or *dropped*. A search cut short by a
+budget or an ERROR has items it cannot sort, and saying nothing about them reads as a
+verdict. [`Evidence`](_autosummary/culpa.evidence.html.md#culpa.evidence.Evidence) remembers the sets that passed and failed, and sorts the items
+into four groups by what those runs say:
+
+- **kept**: the best set that ran as a whole and passed;
+- **dropped**: a conflict the search found, or was told of, says it fails when added back
+  to the kept set with what it needs (a culprit, the other side of an interaction with a
+  kept item). One failing run nobody shrank is not enough: it may be a flake;
+- **cleared**: seen in a passing set, so not failing on its own, and in no failing set
+  still to explain. No failing set seen lies within kept and cleared together, so their
+  union is the natural next set to run;
+- **undecided**: no run says. The item was never in a set that passed, or belongs to a
+  failing set (an interaction found, or a failure not yet shrunk) of which it is not
+  settled which member has to go, or needs an undecided item.
+
+A PASS is trusted and a FAIL is not (validation is monotone: a subset of a good set is
+good), so a failing set inside a passing one is a flake and says nothing.
+
+```pycon
+>>> from culpa.base import as_oracle
+>>> evidence = Evidence()
+>>> ev = evidence.recording(as_oracle(lambda s: 'c' not in s))
+>>> _ = [ev(frozenset(s)) for s in ('abcdef', 'abc', 'ab', 'd')]
+>>> verdicts = evidence.sort_items('abcdef')
+>>> [''.join(sorted(group)) for group in verdicts]
+['ab', '', 'd', 'cef']
+>>> verdicts = evidence.sort_items('abcdef', conflicts=[frozenset('c')])
+>>> ''.join(sorted(verdicts.dropped)), ''.join(sorted(verdicts.undecided))
+('c', 'ef')
+```
+
+### Classes
+
+| [`Evidence`](_autosummary/culpa.evidence.html.md#culpa.evidence.Evidence)([passed, failed])                  | The sets seen passing and failing, whoever ran them.             |
+|----------------------------------------------------------------------------------------------|------------------------------------------------------------------|
+| [`Verdicts`](_autosummary/culpa.evidence.html.md#culpa.evidence.Verdicts)(kept, dropped, cleared, undecided) | The items, each in exactly one group (see the module docstring). |
+
+### *class* culpa.evidence.Evidence(passed=set(), failed=set())
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+The sets seen passing and failing, whoever ran them.
+
+#### believed(conflicts)
+
+The minimal ones of `conflicts`, without those that passed when run again.
+
+```pycon
+>>> evidence = Evidence(passed={frozenset('cd')})
+>>> [sorted(c) for c in evidence.believed(map(frozenset, ['a', 'ab', 'cd']))]
+[['a']]
+```
+
+* **Return type:**
+  [`List`](https://docs.python.org/3/library/typing.html#typing.List)[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]
+
+#### recording(evaluate)
+
+`evaluate`, with every answer it gives remembered here.
+
+* **Return type:**
+  [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)], [`OutcomeLike`](_autosummary/culpa.base.html.md#culpa.base.OutcomeLike)]
+
+#### sort_items(items, `*`, conflicts=(), parents=None, preference=None)
+
+The [`Verdicts`](_autosummary/culpa.evidence.html.md#culpa.evidence.Verdicts) the runs so far allow.
+
+* **Parameters:**
+  * **items** ([`Iterable`](https://docs.python.org/3/library/typing.html#typing.Iterable)[[`Hashable`](https://docs.python.org/3/library/typing.html#typing.Hashable)]) – Every item in play.
+  * **conflicts** ([`Iterable`](https://docs.python.org/3/library/typing.html#typing.Iterable)[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]) – Sets known to fail, by the search or beforehand.
+  * **parents** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Mapping`](https://docs.python.org/3/library/typing.html#typing.Mapping)[[`Hashable`](https://docs.python.org/3/library/typing.html#typing.Hashable), [`Hashable`](https://docs.python.org/3/library/typing.html#typing.Hashable)]]) – `item -> the item it needs`: an item goes with what it needs.
+  * **preference** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)], [`object`](https://docs.python.org/3/builtins/functions.html#object)]]) – Sort key of the passing sets, best first, to choose the kept one
+    (default: the largest).
+* **Return type:**
+  [`Verdicts`](_autosummary/culpa.evidence.html.md#culpa.evidence.Verdicts)
+
+Neither side of an interaction is dropped until the other one is kept:
+
+```pycon
+>>> pair = frozenset('ab')
+>>> Evidence().sort_items('ab', conflicts=[pair]).undecided == pair
+True
+>>> verdicts = Evidence(passed={frozenset('a')}).sort_items('ab', conflicts=[pair])
+>>> sorted(verdicts.kept), sorted(verdicts.dropped)
+(['a'], ['b'])
+```
+
+### *class* culpa.evidence.Verdicts(kept, dropped, cleared, undecided)
+
+Bases: [`NamedTuple`](https://docs.python.org/3/library/typing.html#typing.NamedTuple)
+
+The items, each in exactly one group (see the module docstring).
+
+#### cleared *: [frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)*
+
+Alias for field number 2
+
+#### dropped *: [frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)*
+
+Alias for field number 1
+
+#### kept *: [frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)*
+
+Alias for field number 0
+
+#### undecided *: [frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)*
+
+Alias for field number 3
+
+
 # _autosummary/culpa.localize.html.md
 
 # culpa.localize
@@ -751,8 +869,10 @@ Test all `items` together; when that fails, find the culprits and interactions.
   * **all_conflicts** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – Find every minimal failing set, not only those that stand
     between the items and one maximal good set (default False: cheaper). Sets
     `conflicts_complete` when the search finishes.
-  * **max_runs** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`int`](https://docs.python.org/3/builtins/functions.html#int)]) – Budgets; the answer so far is returned when one trips.
-  * **max_seconds** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`float`](https://docs.python.org/3/builtins/functions.html#float)]) – Budgets; the answer so far is returned when one trips.
+  * **max_runs** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`int`](https://docs.python.org/3/builtins/functions.html#int)]) – Budgets; the answer so far is returned when one trips,
+    with the items it does not settle in `undecided`.
+  * **max_seconds** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`float`](https://docs.python.org/3/builtins/functions.html#float)]) – Budgets; the answer so far is returned when one trips,
+    with the items it does not settle in `undecided`.
   * **use_cache** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – Never run the same set twice (default True).
   * **on_event** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)], [`None`](https://docs.python.org/3/builtins/constants.html#None)]]) – `(event_name, payload)` progress callback.
 * **Return type:**
@@ -1072,6 +1192,7 @@ is here. The dependency map is always `child -> parent`.
 | [`cone_weights`](_autosummary/culpa.prereq.html.md#culpa.prereq.cone_weights)(weights, parents)         | Re-weight each change by the cost of dropping its whole descendant cone.    |
 | [`count_closed_subsets`](_autosummary/culpa.prereq.html.md#culpa.prereq.count_closed_subsets)(parents, changes) | How many downward-closed subsets exist — the size of the real search space. |
 | [`descendants`](_autosummary/culpa.prereq.html.md#culpa.prereq.descendants)(change, parents)           | Every change stacked on `change`, transitively — its *cone*.                |
+| [`edges_within`](_autosummary/culpa.prereq.html.md#culpa.prereq.edges_within)(parents, items)           | The edges of `parents` with both ends in `items`.                           |
 | [`largest_closed_subset`](_autosummary/culpa.prereq.html.md#culpa.prereq.largest_closed_subset)(subset, parents) | Drop members whose ancestors are missing — the set you can actually merge.  |
 | [`stack_roots`](_autosummary/culpa.prereq.html.md#culpa.prereq.stack_roots)(parents, changes)          | Group changes into stacks (connected components of the parent relation).    |
 | [`tips`](_autosummary/culpa.prereq.html.md#culpa.prereq.tips)(subset, parents)                  | The members of `subset` that nothing else in `subset` is stacked on.        |
@@ -1160,6 +1281,18 @@ Every change stacked on `change`, transitively — its *cone*.
 
 * **Return type:**
   [`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)
+
+### culpa.prereq.edges_within(parents, items)
+
+The edges of `parents` with both ends in `items`.
+
+```pycon
+>>> edges_within({'c': 'b', 'b': 'a'}, 'bc')
+{'c': 'b'}
+```
+
+* **Return type:**
+  [`Dict`](https://docs.python.org/3/library/typing.html#typing.Dict)[[`Hashable`](https://docs.python.org/3/library/typing.html#typing.Hashable), [`Hashable`](https://docs.python.org/3/library/typing.html#typing.Hashable)]
 
 ### culpa.prereq.largest_closed_subset(subset, parents)
 
@@ -1890,7 +2023,7 @@ A culprit next to an interaction is still found:
 
 # About this build
 
-This documentation was built on **2026-12-21 19:13 UTC** from commit fcbf8c9 on branch main, for **culpa 0.0.2** (from pyproject.toml).
+This documentation was built on **2026-12-22 01:08 UTC** from commit 2aee2d7 on branch main, for **culpa 0.0.3** (from pyproject.toml).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -1899,7 +2032,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | fcbf8c9a21a01372cf1cc7b763362c9622687ebb |
+| Commit              | 2aee2d7232f302edfcfa33607a017b153a6f2234 |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -1910,9 +2043,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | i2mint/culpa                                                                  |
-| Run          | 50877588417                                                                   |
+| Run          | 50941572848                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | fcbf8c9a21a01372cf1cc7b763362c9622687ebb (in the history of the built commit) |
+| Event commit | 2aee2d7232f302edfcfa33607a017b153a6f2234 (in the history of the built commit) |
 
 ## Tools
 
@@ -1937,13 +2070,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.0.2, the same as the documented version.
+Latest release: 0.0.3, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/culpa && cd culpa
-git checkout fcbf8c9a21a01372cf1cc7b763362c9622687ebb
+git checkout 2aee2d7232f302edfcfa33607a017b153a6f2234
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

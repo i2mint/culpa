@@ -34,6 +34,7 @@ is here. The dependency map is always `child -> parent`.
 | [`cone_weights`](#culpa.prereq.cone_weights)(weights, parents)         | Re-weight each change by the cost of dropping its whole descendant cone.    |
 | [`count_closed_subsets`](#culpa.prereq.count_closed_subsets)(parents, changes) | How many downward-closed subsets exist — the size of the real search space. |
 | [`descendants`](#culpa.prereq.descendants)(change, parents)           | Every change stacked on `change`, transitively — its *cone*.                |
+| [`edges_within`](#culpa.prereq.edges_within)(parents, items)           | The edges of `parents` with both ends in `items`.                           |
 | [`largest_closed_subset`](#culpa.prereq.largest_closed_subset)(subset, parents) | Drop members whose ancestors are missing — the set you can actually merge.  |
 | [`stack_roots`](#culpa.prereq.stack_roots)(parents, changes)          | Group changes into stacks (connected components of the parent relation).    |
 | [`tips`](#culpa.prereq.tips)(subset, parents)                  | The members of `subset` that nothing else in `subset` is stacked on.        |
@@ -122,6 +123,18 @@ Every change stacked on `change`, transitively — its *cone*.
 
 * **Return type:**
   [`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)
+
+### culpa.prereq.edges_within(parents, items)
+
+The edges of `parents` with both ends in `items`.
+
+```pycon
+>>> edges_within({'c': 'b', 'b': 'a'}, 'bc')
+{'c': 'b'}
+```
+
+* **Return type:**
+  [`Dict`](https://docs.python.org/3/library/typing.html#typing.Dict)[[`Hashable`](https://docs.python.org/3/library/typing.html#typing.Hashable), [`Hashable`](https://docs.python.org/3/library/typing.html#typing.Hashable)]
 
 ### culpa.prereq.largest_closed_subset(subset, parents)
 
