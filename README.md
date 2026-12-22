@@ -86,7 +86,7 @@ found.runs, found.rounds
 | 0.1 | 113 | 180 | 13.9 | 5.9 |
 | 0.2 | 172 | 224 | 16.8 | 6.8 |
 
-Give `p=` when you know it: 121 runs instead of 180 at 0.1. With flaky tests, give `confirm=` too: with 3% false failures it cut the searches that blamed a healthy item from 238 to 10 of 1,500. `culpa.schedules(n, p, machines=16)` lists the choices with their runs and waits. Interactions are still searched one run at a time.
+Give `p=` when you know it: 121 runs instead of 180 at 0.1. With flaky tests, give `confirm=` too: with 3% false failures it cut the searches that blamed a healthy item from 238 to 10 of 1,500 (40 items, 6% broken, `p` given). `culpa.schedules(n, p, machines=16)` lists the choices with their runs and waits. Interactions are still searched one run at a time.
 
 ## Big bang or increments?
 

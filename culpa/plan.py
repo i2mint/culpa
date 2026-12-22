@@ -379,7 +379,8 @@ def schedules(n: int, p: float, *, machines: Optional[int] = None) -> List[Sched
         )
 
     size, copies = two_round_design(n, p)
-    sequential = big_bang_runs(n, p)
+    # Averaged over the searches one run ends already, but for the last run.
+    sequential = max(1.0, big_bang_runs(n, p) - (1 - fails))
     options = [
         Schedule("split", "split", sequential, sequential, sequential),
         schedule("one at a time", None, n),

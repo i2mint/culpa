@@ -198,6 +198,7 @@ def test_the_formula_matches_the_simulation(n, p):
 
 def test_with_one_machine_the_fewest_runs_finish_first():
     assert schedules(200, 0.02, machines=1)[0].name == "split"
+    assert schedules(20, 0.0005, machines=1)[0].name == "split"
     soonest = schedules(200, 0.02)[0]
     assert round(soonest.waits) == 3 and soonest.strategy is None
 
@@ -258,17 +259,24 @@ def test_a_search_resumed_from_a_log_gets_further_each_time():
     assert set(found.dropped) == world.culprits
 
 
-def test_a_batch_is_never_asked_twice_and_shares_the_memory():
-    world, asked = World.random(30, 0.2, seed=4), []
+@pytest.mark.parametrize("use_cache", [True, False])
+def test_the_batches_and_the_single_runs_share_one_memory(use_cache):
+    """The pool of an item and all it needs is the full set, which already ran alone."""
+    asked = []
 
     def evaluate(subset):
         asked.append(subset)
-        return world.oracle(subset)
+        return "a" not in subset
 
     localize(
-        world.items, evaluate, strategy="two-round", evaluate_many=_batch(evaluate)
+        "abcd",
+        evaluate,
+        strategy="two-round",
+        evaluate_many=_batch(evaluate),
+        depends_on={"b": "a", "c": "b", "d": "c"},
+        use_cache=use_cache,
     )
-    assert len(asked) == len(set(asked))
+    assert (len(asked) == len(set(asked))) is use_cache
 
 
 def test_what_a_batch_showed_is_told_when_the_search_is_cut_short():
@@ -294,6 +302,12 @@ def test_seconds_are_looked_at_before_each_run_when_runs_go_in_turn(monkeypatch)
     items = [f"i{k:02d}" for k in range(50)]
     found = localize(items, evaluate, strategy="two-round", max_seconds=4)
     assert found.runs == 4 and "max_seconds" in found.stopped_because
+    clock[0] = 0.0
+    given = one_by_one(evaluate)  # as good as not given
+    again = localize(
+        items, evaluate, strategy="two-round", evaluate_many=given, max_seconds=4
+    )
+    assert (again.runs, again.rounds) == (4, 4)
 
 
 def test_localize_hands_on_prerequisites_and_confirmation():

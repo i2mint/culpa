@@ -193,6 +193,7 @@ def _accepting_bools_many(evaluate_many: EvaluateMany) -> EvaluateMany:
         answers = ask_many(evaluate_many, subsets)
         return [accepting_bools(lambda _: a)(s) for s, a in zip(subsets, answers)]
 
+    evaluate_any.one_by_one = getattr(evaluate_many, "one_by_one", False)
     return evaluate_any
 
 
@@ -387,7 +388,9 @@ def localize(
 
     def prepared(many: EvaluateMany) -> EvaluateMany:
         """A batch oracle on the one memory and the one evidence of this search."""
-        return evidence.recording_many(_cached_many(many, memo) if use_cache else many)
+        run = evidence.recording_many(_cached_many(many, memo) if use_cache else many)
+        run.one_by_one = getattr(many, "one_by_one", False)
+        return run
 
     oracle = _single(prepared(one_by_one(evaluate)))
     if evaluate_many is not None:
