@@ -62,6 +62,8 @@ class Split:
     #: Failing sets no single item explains: interactions (or flakes) to shrink.
     unexplained: List[ItemSet] = field(default_factory=list)
     runs: int = 0
+    #: Batches of runs asked for together: as many as ``runs`` when each waits for the last.
+    rounds: int = 0
     #: Why the search stopped early (a budget or an ERROR); empty when it finished.
     error: str = ""
     #: True when ``error`` is an ERROR verdict, not a budget.
@@ -205,6 +207,7 @@ def split_culprits(
         outcome = oracle(subset)
         if not getattr(outcome, "cached", False):
             result.runs += 1
+            result.rounds += 1
         emit(
             "split_run",
             {"subset": set_key(map(str, subset)), "verdict": outcome.verdict.value},
