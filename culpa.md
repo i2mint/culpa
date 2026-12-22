@@ -1,4 +1,4 @@
-> built 2026-12-22 06:41 UTC from 7b804fb (main) · culpa 0.0.8. Details: build_info.json
+> built 2026-12-22 07:17 UTC from e2a799d (main) · culpa 0.0.9. Details: build_info.json
 
 # index.html.md
 
@@ -113,7 +113,15 @@ With an adaptive search the pool size barely matters below the ceiling, so the b
 - `risk=` (item → probability it is broken, between 0 and 1): risky items are tested alone, the rest pooled. Scores of another scale must be calibrated first: `read_spectrum(...).as_risk(p)` does it for coverage-based scores.
 - `pool_size=`: how pools are sized when `p` is unknown. The default estimates `p` as it goes and starts with single items. `'gallop'` starts coarse and estimates from the first failing pool on: about 14% fewer runs at `p = 0.005`, 7% at 0.02, and 1% more at 0.3 (`n = 200`). `'zigzag'` never estimates: the cheapest when only a handful of items are broken, 10% dearer at 0.3 and about 28% at 0.5. Those figures are for items that break independently; when the broken ones are neighbours in name order, `'zigzag'` is the cheapest, from about 12% fewer runs for three in a row to half for twenty. A function of a `culpa.PoolState` is a rule too.
 - `clusters=`: groups of items that tend to break together (the modules of a package, the flags of a feature). The failing groups are found first, then the culprits inside each: about 60% fewer runs when most of a hit group of ten is broken, 25% fewer when a third of it is (`n = 200`, `p = 0.05`). Groups that mean nothing cost up to about 25% more, and about 50% more when `p=` is given too. If broken items can pass by luck, one lucky pass clears a whole group: more culprits are missed than without groups (134 against 108 of 941 at 5% false passes). `independent_components` makes groups from the files items touch.
-- `confirm=` an oracle that really re-runs: each minimal failing set, culprits included, is confirmed once, for flaky tests. One confirmation cuts false culprits by about two thirds on a simulated oracle failing 15% of good runs at random, not to zero; a posterior over repeated runs is the planned next step.
+- `confirm=` an oracle that really re-runs each minimal failing set, culprits included, for flaky tests. `confirm=culpa.until_sure(evaluate)` runs it again until a flake is an unlikely explanation (`confidence=0.99`), learning how flaky the tests are as it goes; `found.confidence` then gives the probability of each conflict it ran again (none for one that also passed). Make a new one for each search: it remembers, by name, what passed. A plain oracle confirms once. False culprits and interactions in 2,000 simulated searches (40 items, 5% broken), and mean runs:
+
+  | good runs that fail   | no `confirm`       | `confirm=evaluate`   | `confirm=until_sure(evaluate)`   |
+  |-----------------------|--------------------|----------------------|----------------------------------|
+  | 3%                    | 241 false, 20 runs | 27, 22 runs          | 0, 29 runs                       |
+  | 15%                   | 2,172, 30 runs     | 555, 31 runs         | 1, 38 runs                       |
+  | 30%                   | 8,638, 39 runs     | 2,502, 41 runs       | 27, 47 runs                      |
+
+  Two limits. Above 20% flaky failures the “99%” is too hopeful (up to 2% wrong at 30%, 7% at 50%, more with fewer than 30 items): ask for `confidence=0.999`, and at 50% give `flake_rate=` too. And it trusts a pass: at 15% flaky failures, when 5% of the runs of a broken item pass by luck, it kept 24% of the broken items, against 7% with `confirm=evaluate`, for about twice the runs.
 - `all_conflicts=True`: every minimal failing set, not only those standing between you and one maximal good set; the result’s `conflicts_complete` says whether the search finished. By default `exhausted` means the kept set is maximal (it ran as a whole and passed, and adding back any dropped item fails).
 - `culpa.search.find_maximal_good_sets(..., split=split_culprits)`: the conflict search underneath, made to split the first failure after one culprit was found, if that failure gives no clue (no suspects, no narrower check). With 30 items: about 30% fewer runs when 20% are broken, half when 40% are, and at most half a run more at 2%.
 - `depends_on=` prerequisites (item → the item it needs): only closed sets are tested, and what needs a culprit goes with it, unrun.
@@ -160,6 +168,7 @@ splitting, near the information bound) followed by conflict shrinking
 - [`culpa.sim`](_autosummary/culpa.sim.html.md#module-culpa.sim): simulated worlds to price a strategy before spending real runs;
 - [`culpa.pooling`](_autosummary/culpa.pooling.html.md#module-culpa.pooling): how big the next pool is, when nobody knows how much is broken;
 - [`culpa.rounds`](_autosummary/culpa.rounds.html.md#module-culpa.rounds): the culprits in two batches of runs, when machines are idle;
+- `until_sure()`: run a suspect again until a flake is unlikely, and say how sure;
 - `split_clusters()`: items that break together, searched cluster by cluster;
 - [`culpa.search`](_autosummary/culpa.search.html.md#module-culpa.search), [`culpa.split`](_autosummary/culpa.split.html.md#module-culpa.split): the two searches, usable directly.
 
@@ -169,6 +178,7 @@ splitting, near the information bound) followed by conflict shrinking
 |----------------------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------|
 | [`batching`](_autosummary/culpa.batching.html.md#module-culpa.batching)                                | How many changes to search together, given how often integration fails.                              |
 | [`clusters`](_autosummary/culpa.clusters.html.md#module-culpa.clusters)                                | Items that break together: find the broken clusters first, then look inside them.                    |
+| [`confidence`](_autosummary/culpa.confidence.html.md#module-culpa.confidence)                            | How sure a failure is: run a set again until flakes are an unlikely explanation.                     |
 | [`cost`](_autosummary/culpa.cost.html.md#module-culpa.cost)                                        | What an evaluation costs — per validation tier, and per change.                                      |
 | [`evidence`](_autosummary/culpa.evidence.html.md#module-culpa.evidence)                                | What a search that stopped early may still claim about each item.                                    |
 | [`localize`](_autosummary/culpa.localize.html.md#culpa.localize)(items, evaluate, \*[, strategy, ...]) | Test all `items` together; when that fails, find the culprits and interactions.                      |
@@ -203,7 +213,9 @@ is one):
 - `note`: why an `ERROR` happened;
 - `suspects`: the items the failure itself implicates (a stack trace naming a
   module, a merge conflict naming a change), searched first;
-- `duration`: seconds the run took, read by [`culpa.cost`](_autosummary/culpa.cost.html.md#module-culpa.cost).
+- `duration`: seconds the run took, read by [`culpa.cost`](_autosummary/culpa.cost.html.md#module-culpa.cost);
+- `runs`: how many real runs it stands for, a whole number (1 when it does not say);
+- `confidence`: from a `confirm=` oracle, the probability that a FAIL is real.
 
 ### Module Attributes
 
@@ -214,10 +226,13 @@ is one):
 
 ### Functions
 
-| [`as_oracle`](_autosummary/culpa.base.html.md#culpa.base.as_oracle)(predicate)   | Turn a plain `set -> bool` (True means good) into an oracle.   |
-|-------------------------------------------------------------------------|----------------------------------------------------------------|
-| [`item_set`](_autosummary/culpa.base.html.md#culpa.base.item_set)(items)        | Normalize any iterable of items into a `frozenset`.            |
-| [`set_key`](_autosummary/culpa.base.html.md#culpa.base.set_key)(items)         | A stable, hashable, JSON-friendly key for a set.               |
+| [`accepting_bools`](_autosummary/culpa.base.html.md#culpa.base.accepting_bools)(evaluate)   | `evaluate`, with a plain `True`/`False` answer read as PASS/FAIL.                |
+|------------------------------------------------------------------------------|----------------------------------------------------------------------------------|
+| [`as_oracle`](_autosummary/culpa.base.html.md#culpa.base.as_oracle)(predicate)        | Turn a plain `set -> bool` (True means good) into an oracle.                     |
+| [`confidence_of`](_autosummary/culpa.base.html.md#culpa.base.confidence_of)(outcome)      | The probability that a failure is real, when `outcome` gives one: `confidence`.  |
+| [`item_set`](_autosummary/culpa.base.html.md#culpa.base.item_set)(items)             | Normalize any iterable of items into a `frozenset`.                              |
+| [`runs_of`](_autosummary/culpa.base.html.md#culpa.base.runs_of)(outcome)            | How many real runs `outcome` cost: none from a log, and one unless it says more. |
+| [`set_key`](_autosummary/culpa.base.html.md#culpa.base.set_key)(items)              | A stable, hashable, JSON-friendly key for a set.                                 |
 
 ### Classes
 
@@ -286,6 +301,18 @@ Bases: [`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Enum`](h
 
 Outcome of evaluating a set.
 
+### culpa.base.accepting_bools(evaluate)
+
+`evaluate`, with a plain `True`/`False` answer read as PASS/FAIL.
+
+```pycon
+>>> accepting_bools(lambda s: False)(frozenset('a')).verdict
+<Verdict.FAIL: 'fail'>
+```
+
+* **Return type:**
+  [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)], [`OutcomeLike`](_autosummary/culpa.base.html.md#culpa.base.OutcomeLike)]
+
 ### culpa.base.as_oracle(predicate)
 
 Turn a plain `set -> bool` (True means good) into an oracle.
@@ -299,6 +326,18 @@ Turn a plain `set -> bool` (True means good) into an oracle.
 * **Return type:**
   [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)], [`OutcomeLike`](_autosummary/culpa.base.html.md#culpa.base.OutcomeLike)]
 
+### culpa.base.confidence_of(outcome)
+
+The probability that a failure is real, when `outcome` gives one: `confidence`.
+
+```pycon
+>>> confidence_of(Outcome('a', Verdict.FAIL)) is None
+True
+```
+
+* **Return type:**
+  [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`float`](https://docs.python.org/3/builtins/functions.html#float)]
+
 ### culpa.base.item_set(items)
 
 Normalize any iterable of items into a `frozenset`.
@@ -310,6 +349,21 @@ True
 
 * **Return type:**
   [`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)
+
+### culpa.base.runs_of(outcome)
+
+How many real runs `outcome` cost: none from a log, and one unless it says more.
+
+An oracle that runs a set several times says so with a `runs` attribute, a whole
+number; anything else by that name is the caller’s own, and is not read.
+
+```pycon
+>>> runs_of(Outcome('a', Verdict.PASS)), runs_of(Outcome('a', Verdict.PASS, cached=True))
+(1, 0)
+```
+
+* **Return type:**
+  [`int`](https://docs.python.org/3/builtins/functions.html#int)
 
 ### culpa.base.set_key(items)
 
@@ -520,6 +574,160 @@ a budget left no run to search:
 >>> s = split_clusters('abcdef', as_oracle(lambda x: not pair <= x), clusters=['abc'])
 >>> s.culprits, [set_key(u) for u in s.unexplained]
 ([], [('a', 'b', 'c')])
+```
+
+
+# _autosummary/culpa.confidence.html.md
+
+# culpa.confidence
+
+How sure a failure is: run a set again until flakes are an unlikely explanation.
+
+A flaky check fails now and then on a set with nothing wrong in it. Running a suspect once
+more catches most of these, not all. [`until_sure()`](_autosummary/culpa.confidence.html.md#culpa.confidence.until_sure) wraps an oracle into one that runs
+the set again until it knows, for the `confirm=` argument of the searches:
+
+- **a PASS is trusted**, and remembered: whatever is broken fails every time, so one pass
+  settles a set and its subsets. Where broken items sometimes pass, this is the wrong tool:
+  each run is one more chance of a lucky pass, and more of them are kept;
+- **each FAIL makes a flake less likely**. With a share `f` of flaky failures, `k`
+  failures in a row happen to a good set with probability `f**k`, so the odds that the
+  failure is real are multiplied by `1 / f` each time (Bayes’ rule; Henderson et al.,
+  ICST 2023, for culprit finding);
+- **it stops** when the probability that the failure is real reaches `confidence`.
+
+The share of flaky failures is seldom known. It is learned: a set that failed and then
+passed has shown its flakes, and [`FlakeRate`](_autosummary/culpa.confidence.html.md#culpa.confidence.FlakeRate) keeps the count. In simulations the
+confidence holds up to about 20% flaky failures. Of the “99% sure” ones up to 2% were wrong
+at 30%, and 7% at 50% (more with fewer than 30 items): ask for more confidence there, and
+at 50% give `flake_rate=` too.
+
+```pycon
+>>> from culpa import localize
+>>> from culpa.sim import World
+>>> world = World.random(40, p=0.05, false_fail=0.15, seed=1)
+>>> found = localize(world.items, world.oracle, confirm=until_sure(world.oracle))
+>>> found.dropped == world.culprits, min(found.confidence.values()) > 0.99
+(True, True)
+```
+
+### Functions
+
+| [`chance_real`](_autosummary/culpa.confidence.html.md#culpa.confidence.chance_real)(prior, all_fail)                | The probability that a failure is real, when a good set shows it with `all_fail`.   |
+|----------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------|
+| [`until_sure`](_autosummary/culpa.confidence.html.md#culpa.confidence.until_sure)(evaluate, \*[, confidence, ...]) | An oracle that runs a set until a failure is `confidence` sure to be real.          |
+
+### Classes
+
+| [`Confirmed`](_autosummary/culpa.confidence.html.md#culpa.confidence.Confirmed)(subset, verdict[, duration, note, ...])   | The answer of [`until_sure()`](_autosummary/culpa.confidence.html.md#culpa.confidence.until_sure): a verdict, how sure it is, and what it took.   |
+|------------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------|
+| [`FlakeRate`](_autosummary/culpa.confidence.html.md#culpa.confidence.FlakeRate)([flakes, passes])                         | What is known of how often a good set fails: a Beta distribution.                                                           |
+
+### *class* culpa.confidence.Confirmed(subset, verdict, duration=0.0, note='', suspects=None, cached=False, confidence=None, runs=1, flakes=None, last=None)
+
+Bases: [`Outcome`](_autosummary/culpa.base.html.md#culpa.base.Outcome)
+
+The answer of [`until_sure()`](_autosummary/culpa.confidence.html.md#culpa.confidence.until_sure): a verdict, how sure it is, and what it took.
+
+Anything else asked of it is asked of `last`, the wrapped oracle’s own outcome.
+
+#### confidence *: [Optional](https://docs.python.org/3/library/typing.html#typing.Optional)[[float](https://docs.python.org/3/builtins/functions.html#float)]* *= None*
+
+The probability that the set really fails, given its runs.
+
+#### flakes *: [Optional](https://docs.python.org/3/library/typing.html#typing.Optional)[[FlakeRate](_autosummary/culpa.confidence.html.md#culpa.confidence.FlakeRate)]* *= None*
+
+What is known of the flakes after it.
+
+#### last *: [Optional](https://docs.python.org/3/library/typing.html#typing.Optional)[[OutcomeLike](_autosummary/culpa.base.html.md#culpa.base.OutcomeLike)]* *= None*
+
+The outcome of the last run, or `None` when the set was known to pass.
+
+#### runs *: [int](https://docs.python.org/3/builtins/functions.html#int)* *= 1*
+
+How many runs of the oracle it took.
+
+### *class* culpa.confidence.FlakeRate(flakes=1.0, passes=4.0)
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+What is known of how often a good set fails: a Beta distribution.
+
+`flakes` and `passes` are counts of runs of good sets, imagined ones at first: the
+default, 1 in 5, is a cautious guess that a few dozen real runs outweigh.
+
+```pycon
+>>> rate = FlakeRate()
+>>> rate.mean, round(rate.all_fail(2), 4)
+(0.2, 0.0667)
+>>> rate.seen(flakes=0, passes=45).mean
+0.02
+```
+
+#### all_fail(runs)
+
+The probability that a good set fails `runs` times in a row.
+
+More than `mean ** runs`: failing twice also says that flakes may be common.
+
+* **Return type:**
+  [`float`](https://docs.python.org/3/builtins/functions.html#float)
+
+#### *property* mean *: [float](https://docs.python.org/3/builtins/functions.html#float)*
+
+The expected share of runs of a good set that fail.
+
+#### seen(`*`, flakes, passes)
+
+This, after so many more runs of good sets.
+
+* **Return type:**
+  [`FlakeRate`](_autosummary/culpa.confidence.html.md#culpa.confidence.FlakeRate)
+
+### culpa.confidence.chance_real(prior, all_fail)
+
+The probability that a failure is real, when a good set shows it with `all_fail`.
+
+```pycon
+>>> round(chance_real(0.5, 0.15 ** 2), 3)
+0.978
+```
+
+* **Return type:**
+  [`float`](https://docs.python.org/3/builtins/functions.html#float)
+
+### culpa.confidence.until_sure(evaluate, `*`, confidence=0.99, flake_rate=None, prior=None, max_reruns=10)
+
+An oracle that runs a set until a failure is `confidence` sure to be real.
+
+Make one for each search: it remembers what passed, and is not for several threads.
+
+* **Parameters:**
+  * **evaluate** ([`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)], [`OutcomeLike`](_autosummary/culpa.base.html.md#culpa.base.OutcomeLike)]) – The oracle (`set -> outcome`, or `set -> bool`). It should really run
+    each time: an answer from a log (`cached`) is no new evidence, and ends the
+    reruns of that set.
+  * **confidence** ([`float`](https://docs.python.org/3/builtins/functions.html#float)) – Stop, and answer FAIL, at this probability that the set really fails.
+  * **flake_rate** ([`Union`](https://docs.python.org/3/library/typing.html#typing.Union)[[`None`](https://docs.python.org/3/builtins/constants.html#None), [`float`](https://docs.python.org/3/builtins/functions.html#float), [`FlakeRate`](_autosummary/culpa.confidence.html.md#culpa.confidence.FlakeRate)]) – The share of runs of a good set that fail, when it is known.
+    `None`: learned from the sets that passed after failing. A
+    [`FlakeRate`](_autosummary/culpa.confidence.html.md#culpa.confidence.FlakeRate): learned from there on (`answer.flakes` is one).
+  * **prior** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`float`](https://docs.python.org/3/builtins/functions.html#float)]) – The probability that a set asked about really fails, before it is run.
+    `None`: even at first, then lower when many of the sets asked about pass.
+  * **max_reruns** ([`int`](https://docs.python.org/3/builtins/functions.html#int)) – Runs of one set at most, each time it is asked about. When they are
+    used up the answer is still FAIL, with the confidence reached, which is then
+    lower than asked.
+* **Return type:**
+  [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)], [`OutcomeLike`](_autosummary/culpa.base.html.md#culpa.base.OutcomeLike)]
+* **Returns:**
+  An oracle for the `confirm=` of `culpa.localize.localize()`. It answers
+  a [`Confirmed`](_autosummary/culpa.confidence.html.md#culpa.confidence.Confirmed), whose `runs` the searches count.
+
+```pycon
+>>> sure = until_sure(lambda s: 'x' not in s, flake_rate=0.15)
+>>> answer = sure(frozenset('x'))
+>>> answer.verdict.value, answer.runs, round(answer.confidence, 3)
+('fail', 3, 0.997)
+>>> [sure(frozenset('ab')).runs, sure(frozenset('a')).runs]
+[1, 0]
 ```
 
 
@@ -891,11 +1099,11 @@ good), so a failing set inside a passing one is a flake and says nothing.
 
 ### Classes
 
-| [`Evidence`](_autosummary/culpa.evidence.html.md#culpa.evidence.Evidence)([passed, failed])                  | The sets seen passing and failing, whoever ran them.             |
+| [`Evidence`](_autosummary/culpa.evidence.html.md#culpa.evidence.Evidence)([passed, failed, confidence])      | The sets seen passing and failing, whoever ran them.             |
 |----------------------------------------------------------------------------------------------|------------------------------------------------------------------|
 | [`Verdicts`](_autosummary/culpa.evidence.html.md#culpa.evidence.Verdicts)(kept, dropped, cleared, undecided) | The items, each in exactly one group (see the module docstring). |
 
-### *class* culpa.evidence.Evidence(passed=set(), failed=set())
+### *class* culpa.evidence.Evidence(passed=set(), failed=set(), confidence=dict())
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -914,9 +1122,29 @@ The minimal ones of `conflicts`, without those that passed when run again.
 * **Return type:**
   [`List`](https://docs.python.org/3/library/typing.html#typing.List)[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]
 
-#### recording(evaluate)
+#### confidence *: [Dict](https://docs.python.org/3/library/typing.html#typing.Dict)[[frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset), [float](https://docs.python.org/3/builtins/functions.html#float)]*
+
+How sure `confirm` was that a set really fails, when it said so.
+
+#### confidence_in(failure)
+
+How sure `confirm` was of `failure`; `None` for one that also passed.
+
+```pycon
+>>> a, b = frozenset('a'), frozenset('b')
+>>> evidence = Evidence(passed={a}, confidence={a: 0.99, b: 0.99})
+>>> evidence.confidence_in(a), evidence.confidence_in(b)
+(None, 0.99)
+```
+
+* **Return type:**
+  [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`float`](https://docs.python.org/3/builtins/functions.html#float)]
+
+#### recording(evaluate, `*`, confirming=False)
 
 `evaluate`, with every answer it gives remembered here.
+
+`confirming`: it is the oracle that runs suspects again, so how sure it is counts.
 
 * **Return type:**
   [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)], [`OutcomeLike`](_autosummary/culpa.base.html.md#culpa.base.OutcomeLike)]
@@ -1025,7 +1253,9 @@ Test all `items` together; when that fails, find the culprits and interactions.
   * **weight** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`Hashable`](https://docs.python.org/3/library/typing.html#typing.Hashable)], [`float`](https://docs.python.org/3/builtins/functions.html#float)]]) – `item -> cost of dropping it` (higher means keep it).
   * **confirm** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)], [`OutcomeLike`](_autosummary/culpa.base.html.md#culpa.base.OutcomeLike)]]) – An oracle that really runs a set again, used to confirm each minimal
     failing set (culprits included) once before believing it (for flaky
-    oracles). A plain bool oracle is accepted.
+    oracles). A plain bool oracle is accepted. For more than one run, and a
+    confidence: `culpa.until_sure(evaluate)`. Its runs are counted, but a
+    budget is not looked at between them.
   * **all_conflicts** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – Find every minimal failing set, not only those that stand
     between the items and one maximal good set (default False: cheaper). Sets
     `conflicts_complete` when the search finishes.
@@ -2695,6 +2925,8 @@ Find the items of `items` that fail on their own, by generalised binary splittin
   * **confirm** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)], [`OutcomeLike`](_autosummary/culpa.base.html.md#culpa.base.OutcomeLike)]]) – An oracle that really runs a set again (for flaky oracles). When
     given, every culprit, deduced or seen, is run alone once more through it
     before it is believed; one that passes there is reported as unexplained.
+    [`culpa.confidence.until_sure()`](_autosummary/culpa.confidence.html.md#culpa.confidence.until_sure) makes one that runs it as often as it
+    takes.
   * **max_runs** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`int`](https://docs.python.org/3/builtins/functions.html#int)]) – Budgets; the answer so far is returned when one trips.
   * **max_seconds** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`float`](https://docs.python.org/3/builtins/functions.html#float)]) – Budgets; the answer so far is returned when one trips.
   * **on_event** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)], [`None`](https://docs.python.org/3/builtins/constants.html#None)]]) – `(event_name, payload)` progress callback: `'split_run'` after
@@ -2731,18 +2963,18 @@ An item that needs a culprit is not run:
 
 # About this build
 
-This documentation was built on **2026-12-22 06:41 UTC** from commit 7b804fb on branch main, for **culpa 0.0.8** (from pyproject.toml).
+This documentation was built on **2026-12-22 07:17 UTC** from commit e2a799d on branch main, for **culpa 0.0.9** (from pyproject.toml).
 
 #### WARNING
 The documentation and the package may be misaligned:
 
-- The documented version (0.0.8) is behind the latest release on PyPI (0.0.9): `pip install culpa` gives newer code than these docs describe.
+- The documented version (0.0.9) is behind the latest release on PyPI (0.0.10): `pip install culpa` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 7b804fbc038a4dd7090140290a9f6a6aee187fb7 |
+| Commit              | e2a799da9b1de617239de884146fe605c630acb6 |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -2753,9 +2985,9 @@ The documentation and the package may be misaligned:
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | i2mint/culpa                                                                  |
-| Run          | 50992380991                                                                   |
+| Run          | 50998140127                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | 7b804fbc038a4dd7090140290a9f6a6aee187fb7 (in the history of the built commit) |
+| Event commit | e2a799da9b1de617239de884146fe605c630acb6 (in the history of the built commit) |
 
 ## Tools
 
@@ -2780,13 +3012,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: 0.0.9, newer than the documented version (0.0.8).
+Latest release: 0.0.10, newer than the documented version (0.0.9).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/culpa && cd culpa
-git checkout 7b804fbc038a4dd7090140290a9f6a6aee187fb7
+git checkout e2a799da9b1de617239de884146fe605c630acb6
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

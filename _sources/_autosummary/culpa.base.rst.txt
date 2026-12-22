@@ -16,8 +16,11 @@ culpa.base
 
    .. autosummary::
    
+      accepting_bools
       as_oracle
+      confidence_of
       item_set
+      runs_of
       set_key
    
    .. rubric:: Classes

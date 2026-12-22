@@ -23,6 +23,7 @@ splitting, near the information bound) followed by conflict shrinking
 - [`culpa.sim`](culpa.sim.html.md#module-culpa.sim): simulated worlds to price a strategy before spending real runs;
 - [`culpa.pooling`](culpa.pooling.html.md#module-culpa.pooling): how big the next pool is, when nobody knows how much is broken;
 - [`culpa.rounds`](culpa.rounds.html.md#module-culpa.rounds): the culprits in two batches of runs, when machines are idle;
+- `until_sure()`: run a suspect again until a flake is unlikely, and say how sure;
 - `split_clusters()`: items that break together, searched cluster by cluster;
 - [`culpa.search`](culpa.search.html.md#module-culpa.search), [`culpa.split`](culpa.split.html.md#module-culpa.split): the two searches, usable directly.
 
@@ -32,6 +33,7 @@ splitting, near the information bound) followed by conflict shrinking
 |----------------------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------|
 | [`batching`](culpa.batching.html.md#module-culpa.batching)                                | How many changes to search together, given how often integration fails.                              |
 | [`clusters`](culpa.clusters.html.md#module-culpa.clusters)                                | Items that break together: find the broken clusters first, then look inside them.                    |
+| [`confidence`](culpa.confidence.html.md#module-culpa.confidence)                            | How sure a failure is: run a set again until flakes are an unlikely explanation.                     |
 | [`cost`](culpa.cost.html.md#module-culpa.cost)                                        | What an evaluation costs — per validation tier, and per change.                                      |
 | [`evidence`](culpa.evidence.html.md#module-culpa.evidence)                                | What a search that stopped early may still claim about each item.                                    |
 | [`localize`](culpa.localize.html.md#culpa.localize)(items, evaluate, \*[, strategy, ...]) | Test all `items` together; when that fails, find the culprits and interactions.                      |

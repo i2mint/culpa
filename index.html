@@ -86,6 +86,7 @@
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/culpa.base.html">culpa.base</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/culpa.batching.html">culpa.batching</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/culpa.clusters.html">culpa.clusters</a></li>
+<li class="toctree-l3"><a class="reference internal" href="_autosummary/culpa.confidence.html">culpa.confidence</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/culpa.cost.html">culpa.cost</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/culpa.evidence.html">culpa.evidence</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/culpa.localize.html">culpa.localize</a></li>
@@ -290,11 +291,39 @@
 </section>
 <section id="more">
 <h2>More<a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#more" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#more'">¶</a></h2>
-<ul class="simple">
+<ul>
 <li><p><code class="docutils literal notranslate"><span class="pre">risk=</span></code> (item → probability it is broken, between 0 and 1): risky items are tested alone, the rest pooled. Scores of another scale must be calibrated first: <code class="docutils literal notranslate"><span class="pre">read_spectrum(...).as_risk(p)</span></code> does it for coverage-based scores.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">pool_size=</span></code>: how pools are sized when <code class="docutils literal notranslate"><span class="pre">p</span></code> is unknown. The default estimates <code class="docutils literal notranslate"><span class="pre">p</span></code> as it goes and starts with single items. <code class="docutils literal notranslate"><span class="pre">'gallop'</span></code> starts coarse and estimates from the first failing pool on: about 14% fewer runs at <code class="docutils literal notranslate"><span class="pre">p</span> <span class="pre">=</span> <span class="pre">0.005</span></code>, 7% at 0.02, and 1% more at 0.3 (<code class="docutils literal notranslate"><span class="pre">n</span> <span class="pre">=</span> <span class="pre">200</span></code>). <code class="docutils literal notranslate"><span class="pre">'zigzag'</span></code> never estimates: the cheapest when only a handful of items are broken, 10% dearer at 0.3 and about 28% at 0.5. Those figures are for items that break independently; when the broken ones are neighbours in name order, <code class="docutils literal notranslate"><span class="pre">'zigzag'</span></code> is the cheapest, from about 12% fewer runs for three in a row to half for twenty. A function of a <code class="docutils literal notranslate"><span class="pre">culpa.PoolState</span></code> is a rule too.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">clusters=</span></code>: groups of items that tend to break together (the modules of a package, the flags of a feature). The failing groups are found first, then the culprits inside each: about 60% fewer runs when most of a hit group of ten is broken, 25% fewer when a third of it is (<code class="docutils literal notranslate"><span class="pre">n</span> <span class="pre">=</span> <span class="pre">200</span></code>, <code class="docutils literal notranslate"><span class="pre">p</span> <span class="pre">=</span> <span class="pre">0.05</span></code>). Groups that mean nothing cost up to about 25% more, and about 50% more when <code class="docutils literal notranslate"><span class="pre">p=</span></code> is given too. If broken items can pass by luck, one lucky pass clears a whole group: more culprits are missed than without groups (134 against 108 of 941 at 5% false passes). <code class="docutils literal notranslate"><span class="pre">independent_components</span></code> makes groups from the files items touch.</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">confirm=</span></code> an oracle that really re-runs: each minimal failing set, culprits included, is confirmed once, for flaky tests. One confirmation cuts false culprits by about two thirds on a simulated oracle failing 15% of good runs at random, not to zero; a posterior over repeated runs is the planned next step.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">confirm=</span></code> an oracle that really re-runs each minimal failing set, culprits included, for flaky tests. <code class="docutils literal notranslate"><span class="pre">confirm=culpa.until_sure(evaluate)</span></code> runs it again until a flake is an unlikely explanation (<code class="docutils literal notranslate"><span class="pre">confidence=0.99</span></code>), learning how flaky the tests are as it goes; <code class="docutils literal notranslate"><span class="pre">found.confidence</span></code> then gives the probability of each conflict it ran again (none for one that also passed). Make a new one for each search: it remembers, by name, what passed. A plain oracle confirms once. False culprits and interactions in 2,000 simulated searches (40 items, 5% broken), and mean runs:</p>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>good runs that fail</p></th>
+<th class="head"><p>no <code class="docutils literal notranslate"><span class="pre">confirm</span></code></p></th>
+<th class="head"><p><code class="docutils literal notranslate"><span class="pre">confirm=evaluate</span></code></p></th>
+<th class="head"><p><code class="docutils literal notranslate"><span class="pre">confirm=until_sure(evaluate)</span></code></p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>3%</p></td>
+<td><p>241 false, 20 runs</p></td>
+<td><p>27, 22 runs</p></td>
+<td><p>0, 29 runs</p></td>
+</tr>
+<tr class="row-odd"><td><p>15%</p></td>
+<td><p>2,172, 30 runs</p></td>
+<td><p>555, 31 runs</p></td>
+<td><p>1, 38 runs</p></td>
+</tr>
+<tr class="row-even"><td><p>30%</p></td>
+<td><p>8,638, 39 runs</p></td>
+<td><p>2,502, 41 runs</p></td>
+<td><p>27, 47 runs</p></td>
+</tr>
+</tbody>
+</table>
+<p>Two limits. Above 20% flaky failures the “99%” is too hopeful (up to 2% wrong at 30%, 7% at 50%, more with fewer than 30 items): ask for <code class="docutils literal notranslate"><span class="pre">confidence=0.999</span></code>, and at 50% give <code class="docutils literal notranslate"><span class="pre">flake_rate=</span></code> too. And it trusts a pass: at 15% flaky failures, when 5% of the runs of a broken item pass by luck, it kept 24% of the broken items, against 7% with <code class="docutils literal notranslate"><span class="pre">confirm=evaluate</span></code>, for about twice the runs.</p>
+</li>
 <li><p><code class="docutils literal notranslate"><span class="pre">all_conflicts=True</span></code>: every minimal failing set, not only those standing between you and one maximal good set; the result’s <code class="docutils literal notranslate"><span class="pre">conflicts_complete</span></code> says whether the search finished. By default <code class="docutils literal notranslate"><span class="pre">exhausted</span></code> means the kept set is maximal (it ran as a whole and passed, and adding back any dropped item fails).</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">culpa.search.find_maximal_good_sets(...,</span> <span class="pre">split=split_culprits)</span></code>: the conflict search underneath, made to split the first failure after one culprit was found, if that failure gives no clue (no suspects, no narrower check). With 30 items: about 30% fewer runs when 20% are broken, half when 40% are, and at most half a run more at 2%.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">depends_on=</span></code> prerequisites (item → the item it needs): only closed sets are tested, and what needs a culprit goes with it, unrun.</p></li>
@@ -307,7 +336,7 @@
 
 </section>
 </section>
-<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-22 06:41 UTC from <a href="https://github.com/i2mint/culpa/commit/7b804fbc038a4dd7090140290a9f6a6aee187fb7">7b804fb</a> (main) · culpa 0.0.8 · <a href="about-this-build.html">about this build</a></p>
+<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-22 07:17 UTC from <a href="https://github.com/i2mint/culpa/commit/e2a799da9b1de617239de884146fe605c630acb6">e2a799d</a> (main) · culpa 0.0.9 · <a href="about-this-build.html">about this build</a></p>
 </div></div><aside class="hidden text-sm xl:block" id="right-sidebar">
 <div class="sticky top-16 -mt-10 max-h-[calc(100vh-5rem)] h-full overflow-y-auto pt-6 space-y-2"><p class="font-medium">On this page</p>
 <ul>
@@ -329,7 +358,7 @@
 </div>
 </footer>
 </div>
-<script src="_static/documentation_options.js?v=53b53b71"></script>
+<script src="_static/documentation_options.js?v=f7cdbf68"></script>
 <script src="_static/doctools.js?v=fd6eb6e6"></script>
 <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="_static/clipboard.min.js?v=a7894cd8"></script>

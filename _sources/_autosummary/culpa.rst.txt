@@ -13,6 +13,7 @@
    base
    batching
    clusters
+   confidence
    cost
    evidence
    localize

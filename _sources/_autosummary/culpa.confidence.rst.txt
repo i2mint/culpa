@@ -1,0 +1,20 @@
+culpa.confidence
+================
+
+.. automodule:: culpa.confidence
+
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      chance_real
+      until_sure
+   
+   .. rubric:: Classes
+
+   .. autosummary::
+   
+      Confirmed
+      FlakeRate
+   

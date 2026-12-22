@@ -46,7 +46,9 @@ Test all `items` together; when that fails, find the culprits and interactions.
   * **weight** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`Hashable`](https://docs.python.org/3/library/typing.html#typing.Hashable)], [`float`](https://docs.python.org/3/builtins/functions.html#float)]]) – `item -> cost of dropping it` (higher means keep it).
   * **confirm** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)], [`OutcomeLike`](culpa.base.html.md#culpa.base.OutcomeLike)]]) – An oracle that really runs a set again, used to confirm each minimal
     failing set (culprits included) once before believing it (for flaky
-    oracles). A plain bool oracle is accepted.
+    oracles). A plain bool oracle is accepted. For more than one run, and a
+    confidence: `culpa.until_sure(evaluate)`. Its runs are counted, but a
+    budget is not looked at between them.
   * **all_conflicts** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – Find every minimal failing set, not only those that stand
     between the items and one maximal good set (default False: cheaper). Sets
     `conflicts_complete` when the search finishes.

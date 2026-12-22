@@ -117,6 +117,7 @@
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/culpa.base.html">culpa.base</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/culpa.batching.html">culpa.batching</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/culpa.clusters.html">culpa.clusters</a></li>
+<li class="toctree-l3"><a class="reference internal" href="_autosummary/culpa.confidence.html">culpa.confidence</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/culpa.cost.html">culpa.cost</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/culpa.evidence.html">culpa.evidence</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/culpa.localize.html">culpa.localize</a></li>
@@ -176,7 +177,11 @@
   <h2 id="A">A</h2>
   <table style="width: 100%" class="indextable genindextable"><tr>
   <td style="width: 33%; vertical-align: top;"><ul style="margin-left:0;list-style-type:none">
+      <li><a href="_autosummary/culpa.base.html#culpa.base.accepting_bools">accepting_bools() (in module culpa.base)</a>
+</li>
       <li><a href="_autosummary/culpa.search.html#culpa.search.SearchState.add_conflict">add_conflict() (culpa.search.SearchState method)</a>
+</li>
+      <li><a href="_autosummary/culpa.confidence.html#culpa.confidence.FlakeRate.all_fail">all_fail() (culpa.confidence.FlakeRate method)</a>
 </li>
       <li><a href="_autosummary/culpa.split.html#culpa.split.ALONE_FROM">ALONE_FROM (in module culpa.split)</a>
 </li>
@@ -184,10 +189,10 @@
 </li>
       <li><a href="_autosummary/culpa.prereq.html#culpa.prereq.ancestors">ancestors() (in module culpa.prereq)</a>
 </li>
-      <li><a href="_autosummary/culpa.base.html#culpa.base.as_oracle">as_oracle() (in module culpa.base)</a>
-</li>
   </ul></td>
   <td style="width: 33%; vertical-align: top;"><ul style="margin-left:0;list-style-type:none">
+      <li><a href="_autosummary/culpa.base.html#culpa.base.as_oracle">as_oracle() (in module culpa.base)</a>
+</li>
       <li><a href="_autosummary/culpa.pooling.html#culpa.pooling.as_pool_size">as_pool_size() (in module culpa.pooling)</a>
 </li>
       <li><a href="_autosummary/culpa.spectrum.html#culpa.spectrum.Spectrum.as_risk">as_risk() (culpa.spectrum.Spectrum method)</a>
@@ -230,6 +235,8 @@
   <td style="width: 33%; vertical-align: top;"><ul style="margin-left:0;list-style-type:none">
       <li><a href="_autosummary/culpa.cost.html#culpa.cost.MeasuredCost.central">central() (culpa.cost.MeasuredCost method)</a>
 </li>
+      <li><a href="_autosummary/culpa.confidence.html#culpa.confidence.chance_real">chance_real() (in module culpa.confidence)</a>
+</li>
       <li><a href="_autosummary/culpa.batching.html#culpa.batching.check_batch_size">check_batch_size() (in module culpa.batching)</a>
 </li>
       <li><a href="_autosummary/culpa.split.html#culpa.split.check_risk">check_risk() (in module culpa.split)</a>
@@ -252,7 +259,19 @@
 </li>
       <li><a href="_autosummary/culpa.prereq.html#culpa.prereq.cone_weights">cone_weights() (in module culpa.prereq)</a>
 </li>
+      <li><a href="_autosummary/culpa.confidence.html#culpa.confidence.Confirmed.confidence">confidence (culpa.confidence.Confirmed attribute)</a>
+
+      <ul style="list-style-type:none">
+        <li><a href="_autosummary/culpa.evidence.html#culpa.evidence.Evidence.confidence">(culpa.evidence.Evidence attribute)</a>
+</li>
+      </ul></li>
+      <li><a href="_autosummary/culpa.evidence.html#culpa.evidence.Evidence.confidence_in">confidence_in() (culpa.evidence.Evidence method)</a>
+</li>
+      <li><a href="_autosummary/culpa.base.html#culpa.base.confidence_of">confidence_of() (in module culpa.base)</a>
+</li>
       <li><a href="_autosummary/culpa.search.html#culpa.search.confirm_conflict">confirm_conflict() (in module culpa.search)</a>
+</li>
+      <li><a href="_autosummary/culpa.confidence.html#culpa.confidence.Confirmed">Confirmed (class in culpa.confidence)</a>
 </li>
       <li><a href="_autosummary/culpa.cost.html#culpa.cost.cost_from_log">cost_from_log() (in module culpa.cost)</a>
 </li>
@@ -281,6 +300,8 @@
         <li><a href="_autosummary/culpa.batching.html#module-culpa.batching">module</a>
 </li>
       </ul></li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul style="margin-left:0;list-style-type:none">
       <li>
     culpa.clusters
 
@@ -288,8 +309,13 @@
         <li><a href="_autosummary/culpa.clusters.html#module-culpa.clusters">module</a>
 </li>
       </ul></li>
-  </ul></td>
-  <td style="width: 33%; vertical-align: top;"><ul style="margin-left:0;list-style-type:none">
+      <li>
+    culpa.confidence
+
+      <ul style="list-style-type:none">
+        <li><a href="_autosummary/culpa.confidence.html#module-culpa.confidence">module</a>
+</li>
+      </ul></li>
       <li>
     culpa.cost
 
@@ -440,9 +466,13 @@
 </li>
       <li><a href="_autosummary/culpa.sim.html#culpa.sim.World.false_pass">false_pass (culpa.sim.World attribute)</a>
 </li>
+      <li><a href="_autosummary/culpa.search.html#culpa.search.find_maximal_good_sets">find_maximal_good_sets() (in module culpa.search)</a>
+</li>
   </ul></td>
   <td style="width: 33%; vertical-align: top;"><ul style="margin-left:0;list-style-type:none">
-      <li><a href="_autosummary/culpa.search.html#culpa.search.find_maximal_good_sets">find_maximal_good_sets() (in module culpa.search)</a>
+      <li><a href="_autosummary/culpa.confidence.html#culpa.confidence.FlakeRate">FlakeRate (class in culpa.confidence)</a>
+</li>
+      <li><a href="_autosummary/culpa.confidence.html#culpa.confidence.Confirmed.flakes">flakes (culpa.confidence.Confirmed attribute)</a>
 </li>
       <li><a href="_autosummary/culpa.cost.html#culpa.cost.MeasuredCost.forget">forget() (culpa.cost.MeasuredCost method)</a>
 </li>
@@ -511,6 +541,8 @@
   <td style="width: 33%; vertical-align: top;"><ul style="margin-left:0;list-style-type:none">
       <li><a href="_autosummary/culpa.prereq.html#culpa.prereq.largest_closed_subset">largest_closed_subset() (in module culpa.prereq)</a>
 </li>
+      <li><a href="_autosummary/culpa.confidence.html#culpa.confidence.Confirmed.last">last (culpa.confidence.Confirmed attribute)</a>
+</li>
   </ul></td>
   <td style="width: 33%; vertical-align: top;"><ul style="margin-left:0;list-style-type:none">
       <li><a href="_autosummary/culpa.picire_backend.html#culpa.picire_backend.lazy_picire_shrink">lazy_picire_shrink() (in module culpa.picire_backend)</a>
@@ -527,6 +559,8 @@
       <li><a href="_autosummary/culpa.plan.html#culpa.plan.MAX_COPIES">MAX_COPIES (in module culpa.plan)</a>
 </li>
       <li><a href="_autosummary/culpa.search.html#culpa.search.SearchState.maximality_proven">maximality_proven (culpa.search.SearchState attribute)</a>
+</li>
+      <li><a href="_autosummary/culpa.confidence.html#culpa.confidence.FlakeRate.mean">mean (culpa.confidence.FlakeRate property)</a>
 </li>
       <li><a href="_autosummary/culpa.sim.html#culpa.sim.measure">measure() (in module culpa.sim)</a>
 </li>
@@ -547,6 +581,8 @@
         <li><a href="_autosummary/culpa.batching.html#module-culpa.batching">culpa.batching</a>
 </li>
         <li><a href="_autosummary/culpa.clusters.html#module-culpa.clusters">culpa.clusters</a>
+</li>
+        <li><a href="_autosummary/culpa.confidence.html#module-culpa.confidence">culpa.confidence</a>
 </li>
         <li><a href="_autosummary/culpa.cost.html#module-culpa.cost">culpa.cost</a>
 </li>
@@ -668,19 +704,25 @@
 </li>
       <li><a href="_autosummary/culpa.evidence.html#culpa.evidence.Evidence.recording_many">recording_many() (culpa.evidence.Evidence method)</a>
 </li>
-  </ul></td>
-  <td style="width: 33%; vertical-align: top;"><ul style="margin-left:0;list-style-type:none">
       <li><a href="_autosummary/culpa.split.html#culpa.split.Split.refuted">refuted (culpa.split.Split attribute)</a>
 </li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul style="margin-left:0;list-style-type:none">
       <li><a href="_autosummary/culpa.plan.html#culpa.plan.Schedule.rounds">rounds (culpa.plan.Schedule attribute)</a>
 
       <ul style="list-style-type:none">
         <li><a href="_autosummary/culpa.split.html#culpa.split.Split.rounds">(culpa.split.Split attribute)</a>
 </li>
       </ul></li>
-      <li><a href="_autosummary/culpa.plan.html#culpa.plan.Schedule.runs">runs (culpa.plan.Schedule attribute)</a>
+      <li><a href="_autosummary/culpa.confidence.html#culpa.confidence.Confirmed.runs">runs (culpa.confidence.Confirmed attribute)</a>
+
+      <ul style="list-style-type:none">
+        <li><a href="_autosummary/culpa.plan.html#culpa.plan.Schedule.runs">(culpa.plan.Schedule attribute)</a>
 </li>
+      </ul></li>
       <li><a href="_autosummary/culpa.cost.html#culpa.cost.MeasuredCost.runs">runs() (culpa.cost.MeasuredCost method)</a>
+</li>
+      <li><a href="_autosummary/culpa.base.html#culpa.base.runs_of">runs_of() (in module culpa.base)</a>
 </li>
   </ul></td>
   </tr>
@@ -698,6 +740,8 @@
       <li><a href="_autosummary/culpa.search.html#culpa.search.SearchState">SearchState (class in culpa.search)</a>
 </li>
       <li><a href="_autosummary/culpa.cost.html#culpa.cost.Seconds">Seconds (in module culpa.cost)</a>
+</li>
+      <li><a href="_autosummary/culpa.confidence.html#culpa.confidence.FlakeRate.seen">seen() (culpa.confidence.FlakeRate method)</a>
 </li>
       <li><a href="_autosummary/culpa.cost.html#culpa.cost.set_cost">set_cost() (in module culpa.cost)</a>
 </li>
@@ -783,6 +827,8 @@
   <td style="width: 33%; vertical-align: top;"><ul style="margin-left:0;list-style-type:none">
       <li><a href="_autosummary/culpa.cost.html#culpa.cost.UNMEASURED_TIER_SECONDS">UNMEASURED_TIER_SECONDS (in module culpa.cost)</a>
 </li>
+      <li><a href="_autosummary/culpa.confidence.html#culpa.confidence.until_sure">until_sure() (in module culpa.confidence)</a>
+</li>
   </ul></td>
   </tr>
       </table>
@@ -844,7 +890,7 @@
 </footer>
     </div>
     
-    <script src="_static/documentation_options.js?v=53b53b71"></script>
+    <script src="_static/documentation_options.js?v=f7cdbf68"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/clipboard.min.js?v=a7894cd8"></script>

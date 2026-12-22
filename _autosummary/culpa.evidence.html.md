@@ -36,11 +36,11 @@ good), so a failing set inside a passing one is a flake and says nothing.
 
 ### Classes
 
-| [`Evidence`](#culpa.evidence.Evidence)([passed, failed])                  | The sets seen passing and failing, whoever ran them.             |
+| [`Evidence`](#culpa.evidence.Evidence)([passed, failed, confidence])      | The sets seen passing and failing, whoever ran them.             |
 |----------------------------------------------------------------------------------------------|------------------------------------------------------------------|
 | [`Verdicts`](#culpa.evidence.Verdicts)(kept, dropped, cleared, undecided) | The items, each in exactly one group (see the module docstring). |
 
-### *class* culpa.evidence.Evidence(passed=set(), failed=set())
+### *class* culpa.evidence.Evidence(passed=set(), failed=set(), confidence=dict())
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -59,9 +59,29 @@ The minimal ones of `conflicts`, without those that passed when run again.
 * **Return type:**
   [`List`](https://docs.python.org/3/library/typing.html#typing.List)[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]
 
-#### recording(evaluate)
+#### confidence *: [Dict](https://docs.python.org/3/library/typing.html#typing.Dict)[[frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset), [float](https://docs.python.org/3/builtins/functions.html#float)]*
+
+How sure `confirm` was that a set really fails, when it said so.
+
+#### confidence_in(failure)
+
+How sure `confirm` was of `failure`; `None` for one that also passed.
+
+```pycon
+>>> a, b = frozenset('a'), frozenset('b')
+>>> evidence = Evidence(passed={a}, confidence={a: 0.99, b: 0.99})
+>>> evidence.confidence_in(a), evidence.confidence_in(b)
+(None, 0.99)
+```
+
+* **Return type:**
+  [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`float`](https://docs.python.org/3/builtins/functions.html#float)]
+
+#### recording(evaluate, `*`, confirming=False)
 
 `evaluate`, with every answer it gives remembered here.
+
+`confirming`: it is the oracle that runs suspects again, so how sure it is counts.
 
 * **Return type:**
   [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)], [`OutcomeLike`](culpa.base.html.md#culpa.base.OutcomeLike)]

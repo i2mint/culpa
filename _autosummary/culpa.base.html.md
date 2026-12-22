@@ -16,7 +16,9 @@ is one):
 - `note`: why an `ERROR` happened;
 - `suspects`: the items the failure itself implicates (a stack trace naming a
   module, a merge conflict naming a change), searched first;
-- `duration`: seconds the run took, read by [`culpa.cost`](culpa.cost.html.md#module-culpa.cost).
+- `duration`: seconds the run took, read by [`culpa.cost`](culpa.cost.html.md#module-culpa.cost);
+- `runs`: how many real runs it stands for, a whole number (1 when it does not say);
+- `confidence`: from a `confirm=` oracle, the probability that a FAIL is real.
 
 ### Module Attributes
 
@@ -27,10 +29,13 @@ is one):
 
 ### Functions
 
-| [`as_oracle`](#culpa.base.as_oracle)(predicate)   | Turn a plain `set -> bool` (True means good) into an oracle.   |
-|-------------------------------------------------------------------------|----------------------------------------------------------------|
-| [`item_set`](#culpa.base.item_set)(items)        | Normalize any iterable of items into a `frozenset`.            |
-| [`set_key`](#culpa.base.set_key)(items)         | A stable, hashable, JSON-friendly key for a set.               |
+| [`accepting_bools`](#culpa.base.accepting_bools)(evaluate)   | `evaluate`, with a plain `True`/`False` answer read as PASS/FAIL.                |
+|------------------------------------------------------------------------------|----------------------------------------------------------------------------------|
+| [`as_oracle`](#culpa.base.as_oracle)(predicate)        | Turn a plain `set -> bool` (True means good) into an oracle.                     |
+| [`confidence_of`](#culpa.base.confidence_of)(outcome)      | The probability that a failure is real, when `outcome` gives one: `confidence`.  |
+| [`item_set`](#culpa.base.item_set)(items)             | Normalize any iterable of items into a `frozenset`.                              |
+| [`runs_of`](#culpa.base.runs_of)(outcome)            | How many real runs `outcome` cost: none from a log, and one unless it says more. |
+| [`set_key`](#culpa.base.set_key)(items)              | A stable, hashable, JSON-friendly key for a set.                                 |
 
 ### Classes
 
@@ -99,6 +104,18 @@ Bases: [`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Enum`](h
 
 Outcome of evaluating a set.
 
+### culpa.base.accepting_bools(evaluate)
+
+`evaluate`, with a plain `True`/`False` answer read as PASS/FAIL.
+
+```pycon
+>>> accepting_bools(lambda s: False)(frozenset('a')).verdict
+<Verdict.FAIL: 'fail'>
+```
+
+* **Return type:**
+  [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)], [`OutcomeLike`](#culpa.base.OutcomeLike)]
+
 ### culpa.base.as_oracle(predicate)
 
 Turn a plain `set -> bool` (True means good) into an oracle.
@@ -112,6 +129,18 @@ Turn a plain `set -> bool` (True means good) into an oracle.
 * **Return type:**
   [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)], [`OutcomeLike`](#culpa.base.OutcomeLike)]
 
+### culpa.base.confidence_of(outcome)
+
+The probability that a failure is real, when `outcome` gives one: `confidence`.
+
+```pycon
+>>> confidence_of(Outcome('a', Verdict.FAIL)) is None
+True
+```
+
+* **Return type:**
+  [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`float`](https://docs.python.org/3/builtins/functions.html#float)]
+
 ### culpa.base.item_set(items)
 
 Normalize any iterable of items into a `frozenset`.
@@ -123,6 +152,21 @@ True
 
 * **Return type:**
   [`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)
+
+### culpa.base.runs_of(outcome)
+
+How many real runs `outcome` cost: none from a log, and one unless it says more.
+
+An oracle that runs a set several times says so with a `runs` attribute, a whole
+number; anything else by that name is the caller’s own, and is not read.
+
+```pycon
+>>> runs_of(Outcome('a', Verdict.PASS)), runs_of(Outcome('a', Verdict.PASS, cached=True))
+(1, 0)
+```
+
+* **Return type:**
+  [`int`](https://docs.python.org/3/builtins/functions.html#int)
 
 ### culpa.base.set_key(items)
 

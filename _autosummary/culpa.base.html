@@ -87,6 +87,7 @@
 <li class="toctree-l3 current"><a class="current reference internal" href="#">culpa.base</a></li>
 <li class="toctree-l3"><a class="reference internal" href="culpa.batching.html">culpa.batching</a></li>
 <li class="toctree-l3"><a class="reference internal" href="culpa.clusters.html">culpa.clusters</a></li>
+<li class="toctree-l3"><a class="reference internal" href="culpa.confidence.html">culpa.confidence</a></li>
 <li class="toctree-l3"><a class="reference internal" href="culpa.cost.html">culpa.cost</a></li>
 <li class="toctree-l3"><a class="reference internal" href="culpa.evidence.html">culpa.evidence</a></li>
 <li class="toctree-l3"><a class="reference internal" href="culpa.localize.html">culpa.localize</a></li>
@@ -143,7 +144,9 @@ is one):</p>
 <li><p><code class="docutils literal notranslate"><span class="pre">note</span></code>: why an <code class="docutils literal notranslate"><span class="pre">ERROR</span></code> happened;</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">suspects</span></code>: the items the failure itself implicates (a stack trace naming a
 module, a merge conflict naming a change), searched first;</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">duration</span></code>: seconds the run took, read by <a class="reference internal" href="culpa.cost.html#module-culpa.cost" title="culpa.cost"><code class="xref py py-mod docutils literal notranslate"><span class="pre">culpa.cost</span></code></a>.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">duration</span></code>: seconds the run took, read by <a class="reference internal" href="culpa.cost.html#module-culpa.cost" title="culpa.cost"><code class="xref py py-mod docutils literal notranslate"><span class="pre">culpa.cost</span></code></a>;</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">runs</span></code>: how many real runs it stands for, a whole number (1 when it does not say);</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">confidence</span></code>: from a <code class="docutils literal notranslate"><span class="pre">confirm=</span></code> oracle, the probability that a FAIL is real.</p></li>
 </ul>
 <p class="rubric">Module Attributes</p>
 <table class="autosummary longtable docutils align-default">
@@ -162,13 +165,22 @@ module, a merge conflict naming a change), searched first;</p></li>
 <p class="rubric">Functions</p>
 <table class="autosummary longtable docutils align-default">
 <tbody>
-<tr class="row-odd"><td><p><a class="reference internal" href="#culpa.base.as_oracle" title="culpa.base.as_oracle"><code class="xref py py-obj docutils literal notranslate"><span class="pre">as_oracle</span></code></a>(predicate)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#culpa.base.accepting_bools" title="culpa.base.accepting_bools"><code class="xref py py-obj docutils literal notranslate"><span class="pre">accepting_bools</span></code></a>(evaluate)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">evaluate</span></code>, with a plain <code class="docutils literal notranslate"><span class="pre">True</span></code>/<code class="docutils literal notranslate"><span class="pre">False</span></code> answer read as PASS/FAIL.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#culpa.base.as_oracle" title="culpa.base.as_oracle"><code class="xref py py-obj docutils literal notranslate"><span class="pre">as_oracle</span></code></a>(predicate)</p></td>
 <td><p>Turn a plain <code class="docutils literal notranslate"><span class="pre">set</span> <span class="pre">-&gt;</span> <span class="pre">bool</span></code> (True means good) into an oracle.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#culpa.base.confidence_of" title="culpa.base.confidence_of"><code class="xref py py-obj docutils literal notranslate"><span class="pre">confidence_of</span></code></a>(outcome)</p></td>
+<td><p>The probability that a failure is real, when <code class="docutils literal notranslate"><span class="pre">outcome</span></code> gives one: <code class="docutils literal notranslate"><span class="pre">confidence</span></code>.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#culpa.base.item_set" title="culpa.base.item_set"><code class="xref py py-obj docutils literal notranslate"><span class="pre">item_set</span></code></a>(items)</p></td>
 <td><p>Normalize any iterable of items into a <code class="docutils literal notranslate"><span class="pre">frozenset</span></code>.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#culpa.base.set_key" title="culpa.base.set_key"><code class="xref py py-obj docutils literal notranslate"><span class="pre">set_key</span></code></a>(items)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#culpa.base.runs_of" title="culpa.base.runs_of"><code class="xref py py-obj docutils literal notranslate"><span class="pre">runs_of</span></code></a>(outcome)</p></td>
+<td><p>How many real runs <code class="docutils literal notranslate"><span class="pre">outcome</span></code> cost: none from a log, and one unless it says more.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#culpa.base.set_key" title="culpa.base.set_key"><code class="xref py py-obj docutils literal notranslate"><span class="pre">set_key</span></code></a>(items)</p></td>
 <td><p>A stable, hashable, JSON-friendly key for a set.</p></td>
 </tr>
 </tbody>
@@ -258,6 +270,20 @@ module, a merge conflict naming a change), searched first;</p></li>
 <p>Outcome of evaluating a set.</p>
 </dd></dl>
 <dl class="py function">
+<dt class="sig sig-object py" id="culpa.base.accepting_bools">
+<span class="sig-prename descclassname"><span class="pre">culpa.base.</span></span><span class="sig-name descname"><span class="pre">accepting_bools</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">evaluate</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/culpa/base.html#accepting_bools"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#culpa.base.accepting_bools" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#culpa.base.accepting_bools'">¶</a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">evaluate</span></code>, with a plain <code class="docutils literal notranslate"><span class="pre">True</span></code>/<code class="docutils literal notranslate"><span class="pre">False</span></code> answer read as PASS/FAIL.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><code><span id="line-1"><span class="gp">&gt;&gt;&gt; </span><span class="n">accepting_bools</span><span class="p">(</span><span class="k">lambda</span> <span class="n">s</span><span class="p">:</span> <span class="kc">False</span><span class="p">)(</span><span class="nb">frozenset</span><span class="p">(</span><span class="s1">'a'</span><span class="p">))</span><span class="o">.</span><span class="n">verdict</span>
+</span><span id="line-2"><span class="go">&lt;Verdict.FAIL: 'fail'&gt;</span>
+</span></code></pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Callable" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Callable</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a>[[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#frozenset" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">frozenset</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a>], <a class="reference internal" href="#culpa.base.OutcomeLike" title="culpa.base.OutcomeLike"><code class="xref py py-class docutils literal notranslate"><span class="pre">OutcomeLike</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+<dl class="py function">
 <dt class="sig sig-object py" id="culpa.base.as_oracle">
 <span class="sig-prename descclassname"><span class="pre">culpa.base.</span></span><span class="sig-name descname"><span class="pre">as_oracle</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">predicate</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/culpa/base.html#as_oracle"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#culpa.base.as_oracle" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#culpa.base.as_oracle'">¶</a></dt>
 <dd><p>Turn a plain <code class="docutils literal notranslate"><span class="pre">set</span> <span class="pre">-&gt;</span> <span class="pre">bool</span></code> (True means good) into an oracle.</p>
@@ -273,6 +299,20 @@ module, a merge conflict naming a change), searched first;</p></li>
 </dl>
 </dd></dl>
 <dl class="py function">
+<dt class="sig sig-object py" id="culpa.base.confidence_of">
+<span class="sig-prename descclassname"><span class="pre">culpa.base.</span></span><span class="sig-name descname"><span class="pre">confidence_of</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">outcome</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/culpa/base.html#confidence_of"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#culpa.base.confidence_of" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#culpa.base.confidence_of'">¶</a></dt>
+<dd><p>The probability that a failure is real, when <code class="docutils literal notranslate"><span class="pre">outcome</span></code> gives one: <code class="docutils literal notranslate"><span class="pre">confidence</span></code>.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><code><span id="line-1"><span class="gp">&gt;&gt;&gt; </span><span class="n">confidence_of</span><span class="p">(</span><span class="n">Outcome</span><span class="p">(</span><span class="s1">'a'</span><span class="p">,</span> <span class="n">Verdict</span><span class="o">.</span><span class="n">FAIL</span><span class="p">))</span> <span class="ow">is</span> <span class="kc">None</span>
+</span><span id="line-2"><span class="go">True</span>
+</span></code></pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Optional" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Optional</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a>[<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">float</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+<dl class="py function">
 <dt class="sig sig-object py" id="culpa.base.item_set">
 <span class="sig-prename descclassname"><span class="pre">culpa.base.</span></span><span class="sig-name descname"><span class="pre">item_set</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">items</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/culpa/base.html#item_set"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#culpa.base.item_set" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#culpa.base.item_set'">¶</a></dt>
 <dd><p>Normalize any iterable of items into a <code class="docutils literal notranslate"><span class="pre">frozenset</span></code>.</p>
@@ -283,6 +323,22 @@ module, a merge conflict naming a change), searched first;</p></li>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#frozenset" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">frozenset</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+<dl class="py function">
+<dt class="sig sig-object py" id="culpa.base.runs_of">
+<span class="sig-prename descclassname"><span class="pre">culpa.base.</span></span><span class="sig-name descname"><span class="pre">runs_of</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">outcome</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/culpa/base.html#runs_of"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#culpa.base.runs_of" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#culpa.base.runs_of'">¶</a></dt>
+<dd><p>How many real runs <code class="docutils literal notranslate"><span class="pre">outcome</span></code> cost: none from a log, and one unless it says more.</p>
+<p>An oracle that runs a set several times says so with a <code class="docutils literal notranslate"><span class="pre">runs</span></code> attribute, a whole
+number; anything else by that name is the caller’s own, and is not read.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><code><span id="line-1"><span class="gp">&gt;&gt;&gt; </span><span class="n">runs_of</span><span class="p">(</span><span class="n">Outcome</span><span class="p">(</span><span class="s1">'a'</span><span class="p">,</span> <span class="n">Verdict</span><span class="o">.</span><span class="n">PASS</span><span class="p">)),</span> <span class="n">runs_of</span><span class="p">(</span><span class="n">Outcome</span><span class="p">(</span><span class="s1">'a'</span><span class="p">,</span> <span class="n">Verdict</span><span class="o">.</span><span class="n">PASS</span><span class="p">,</span> <span class="n">cached</span><span class="o">=</span><span class="kc">True</span><span class="p">))</span>
+</span><span id="line-2"><span class="go">(1, 0)</span>
+</span></code></pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">int</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a></span></p>
 </dd>
 </dl>
 </dd></dl>
@@ -319,8 +375,11 @@ module, a merge conflict naming a change), searched first;</p></li>
 </li>
 <li><a :data-current="activeSection === '#culpa.base.OutcomeLike'" class="reference internal" href="#culpa.base.OutcomeLike"><code class="docutils literal notranslate"><span class="pre">OutcomeLike</span></code></a></li>
 <li><a :data-current="activeSection === '#culpa.base.Verdict'" class="reference internal" href="#culpa.base.Verdict"><code class="docutils literal notranslate"><span class="pre">Verdict</span></code></a></li>
+<li><a :data-current="activeSection === '#culpa.base.accepting_bools'" class="reference internal" href="#culpa.base.accepting_bools"><code class="docutils literal notranslate"><span class="pre">accepting_bools()</span></code></a></li>
 <li><a :data-current="activeSection === '#culpa.base.as_oracle'" class="reference internal" href="#culpa.base.as_oracle"><code class="docutils literal notranslate"><span class="pre">as_oracle()</span></code></a></li>
+<li><a :data-current="activeSection === '#culpa.base.confidence_of'" class="reference internal" href="#culpa.base.confidence_of"><code class="docutils literal notranslate"><span class="pre">confidence_of()</span></code></a></li>
 <li><a :data-current="activeSection === '#culpa.base.item_set'" class="reference internal" href="#culpa.base.item_set"><code class="docutils literal notranslate"><span class="pre">item_set()</span></code></a></li>
+<li><a :data-current="activeSection === '#culpa.base.runs_of'" class="reference internal" href="#culpa.base.runs_of"><code class="docutils literal notranslate"><span class="pre">runs_of()</span></code></a></li>
 <li><a :data-current="activeSection === '#culpa.base.set_key'" class="reference internal" href="#culpa.base.set_key"><code class="docutils literal notranslate"><span class="pre">set_key()</span></code></a></li>
 </ul>
 </div>
@@ -335,7 +394,7 @@ module, a merge conflict naming a change), searched first;</p></li>
 </div>
 </footer>
 </div>
-<script src="../_static/documentation_options.js?v=53b53b71"></script>
+<script src="../_static/documentation_options.js?v=f7cdbf68"></script>
 <script src="../_static/doctools.js?v=fd6eb6e6"></script>
 <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
