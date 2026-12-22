@@ -181,10 +181,13 @@ is here. The dependency map is always <code class="docutils literal notranslate"
 <tr class="row-even"><td><p><a class="reference internal" href="#culpa.prereq.largest_closed_subset" title="culpa.prereq.largest_closed_subset"><code class="xref py py-obj docutils literal notranslate"><span class="pre">largest_closed_subset</span></code></a>(subset, parents)</p></td>
 <td><p>Drop members whose ancestors are missing — the set you can actually merge.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#culpa.prereq.stack_roots" title="culpa.prereq.stack_roots"><code class="xref py py-obj docutils literal notranslate"><span class="pre">stack_roots</span></code></a>(parents, changes)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#culpa.prereq.prerequisites_first" title="culpa.prereq.prerequisites_first"><code class="xref py py-obj docutils literal notranslate"><span class="pre">prerequisites_first</span></code></a>(items, parents)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">items</span></code> in their order, except that each comes after the ones it is stacked on.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#culpa.prereq.stack_roots" title="culpa.prereq.stack_roots"><code class="xref py py-obj docutils literal notranslate"><span class="pre">stack_roots</span></code></a>(parents, changes)</p></td>
 <td><p>Group changes into stacks (connected components of the parent relation).</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#culpa.prereq.tips" title="culpa.prereq.tips"><code class="xref py py-obj docutils literal notranslate"><span class="pre">tips</span></code></a>(subset, parents)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#culpa.prereq.tips" title="culpa.prereq.tips"><code class="xref py py-obj docutils literal notranslate"><span class="pre">tips</span></code></a>(subset, parents)</p></td>
 <td><p>The members of <code class="docutils literal notranslate"><span class="pre">subset</span></code> that nothing else in <code class="docutils literal notranslate"><span class="pre">subset</span></code> is stacked on.</p></td>
 </tr>
 </tbody>
@@ -318,6 +321,21 @@ too, and no amount of wanting them back changes that.</p>
 </dl>
 </dd></dl>
 <dl class="py function">
+<dt class="sig sig-object py" id="culpa.prereq.prerequisites_first">
+<span class="sig-prename descclassname"><span class="pre">culpa.prereq.</span></span><span class="sig-name descname"><span class="pre">prerequisites_first</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">items</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">parents</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/culpa/prereq.html#prerequisites_first"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#culpa.prereq.prerequisites_first" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#culpa.prereq.prerequisites_first'">¶</a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">items</span></code> in their order, except that each comes after the ones it is stacked on.</p>
+<p>So every prefix is closed under the parent relation, seen within <code class="docutils literal notranslate"><span class="pre">items</span></code>.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><code><span id="line-1"><span class="gp">&gt;&gt;&gt; </span><span class="n">prerequisites_first</span><span class="p">(</span><span class="s1">'dcab'</span><span class="p">,</span> <span class="p">{</span><span class="s1">'c'</span><span class="p">:</span> <span class="s1">'b'</span><span class="p">,</span> <span class="s1">'b'</span><span class="p">:</span> <span class="s1">'a'</span><span class="p">})</span>
+</span><span id="line-2"><span class="go">['d', 'a', 'b', 'c']</span>
+</span></code></pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.List" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">List</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a>[<a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Hashable" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Hashable</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+<dl class="py function">
 <dt class="sig sig-object py" id="culpa.prereq.stack_roots">
 <span class="sig-prename descclassname"><span class="pre">culpa.prereq.</span></span><span class="sig-name descname"><span class="pre">stack_roots</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">parents</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">changes</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/culpa/prereq.html#stack_roots"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#culpa.prereq.stack_roots" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#culpa.prereq.stack_roots'">¶</a></dt>
 <dd><p>Group changes into stacks (connected components of the parent relation).</p>
@@ -361,6 +379,7 @@ too, and no amount of wanting them back changes that.</p>
 <li><a :data-current="activeSection === '#culpa.prereq.descendants'" class="reference internal" href="#culpa.prereq.descendants"><code class="docutils literal notranslate"><span class="pre">descendants()</span></code></a></li>
 <li><a :data-current="activeSection === '#culpa.prereq.edges_within'" class="reference internal" href="#culpa.prereq.edges_within"><code class="docutils literal notranslate"><span class="pre">edges_within()</span></code></a></li>
 <li><a :data-current="activeSection === '#culpa.prereq.largest_closed_subset'" class="reference internal" href="#culpa.prereq.largest_closed_subset"><code class="docutils literal notranslate"><span class="pre">largest_closed_subset()</span></code></a></li>
+<li><a :data-current="activeSection === '#culpa.prereq.prerequisites_first'" class="reference internal" href="#culpa.prereq.prerequisites_first"><code class="docutils literal notranslate"><span class="pre">prerequisites_first()</span></code></a></li>
 <li><a :data-current="activeSection === '#culpa.prereq.stack_roots'" class="reference internal" href="#culpa.prereq.stack_roots"><code class="docutils literal notranslate"><span class="pre">stack_roots()</span></code></a></li>
 <li><a :data-current="activeSection === '#culpa.prereq.tips'" class="reference internal" href="#culpa.prereq.tips"><code class="docutils literal notranslate"><span class="pre">tips()</span></code></a></li>
 </ul>
@@ -376,7 +395,7 @@ too, and no amount of wanting them back changes that.</p>
 </div>
 </footer>
 </div>
-<script src="../_static/documentation_options.js?v=282f96c0"></script>
+<script src="../_static/documentation_options.js?v=1fd71caa"></script>
 <script src="../_static/doctools.js?v=fd6eb6e6"></script>
 <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

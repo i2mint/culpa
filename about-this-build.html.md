@@ -1,17 +1,17 @@
 # About this build
 
-This documentation was built on **2026-12-22 01:19 UTC** from commit 0d8956b on branch main, for **culpa 0.0.5** (from pyproject.toml).
+This documentation was built on **2026-12-22 01:52 UTC** from commit 179ee7e on branch main, for **culpa 0.0.6** (from pyproject.toml).
 
 #### WARNING
 The documentation and the package may be misaligned:
 
-- The documented version (0.0.5) is behind the latest release on PyPI (0.0.6): `pip install culpa` gives newer code than these docs describe.
+- The documented version (0.0.6) is behind the latest release on PyPI (0.0.7): `pip install culpa` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 0d8956b2b9a44f487642e844c4ae2492fd3aefb3 |
+| Commit              | 179ee7ec6323ca5e4b25ba6a3c3313dca3006cbe |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -22,9 +22,9 @@ The documentation and the package may be misaligned:
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | i2mint/culpa                                                                  |
-| Run          | 50943214798                                                                   |
+| Run          | 50948314282                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | 0d8956b2b9a44f487642e844c4ae2492fd3aefb3 (in the history of the built commit) |
+| Event commit | 179ee7ec6323ca5e4b25ba6a3c3313dca3006cbe (in the history of the built commit) |
 
 ## Tools
 
@@ -49,13 +49,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: 0.0.6, newer than the documented version (0.0.5).
+Latest release: 0.0.7, newer than the documented version (0.0.6).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/culpa && cd culpa
-git checkout 0d8956b2b9a44f487642e844c4ae2492fd3aefb3
+git checkout 179ee7ec6323ca5e4b25ba6a3c3313dca3006cbe
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

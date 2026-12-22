@@ -49,7 +49,7 @@ docstrings below still cite as the record of why each choice was made.
 
 The conflict-shrinking strategies, by the name a CLI or a config gives them.
 
-### *class* culpa.search.SearchState(conflicts=list(), maximal_good_sets=list(), evaluations=0, narrowed_evaluations=0, elapsed=0.0, exhausted=False, stopped_because='', error='', suspected_flakes=list())
+### *class* culpa.search.SearchState(conflicts=list(), maximal_good_sets=list(), evaluations=0, narrowed_evaluations=0, elapsed=0.0, exhausted=False, maximality_proven=True, stopped_because='', error='', suspected_flakes=list())
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -67,6 +67,11 @@ Add `conflict`, keeping the list free of non-minimal members.
 Set when an evaluation could not be performed at all. The results below
 are not wrong so much as unfinished, and must not be presented as an
 answer: “we could not run the experiment” is not “the experiment failed”.
+
+#### maximality_proven *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= True*
+
+False when the search stopped before it knew whether its last good set could
+still grow (possible with `depends_on` only).
 
 #### narrowed_evaluations *: [int](https://docs.python.org/3/builtins/functions.html#int)* *= 0*
 
@@ -121,7 +126,7 @@ True
 * **Return type:**
   [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]
 
-### culpa.search.find_maximal_good_sets(changes, evaluate, \*, known_conflicts=(), depends_on=None, weight=None, max_evaluations=None, max_seconds=None, max_sets=None, shrink=<function quickxplain>, suspects=None, narrow=None, confirm=None, on_event=None)
+### culpa.search.find_maximal_good_sets(changes, evaluate, \*, known_conflicts=(), depends_on=None, weight=None, max_evaluations=None, max_seconds=None, max_sets=None, shrink=<function quickxplain>, suspects=None, narrow=None, confirm=None, split=None, split_after=1, on_event=None)
 
 Enumerate maximal good subsets of `changes`, cheapest-dropped first.
 
@@ -168,6 +173,17 @@ Enumerate maximal good subsets of `changes`, cheapest-dropped first.
     searched afresh (if that passes too, it is a good set; if it fails
     again the failure was real and is shrunk with fresh runs). `None`
     (the default here) records a conflict on its first failure.
+  * **split** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[`...`](https://docs.python.org/3/builtins/constants.html#Ellipsis), [`Split`](culpa.split.html.md#culpa.split.Split)]]) – How to look for several broken changes at once:
+    [`culpa.split.split_culprits()`](culpa.split.html.md#culpa.split.split_culprits), a `partial` of it with another
+    `pool_size=`, or any function that takes the items, the oracle, and
+    `depends_on`, `suspects`, `confirm`, `max_runs`, `max_seconds` and
+    `on_event` by name, and returns a [`culpa.split.Split`](culpa.split.html.md#culpa.split.Split). The first failure after
+    `split_after` changes were found failing on their own is split, once, and
+    what is left is searched as usual. A failure that `suspects` or `narrow`
+    has a clue for is not: following the clue is cheaper. `None` (default): one
+    conflict at a time.
+  * **split_after** ([`int`](https://docs.python.org/3/builtins/functions.html#int)) – How many changes the search must have found failing on their own
+    before it splits (default 1, so one broken change costs what it did).
   * **on_event** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)], [`None`](https://docs.python.org/3/builtins/constants.html#None)]]) – `(event_name, payload)` progress callback.
 * **Return type:**
   [`SearchState`](#culpa.search.SearchState)

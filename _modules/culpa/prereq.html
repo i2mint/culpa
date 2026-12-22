@@ -277,137 +277,163 @@
 
 </span><span id="line-90">
 </span><span id="line-91">
+<div class="viewcode-block" id="prerequisites_first">
+<a class="viewcode-back" href="../../_autosummary/culpa.prereq.html#culpa.prereq.prerequisites_first">[docs]</a>
+</span><span id="line-92"><span class="k">def</span><span class="w"> </span><span class="nf">prerequisites_first</span><span class="p">(</span><span class="n">items</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">Item</span><span class="p">],</span> <span class="n">parents</span><span class="p">:</span> <span class="n">Dependencies</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">List</span><span class="p">[</span><span class="n">Item</span><span class="p">]:</span>
+</span><span id="line-93"><span class="w">    </span><span class="sd">"""``items`` in their order, except that each comes after the ones it is stacked on.</span>
+</span><span id="line-94">
+</span><span id="line-95"><span class="sd">    So every prefix is closed under the parent relation, seen within ``items``.</span>
+</span><span id="line-96">
+</span><span id="line-97"><span class="sd">    &gt;&gt;&gt; prerequisites_first('dcab', {'c': 'b', 'b': 'a'})</span>
+</span><span id="line-98"><span class="sd">    ['d', 'a', 'b', 'c']</span>
+</span><span id="line-99"><span class="sd">    """</span>
+</span><span id="line-100">    <span class="n">items</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">items</span><span class="p">)</span>
+</span><span id="line-101">    <span class="k">if</span> <span class="ow">not</span> <span class="n">parents</span><span class="p">:</span>
+</span><span id="line-102">        <span class="k">return</span> <span class="n">items</span>
+</span><span id="line-103">    <span class="n">here</span><span class="p">,</span> <span class="n">placed</span><span class="p">,</span> <span class="n">out</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span><span class="n">items</span><span class="p">),</span> <span class="nb">set</span><span class="p">(),</span> <span class="p">[]</span>
+</span><span id="line-104">    <span class="k">for</span> <span class="n">item</span> <span class="ow">in</span> <span class="n">items</span><span class="p">:</span>
+</span><span id="line-105">        <span class="n">chain</span><span class="p">:</span> <span class="n">List</span><span class="p">[</span><span class="n">Item</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+</span><span id="line-106">        <span class="n">current</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Item</span><span class="p">]</span> <span class="o">=</span> <span class="n">item</span>
+</span><span id="line-107">        <span class="k">while</span> <span class="n">current</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">current</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">placed</span><span class="p">:</span>
+</span><span id="line-108">            <span class="n">placed</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">current</span><span class="p">)</span>
+</span><span id="line-109">            <span class="n">chain</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">current</span><span class="p">)</span>
+</span><span id="line-110">            <span class="n">current</span> <span class="o">=</span> <span class="n">parents</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">current</span><span class="p">)</span>
+</span><span id="line-111">        <span class="n">out</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span><span class="n">i</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">reversed</span><span class="p">(</span><span class="n">chain</span><span class="p">)</span> <span class="k">if</span> <span class="n">i</span> <span class="ow">in</span> <span class="n">here</span><span class="p">)</span>
+</span><span id="line-112">    <span class="k">return</span> <span class="n">out</span></div>
+
+</span><span id="line-113">
+</span><span id="line-114">
 <div class="viewcode-block" id="largest_closed_subset">
 <a class="viewcode-back" href="../../_autosummary/culpa.prereq.html#culpa.prereq.largest_closed_subset">[docs]</a>
-</span><span id="line-92"><span class="k">def</span><span class="w"> </span><span class="nf">largest_closed_subset</span><span class="p">(</span><span class="n">subset</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">Item</span><span class="p">],</span> <span class="n">parents</span><span class="p">:</span> <span class="n">Dependencies</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ItemSet</span><span class="p">:</span>
-</span><span id="line-93"><span class="w">    </span><span class="sd">"""Drop members whose ancestors are missing — the set you can actually merge.</span>
-</span><span id="line-94">
-</span><span id="line-95"><span class="sd">    This is the *other* way to make a set valid, and it is the one the solver</span>
-</span><span id="line-96"><span class="sd">    needs: when the search decides to drop a parent, the descendants have to go</span>
-</span><span id="line-97"><span class="sd">    too, and no amount of wanting them back changes that.</span>
-</span><span id="line-98">
-</span><span id="line-99"><span class="sd">    &gt;&gt;&gt; set_key(largest_closed_subset({'b', 'c'}, {'c': 'b', 'b': 'a'}))</span>
-</span><span id="line-100"><span class="sd">    ()</span>
-</span><span id="line-101"><span class="sd">    &gt;&gt;&gt; set_key(largest_closed_subset({'a', 'b', 'd'}, {'c': 'b', 'b': 'a'}))</span>
-</span><span id="line-102"><span class="sd">    ('a', 'b', 'd')</span>
-</span><span id="line-103"><span class="sd">    """</span>
-</span><span id="line-104">    <span class="n">subset</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="n">subset</span><span class="p">)</span>
-</span><span id="line-105">    <span class="n">changed</span> <span class="o">=</span> <span class="kc">True</span>
-</span><span id="line-106">    <span class="k">while</span> <span class="n">changed</span><span class="p">:</span>
-</span><span id="line-107">        <span class="n">changed</span> <span class="o">=</span> <span class="kc">False</span>
-</span><span id="line-108">        <span class="k">for</span> <span class="n">member</span> <span class="ow">in</span> <span class="nb">list</span><span class="p">(</span><span class="n">subset</span><span class="p">):</span>
-</span><span id="line-109">            <span class="n">parent</span> <span class="o">=</span> <span class="n">parents</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">member</span><span class="p">)</span>
-</span><span id="line-110">            <span class="k">if</span> <span class="n">parent</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">parent</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">subset</span><span class="p">:</span>
-</span><span id="line-111">                <span class="n">subset</span><span class="o">.</span><span class="n">discard</span><span class="p">(</span><span class="n">member</span><span class="p">)</span>
-</span><span id="line-112">                <span class="n">changed</span> <span class="o">=</span> <span class="kc">True</span>
-</span><span id="line-113">    <span class="k">return</span> <span class="nb">frozenset</span><span class="p">(</span><span class="n">subset</span><span class="p">)</span></div>
+</span><span id="line-115"><span class="k">def</span><span class="w"> </span><span class="nf">largest_closed_subset</span><span class="p">(</span><span class="n">subset</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">Item</span><span class="p">],</span> <span class="n">parents</span><span class="p">:</span> <span class="n">Dependencies</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ItemSet</span><span class="p">:</span>
+</span><span id="line-116"><span class="w">    </span><span class="sd">"""Drop members whose ancestors are missing — the set you can actually merge.</span>
+</span><span id="line-117">
+</span><span id="line-118"><span class="sd">    This is the *other* way to make a set valid, and it is the one the solver</span>
+</span><span id="line-119"><span class="sd">    needs: when the search decides to drop a parent, the descendants have to go</span>
+</span><span id="line-120"><span class="sd">    too, and no amount of wanting them back changes that.</span>
+</span><span id="line-121">
+</span><span id="line-122"><span class="sd">    &gt;&gt;&gt; set_key(largest_closed_subset({'b', 'c'}, {'c': 'b', 'b': 'a'}))</span>
+</span><span id="line-123"><span class="sd">    ()</span>
+</span><span id="line-124"><span class="sd">    &gt;&gt;&gt; set_key(largest_closed_subset({'a', 'b', 'd'}, {'c': 'b', 'b': 'a'}))</span>
+</span><span id="line-125"><span class="sd">    ('a', 'b', 'd')</span>
+</span><span id="line-126"><span class="sd">    """</span>
+</span><span id="line-127">    <span class="n">subset</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="n">subset</span><span class="p">)</span>
+</span><span id="line-128">    <span class="n">changed</span> <span class="o">=</span> <span class="kc">True</span>
+</span><span id="line-129">    <span class="k">while</span> <span class="n">changed</span><span class="p">:</span>
+</span><span id="line-130">        <span class="n">changed</span> <span class="o">=</span> <span class="kc">False</span>
+</span><span id="line-131">        <span class="k">for</span> <span class="n">member</span> <span class="ow">in</span> <span class="nb">list</span><span class="p">(</span><span class="n">subset</span><span class="p">):</span>
+</span><span id="line-132">            <span class="n">parent</span> <span class="o">=</span> <span class="n">parents</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">member</span><span class="p">)</span>
+</span><span id="line-133">            <span class="k">if</span> <span class="n">parent</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">parent</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">subset</span><span class="p">:</span>
+</span><span id="line-134">                <span class="n">subset</span><span class="o">.</span><span class="n">discard</span><span class="p">(</span><span class="n">member</span><span class="p">)</span>
+</span><span id="line-135">                <span class="n">changed</span> <span class="o">=</span> <span class="kc">True</span>
+</span><span id="line-136">    <span class="k">return</span> <span class="nb">frozenset</span><span class="p">(</span><span class="n">subset</span><span class="p">)</span></div>
 
-</span><span id="line-114">
-</span><span id="line-115">
+</span><span id="line-137">
+</span><span id="line-138">
 <div class="viewcode-block" id="close_up">
 <a class="viewcode-back" href="../../_autosummary/culpa.prereq.html#culpa.prereq.close_up">[docs]</a>
-</span><span id="line-116"><span class="k">def</span><span class="w"> </span><span class="nf">close_up</span><span class="p">(</span><span class="n">subset</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">Item</span><span class="p">],</span> <span class="n">parents</span><span class="p">:</span> <span class="n">Dependencies</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ItemSet</span><span class="p">:</span>
-</span><span id="line-117"><span class="w">    </span><span class="sd">"""Add every descendant — what dropping these changes actually costs.</span>
-</span><span id="line-118">
-</span><span id="line-119"><span class="sd">    &gt;&gt;&gt; set_key(close_up({'a'}, {'c': 'b', 'b': 'a'}))</span>
-</span><span id="line-120"><span class="sd">    ('a', 'b', 'c')</span>
-</span><span id="line-121"><span class="sd">    """</span>
-</span><span id="line-122">    <span class="n">subset</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span><span class="n">subset</span><span class="p">)</span>
-</span><span id="line-123">    <span class="k">return</span> <span class="n">subset</span> <span class="o">|</span> <span class="nb">frozenset</span><span class="p">(</span>
-</span><span id="line-124">        <span class="n">d</span> <span class="k">for</span> <span class="n">member</span> <span class="ow">in</span> <span class="n">subset</span> <span class="k">for</span> <span class="n">d</span> <span class="ow">in</span> <span class="n">descendants</span><span class="p">(</span><span class="n">member</span><span class="p">,</span> <span class="n">parents</span><span class="p">)</span>
-</span><span id="line-125">    <span class="p">)</span></div>
+</span><span id="line-139"><span class="k">def</span><span class="w"> </span><span class="nf">close_up</span><span class="p">(</span><span class="n">subset</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">Item</span><span class="p">],</span> <span class="n">parents</span><span class="p">:</span> <span class="n">Dependencies</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ItemSet</span><span class="p">:</span>
+</span><span id="line-140"><span class="w">    </span><span class="sd">"""Add every descendant — what dropping these changes actually costs.</span>
+</span><span id="line-141">
+</span><span id="line-142"><span class="sd">    &gt;&gt;&gt; set_key(close_up({'a'}, {'c': 'b', 'b': 'a'}))</span>
+</span><span id="line-143"><span class="sd">    ('a', 'b', 'c')</span>
+</span><span id="line-144"><span class="sd">    """</span>
+</span><span id="line-145">    <span class="n">subset</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span><span class="n">subset</span><span class="p">)</span>
+</span><span id="line-146">    <span class="k">return</span> <span class="n">subset</span> <span class="o">|</span> <span class="nb">frozenset</span><span class="p">(</span>
+</span><span id="line-147">        <span class="n">d</span> <span class="k">for</span> <span class="n">member</span> <span class="ow">in</span> <span class="n">subset</span> <span class="k">for</span> <span class="n">d</span> <span class="ow">in</span> <span class="n">descendants</span><span class="p">(</span><span class="n">member</span><span class="p">,</span> <span class="n">parents</span><span class="p">)</span>
+</span><span id="line-148">    <span class="p">)</span></div>
 
-</span><span id="line-126">
-</span><span id="line-127">
+</span><span id="line-149">
+</span><span id="line-150">
 <div class="viewcode-block" id="tips">
 <a class="viewcode-back" href="../../_autosummary/culpa.prereq.html#culpa.prereq.tips">[docs]</a>
-</span><span id="line-128"><span class="k">def</span><span class="w"> </span><span class="nf">tips</span><span class="p">(</span><span class="n">subset</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">Item</span><span class="p">],</span> <span class="n">parents</span><span class="p">:</span> <span class="n">Dependencies</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ItemSet</span><span class="p">:</span>
-</span><span id="line-129"><span class="w">    </span><span class="sd">"""The members of ``subset`` that nothing else in ``subset`` is stacked on.</span>
-</span><span id="line-130">
-</span><span id="line-131"><span class="sd">    Merging these brings the rest along for free.</span>
-</span><span id="line-132">
-</span><span id="line-133"><span class="sd">    &gt;&gt;&gt; set_key(tips({'a', 'b', 'c'}, {'c': 'b', 'b': 'a'}))</span>
-</span><span id="line-134"><span class="sd">    ('c',)</span>
-</span><span id="line-135"><span class="sd">    &gt;&gt;&gt; set_key(tips({'a', 'b', 'd'}, {'b': 'a', 'd': 'a'}))</span>
-</span><span id="line-136"><span class="sd">    ('b', 'd')</span>
-</span><span id="line-137"><span class="sd">    """</span>
-</span><span id="line-138">    <span class="n">subset</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span><span class="n">subset</span><span class="p">)</span>
-</span><span id="line-139">    <span class="n">covered</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span>
-</span><span id="line-140">        <span class="n">parents</span><span class="p">[</span><span class="n">member</span><span class="p">]</span> <span class="k">for</span> <span class="n">member</span> <span class="ow">in</span> <span class="n">subset</span> <span class="k">if</span> <span class="n">parents</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">member</span><span class="p">)</span> <span class="ow">in</span> <span class="n">subset</span>
-</span><span id="line-141">    <span class="p">)</span>
-</span><span id="line-142">    <span class="k">return</span> <span class="n">subset</span> <span class="o">-</span> <span class="n">covered</span></div>
+</span><span id="line-151"><span class="k">def</span><span class="w"> </span><span class="nf">tips</span><span class="p">(</span><span class="n">subset</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">Item</span><span class="p">],</span> <span class="n">parents</span><span class="p">:</span> <span class="n">Dependencies</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ItemSet</span><span class="p">:</span>
+</span><span id="line-152"><span class="w">    </span><span class="sd">"""The members of ``subset`` that nothing else in ``subset`` is stacked on.</span>
+</span><span id="line-153">
+</span><span id="line-154"><span class="sd">    Merging these brings the rest along for free.</span>
+</span><span id="line-155">
+</span><span id="line-156"><span class="sd">    &gt;&gt;&gt; set_key(tips({'a', 'b', 'c'}, {'c': 'b', 'b': 'a'}))</span>
+</span><span id="line-157"><span class="sd">    ('c',)</span>
+</span><span id="line-158"><span class="sd">    &gt;&gt;&gt; set_key(tips({'a', 'b', 'd'}, {'b': 'a', 'd': 'a'}))</span>
+</span><span id="line-159"><span class="sd">    ('b', 'd')</span>
+</span><span id="line-160"><span class="sd">    """</span>
+</span><span id="line-161">    <span class="n">subset</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span><span class="n">subset</span><span class="p">)</span>
+</span><span id="line-162">    <span class="n">covered</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span>
+</span><span id="line-163">        <span class="n">parents</span><span class="p">[</span><span class="n">member</span><span class="p">]</span> <span class="k">for</span> <span class="n">member</span> <span class="ow">in</span> <span class="n">subset</span> <span class="k">if</span> <span class="n">parents</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">member</span><span class="p">)</span> <span class="ow">in</span> <span class="n">subset</span>
+</span><span id="line-164">    <span class="p">)</span>
+</span><span id="line-165">    <span class="k">return</span> <span class="n">subset</span> <span class="o">-</span> <span class="n">covered</span></div>
 
-</span><span id="line-143">
-</span><span id="line-144">
+</span><span id="line-166">
+</span><span id="line-167">
 <div class="viewcode-block" id="cone_weights">
 <a class="viewcode-back" href="../../_autosummary/culpa.prereq.html#culpa.prereq.cone_weights">[docs]</a>
-</span><span id="line-145"><span class="k">def</span><span class="w"> </span><span class="nf">cone_weights</span><span class="p">(</span>
-</span><span id="line-146">    <span class="n">weights</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="n">Item</span><span class="p">,</span> <span class="nb">float</span><span class="p">],</span> <span class="n">parents</span><span class="p">:</span> <span class="n">Dependencies</span>
-</span><span id="line-147"><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Dict</span><span class="p">[</span><span class="n">Item</span><span class="p">,</span> <span class="nb">float</span><span class="p">]:</span>
-</span><span id="line-148"><span class="w">    </span><span class="sd">"""Re-weight each change by the cost of dropping its whole descendant cone.</span>
-</span><span id="line-149">
-</span><span id="line-150"><span class="sd">    Dropping a stack's root drops the stack. The hitting set has to know that,</span>
-</span><span id="line-151"><span class="sd">    or it will pick the "cheapest" change and take eight thousand lines with it.</span>
-</span><span id="line-152">
-</span><span id="line-153"><span class="sd">    &gt;&gt;&gt; cone_weights({'a': 1.0, 'b': 2.0}, {'b': 'a'})</span>
-</span><span id="line-154"><span class="sd">    {'a': 3.0, 'b': 2.0}</span>
-</span><span id="line-155"><span class="sd">    """</span>
-</span><span id="line-156">    <span class="k">return</span> <span class="p">{</span>
-</span><span id="line-157">        <span class="n">change</span><span class="p">:</span> <span class="n">weights</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">change</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">)</span>
-</span><span id="line-158">        <span class="o">+</span> <span class="nb">sum</span><span class="p">(</span><span class="n">weights</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">d</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">)</span> <span class="k">for</span> <span class="n">d</span> <span class="ow">in</span> <span class="n">descendants</span><span class="p">(</span><span class="n">change</span><span class="p">,</span> <span class="n">parents</span><span class="p">))</span>
-</span><span id="line-159">        <span class="k">for</span> <span class="n">change</span> <span class="ow">in</span> <span class="n">weights</span>
-</span><span id="line-160">    <span class="p">}</span></div>
+</span><span id="line-168"><span class="k">def</span><span class="w"> </span><span class="nf">cone_weights</span><span class="p">(</span>
+</span><span id="line-169">    <span class="n">weights</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="n">Item</span><span class="p">,</span> <span class="nb">float</span><span class="p">],</span> <span class="n">parents</span><span class="p">:</span> <span class="n">Dependencies</span>
+</span><span id="line-170"><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Dict</span><span class="p">[</span><span class="n">Item</span><span class="p">,</span> <span class="nb">float</span><span class="p">]:</span>
+</span><span id="line-171"><span class="w">    </span><span class="sd">"""Re-weight each change by the cost of dropping its whole descendant cone.</span>
+</span><span id="line-172">
+</span><span id="line-173"><span class="sd">    Dropping a stack's root drops the stack. The hitting set has to know that,</span>
+</span><span id="line-174"><span class="sd">    or it will pick the "cheapest" change and take eight thousand lines with it.</span>
+</span><span id="line-175">
+</span><span id="line-176"><span class="sd">    &gt;&gt;&gt; cone_weights({'a': 1.0, 'b': 2.0}, {'b': 'a'})</span>
+</span><span id="line-177"><span class="sd">    {'a': 3.0, 'b': 2.0}</span>
+</span><span id="line-178"><span class="sd">    """</span>
+</span><span id="line-179">    <span class="k">return</span> <span class="p">{</span>
+</span><span id="line-180">        <span class="n">change</span><span class="p">:</span> <span class="n">weights</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">change</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">)</span>
+</span><span id="line-181">        <span class="o">+</span> <span class="nb">sum</span><span class="p">(</span><span class="n">weights</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">d</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">)</span> <span class="k">for</span> <span class="n">d</span> <span class="ow">in</span> <span class="n">descendants</span><span class="p">(</span><span class="n">change</span><span class="p">,</span> <span class="n">parents</span><span class="p">))</span>
+</span><span id="line-182">        <span class="k">for</span> <span class="n">change</span> <span class="ow">in</span> <span class="n">weights</span>
+</span><span id="line-183">    <span class="p">}</span></div>
 
-</span><span id="line-161">
-</span><span id="line-162">
+</span><span id="line-184">
+</span><span id="line-185">
 <div class="viewcode-block" id="stack_roots">
 <a class="viewcode-back" href="../../_autosummary/culpa.prereq.html#culpa.prereq.stack_roots">[docs]</a>
-</span><span id="line-163"><span class="k">def</span><span class="w"> </span><span class="nf">stack_roots</span><span class="p">(</span><span class="n">parents</span><span class="p">:</span> <span class="n">Dependencies</span><span class="p">,</span> <span class="n">changes</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">Item</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">List</span><span class="p">[</span><span class="n">ItemSet</span><span class="p">]:</span>
-</span><span id="line-164"><span class="w">    </span><span class="sd">"""Group changes into stacks (connected components of the parent relation).</span>
-</span><span id="line-165">
-</span><span id="line-166"><span class="sd">    &gt;&gt;&gt; [set_key(g) for g in stack_roots({'b': 'a', 'd': 'c'}, 'abcde')]</span>
-</span><span id="line-167"><span class="sd">    [('a', 'b'), ('c', 'd'), ('e',)]</span>
-</span><span id="line-168"><span class="sd">    """</span>
-</span><span id="line-169">    <span class="n">changes</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">changes</span><span class="p">)</span>
-</span><span id="line-170">    <span class="n">groups</span><span class="p">:</span> <span class="n">Dict</span><span class="p">[</span><span class="n">Item</span><span class="p">,</span> <span class="n">Set</span><span class="p">[</span><span class="n">Item</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{}</span>
-</span><span id="line-171">    <span class="k">for</span> <span class="n">change</span> <span class="ow">in</span> <span class="n">changes</span><span class="p">:</span>
-</span><span id="line-172">        <span class="n">root</span> <span class="o">=</span> <span class="n">change</span>
-</span><span id="line-173">        <span class="k">while</span> <span class="n">parents</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">root</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-</span><span id="line-174">            <span class="n">root</span> <span class="o">=</span> <span class="n">parents</span><span class="p">[</span><span class="n">root</span><span class="p">]</span>
-</span><span id="line-175">        <span class="n">groups</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="n">root</span><span class="p">,</span> <span class="nb">set</span><span class="p">())</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">change</span><span class="p">)</span>
-</span><span id="line-176">    <span class="k">return</span> <span class="nb">sorted</span><span class="p">((</span><span class="nb">frozenset</span><span class="p">(</span><span class="n">g</span><span class="p">)</span> <span class="k">for</span> <span class="n">g</span> <span class="ow">in</span> <span class="n">groups</span><span class="o">.</span><span class="n">values</span><span class="p">()),</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">s</span><span class="p">:</span> <span class="n">set_key</span><span class="p">(</span><span class="n">s</span><span class="p">))</span></div>
+</span><span id="line-186"><span class="k">def</span><span class="w"> </span><span class="nf">stack_roots</span><span class="p">(</span><span class="n">parents</span><span class="p">:</span> <span class="n">Dependencies</span><span class="p">,</span> <span class="n">changes</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">Item</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">List</span><span class="p">[</span><span class="n">ItemSet</span><span class="p">]:</span>
+</span><span id="line-187"><span class="w">    </span><span class="sd">"""Group changes into stacks (connected components of the parent relation).</span>
+</span><span id="line-188">
+</span><span id="line-189"><span class="sd">    &gt;&gt;&gt; [set_key(g) for g in stack_roots({'b': 'a', 'd': 'c'}, 'abcde')]</span>
+</span><span id="line-190"><span class="sd">    [('a', 'b'), ('c', 'd'), ('e',)]</span>
+</span><span id="line-191"><span class="sd">    """</span>
+</span><span id="line-192">    <span class="n">changes</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">changes</span><span class="p">)</span>
+</span><span id="line-193">    <span class="n">groups</span><span class="p">:</span> <span class="n">Dict</span><span class="p">[</span><span class="n">Item</span><span class="p">,</span> <span class="n">Set</span><span class="p">[</span><span class="n">Item</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{}</span>
+</span><span id="line-194">    <span class="k">for</span> <span class="n">change</span> <span class="ow">in</span> <span class="n">changes</span><span class="p">:</span>
+</span><span id="line-195">        <span class="n">root</span> <span class="o">=</span> <span class="n">change</span>
+</span><span id="line-196">        <span class="k">while</span> <span class="n">parents</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">root</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="line-197">            <span class="n">root</span> <span class="o">=</span> <span class="n">parents</span><span class="p">[</span><span class="n">root</span><span class="p">]</span>
+</span><span id="line-198">        <span class="n">groups</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="n">root</span><span class="p">,</span> <span class="nb">set</span><span class="p">())</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">change</span><span class="p">)</span>
+</span><span id="line-199">    <span class="k">return</span> <span class="nb">sorted</span><span class="p">((</span><span class="nb">frozenset</span><span class="p">(</span><span class="n">g</span><span class="p">)</span> <span class="k">for</span> <span class="n">g</span> <span class="ow">in</span> <span class="n">groups</span><span class="o">.</span><span class="n">values</span><span class="p">()),</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">s</span><span class="p">:</span> <span class="n">set_key</span><span class="p">(</span><span class="n">s</span><span class="p">))</span></div>
 
-</span><span id="line-177">
-</span><span id="line-178">
+</span><span id="line-200">
+</span><span id="line-201">
 <div class="viewcode-block" id="count_closed_subsets">
 <a class="viewcode-back" href="../../_autosummary/culpa.prereq.html#culpa.prereq.count_closed_subsets">[docs]</a>
-</span><span id="line-179"><span class="k">def</span><span class="w"> </span><span class="nf">count_closed_subsets</span><span class="p">(</span><span class="n">parents</span><span class="p">:</span> <span class="n">Dependencies</span><span class="p">,</span> <span class="n">changes</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">Item</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
-</span><span id="line-180"><span class="w">    </span><span class="sd">"""How many downward-closed subsets exist — the size of the real search space.</span>
-</span><span id="line-181">
-</span><span id="line-182"><span class="sd">    Worth reporting: on a 15-change forest of four stacks this is 576 rather</span>
-</span><span id="line-183"><span class="sd">    than 32768, which is the difference between "enumerate carefully" and</span>
-</span><span id="line-184"><span class="sd">    "hopeless".</span>
-</span><span id="line-185">
-</span><span id="line-186"><span class="sd">    &gt;&gt;&gt; count_closed_subsets({'b': 'a'}, ['a', 'b'])</span>
-</span><span id="line-187"><span class="sd">    3</span>
-</span><span id="line-188"><span class="sd">    """</span>
-</span><span id="line-189">    <span class="n">changes</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">changes</span><span class="p">)</span>
-</span><span id="line-190">    <span class="n">children</span><span class="p">:</span> <span class="n">Dict</span><span class="p">[</span><span class="n">Item</span><span class="p">,</span> <span class="n">List</span><span class="p">[</span><span class="n">Item</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{}</span>
-</span><span id="line-191">    <span class="k">for</span> <span class="n">child</span><span class="p">,</span> <span class="n">parent</span> <span class="ow">in</span> <span class="n">parents</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
-</span><span id="line-192">        <span class="n">children</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="n">parent</span><span class="p">,</span> <span class="p">[])</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">child</span><span class="p">)</span>
-</span><span id="line-193">
-</span><span id="line-194">    <span class="k">def</span><span class="w"> </span><span class="nf">count</span><span class="p">(</span><span class="n">node</span><span class="p">:</span> <span class="n">Item</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
-</span><span id="line-195"><span class="w">        </span><span class="sd">"""Closed subsets of the subtree at ``node``, given ``node`` is included."""</span>
-</span><span id="line-196">        <span class="n">total</span> <span class="o">=</span> <span class="mi">1</span>
-</span><span id="line-197">        <span class="k">for</span> <span class="n">child</span> <span class="ow">in</span> <span class="n">children</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">node</span><span class="p">,</span> <span class="p">()):</span>
-</span><span id="line-198">            <span class="n">total</span> <span class="o">*=</span> <span class="n">count</span><span class="p">(</span><span class="n">child</span><span class="p">)</span> <span class="o">+</span> <span class="mi">1</span>  <span class="c1"># child excluded, or any of its closed sets</span>
-</span><span id="line-199">        <span class="k">return</span> <span class="n">total</span>
-</span><span id="line-200">
-</span><span id="line-201">    <span class="n">roots</span> <span class="o">=</span> <span class="p">[</span><span class="n">c</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">changes</span> <span class="k">if</span> <span class="n">parents</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">c</span><span class="p">)</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">]</span>
-</span><span id="line-202">    <span class="n">total</span> <span class="o">=</span> <span class="mi">1</span>
-</span><span id="line-203">    <span class="k">for</span> <span class="n">root</span> <span class="ow">in</span> <span class="n">roots</span><span class="p">:</span>
-</span><span id="line-204">        <span class="n">total</span> <span class="o">*=</span> <span class="n">count</span><span class="p">(</span><span class="n">root</span><span class="p">)</span> <span class="o">+</span> <span class="mi">1</span>
-</span><span id="line-205">    <span class="k">return</span> <span class="n">total</span></div>
+</span><span id="line-202"><span class="k">def</span><span class="w"> </span><span class="nf">count_closed_subsets</span><span class="p">(</span><span class="n">parents</span><span class="p">:</span> <span class="n">Dependencies</span><span class="p">,</span> <span class="n">changes</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">Item</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+</span><span id="line-203"><span class="w">    </span><span class="sd">"""How many downward-closed subsets exist — the size of the real search space.</span>
+</span><span id="line-204">
+</span><span id="line-205"><span class="sd">    Worth reporting: on a 15-change forest of four stacks this is 576 rather</span>
+</span><span id="line-206"><span class="sd">    than 32768, which is the difference between "enumerate carefully" and</span>
+</span><span id="line-207"><span class="sd">    "hopeless".</span>
+</span><span id="line-208">
+</span><span id="line-209"><span class="sd">    &gt;&gt;&gt; count_closed_subsets({'b': 'a'}, ['a', 'b'])</span>
+</span><span id="line-210"><span class="sd">    3</span>
+</span><span id="line-211"><span class="sd">    """</span>
+</span><span id="line-212">    <span class="n">changes</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">changes</span><span class="p">)</span>
+</span><span id="line-213">    <span class="n">children</span><span class="p">:</span> <span class="n">Dict</span><span class="p">[</span><span class="n">Item</span><span class="p">,</span> <span class="n">List</span><span class="p">[</span><span class="n">Item</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{}</span>
+</span><span id="line-214">    <span class="k">for</span> <span class="n">child</span><span class="p">,</span> <span class="n">parent</span> <span class="ow">in</span> <span class="n">parents</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+</span><span id="line-215">        <span class="n">children</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="n">parent</span><span class="p">,</span> <span class="p">[])</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">child</span><span class="p">)</span>
+</span><span id="line-216">
+</span><span id="line-217">    <span class="k">def</span><span class="w"> </span><span class="nf">count</span><span class="p">(</span><span class="n">node</span><span class="p">:</span> <span class="n">Item</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+</span><span id="line-218"><span class="w">        </span><span class="sd">"""Closed subsets of the subtree at ``node``, given ``node`` is included."""</span>
+</span><span id="line-219">        <span class="n">total</span> <span class="o">=</span> <span class="mi">1</span>
+</span><span id="line-220">        <span class="k">for</span> <span class="n">child</span> <span class="ow">in</span> <span class="n">children</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">node</span><span class="p">,</span> <span class="p">()):</span>
+</span><span id="line-221">            <span class="n">total</span> <span class="o">*=</span> <span class="n">count</span><span class="p">(</span><span class="n">child</span><span class="p">)</span> <span class="o">+</span> <span class="mi">1</span>  <span class="c1"># child excluded, or any of its closed sets</span>
+</span><span id="line-222">        <span class="k">return</span> <span class="n">total</span>
+</span><span id="line-223">
+</span><span id="line-224">    <span class="n">roots</span> <span class="o">=</span> <span class="p">[</span><span class="n">c</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">changes</span> <span class="k">if</span> <span class="n">parents</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">c</span><span class="p">)</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">]</span>
+</span><span id="line-225">    <span class="n">total</span> <span class="o">=</span> <span class="mi">1</span>
+</span><span id="line-226">    <span class="k">for</span> <span class="n">root</span> <span class="ow">in</span> <span class="n">roots</span><span class="p">:</span>
+</span><span id="line-227">        <span class="n">total</span> <span class="o">*=</span> <span class="n">count</span><span class="p">(</span><span class="n">root</span><span class="p">)</span> <span class="o">+</span> <span class="mi">1</span>
+</span><span id="line-228">    <span class="k">return</span> <span class="n">total</span></div>
 
 </span></code></pre></div>
     </div></div>
@@ -422,7 +448,7 @@
 </footer>
     </div>
     
-    <script src="../../_static/documentation_options.js?v=282f96c0"></script>
+    <script src="../../_static/documentation_options.js?v=1fd71caa"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>

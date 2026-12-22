@@ -22,6 +22,7 @@ culpa.prereq
       descendants
       edges_within
       largest_closed_subset
+      prerequisites_first
       stack_roots
       tips
    

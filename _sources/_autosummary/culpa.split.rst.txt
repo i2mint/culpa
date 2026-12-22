@@ -8,6 +8,7 @@ culpa.split
 
    .. autosummary::
    
+      Suspects
       ALONE_FROM
    
    .. rubric:: Functions
@@ -15,6 +16,7 @@ culpa.split
    .. autosummary::
    
       check_risk
+      implicated
       split_culprits
    
    .. rubric:: Classes

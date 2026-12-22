@@ -33,13 +33,15 @@ a minimal failing set of two or more.
 
 ### Module Attributes
 
-| [`ALONE_FROM`](#culpa.split.ALONE_FROM)   | no pool pays above it (Ungar 1960).   |
-|---------------------------------------------------------------|---------------------------------------|
+| [`Suspects`](#culpa.split.Suspects)   | `(failed evaluation, the set) -> the items it implicates`.   |
+|-------------------------------------------------------------|--------------------------------------------------------------|
+| [`ALONE_FROM`](#culpa.split.ALONE_FROM) | no pool pays above it (Ungar 1960).                          |
 
 ### Functions
 
 | [`check_risk`](#culpa.split.check_risk)(risk)                              | `risk` as a dict of probabilities, or a `ValueError` naming the first bad one.     |
 |------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------|
+| [`implicated`](#culpa.split.implicated)(outcome, subset[, suspects])       | The members of the failing `subset` its failure points at, or `None`.              |
 | [`split_culprits`](#culpa.split.split_culprits)(items, evaluate, \*[, p, ...]) | Find the items of `items` that fail on their own, by generalised binary splitting. |
 
 ### Classes
@@ -55,11 +57,18 @@ no pool pays above it
 * **Type:**
   An item at least this likely to be broken is tested alone
 
-### *class* culpa.split.Split(culprits=list(), cleared=list(), unexplained=list(), runs=0, error='', errored=False, refuted=list())
+### *class* culpa.split.Split(culprits=list(), cleared=list(), unexplained=list(), runs=0, error='', errored=False, refuted=list(), blocked=list())
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 What generalised binary splitting found.
+
+#### blocked *: [List](https://docs.python.org/3/library/typing.html#typing.List)[[Hashable](https://docs.python.org/3/library/typing.html#typing.Hashable)]*
+
+never run, as they cannot pass.
+
+* **Type:**
+  Items that need a culprit (`depends_on`)
 
 #### error *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *= ''*
 
@@ -83,6 +92,12 @@ interactions (or flakes) to shrink.
 * **Type:**
   Failing sets no single item explains
 
+### culpa.split.Suspects
+
+`(failed evaluation, the set) -> the items it implicates`.
+
+alias of `Callable`[[[`OutcomeLike`](culpa.base.html.md#culpa.base.OutcomeLike), [`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)], [`Iterable`](https://docs.python.org/3/library/typing.html#typing.Iterable)[[`Hashable`](https://docs.python.org/3/library/typing.html#typing.Hashable)]]
+
 ### culpa.split.check_risk(risk)
 
 `risk` as a dict of probabilities, or a `ValueError` naming the first bad one.
@@ -104,7 +119,26 @@ ValueError: risk['a'] is 12: a risk is a probability, between 0 and 1. Calibrate
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### culpa.split.split_culprits(items, evaluate, `*`, p=None, pool_size=None, risk=None, background=frozenset({}), confirm_singles=True, confirm=None, max_runs=None, max_seconds=None, on_event=None)
+### culpa.split.implicated(outcome, subset, suspects=None)
+
+The members of the failing `subset` its failure points at, or `None`.
+
+An oracle may return more than a bit: a merge failure names the changes it choked
+on, a stack trace names a module. The outcome’s own `suspects` attribute is read
+first, then the `suspects` function is asked. An outcome that names everything, or
+nothing, gives no hint.
+
+```pycon
+>>> from culpa.base import Outcome
+>>> failed = Outcome('abc', Verdict.FAIL)
+>>> set_key(implicated(failed, frozenset('abc'), lambda outcome, subset: {'b', 'x'}))
+('b',)
+```
+
+* **Return type:**
+  [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]
+
+### culpa.split.split_culprits(items, evaluate, `*`, p=None, pool_size=None, risk=None, background=frozenset({}), depends_on=None, suspects=None, confirm_singles=True, confirm=None, max_runs=None, max_seconds=None, on_event=None)
 
 Find the items of `items` that fail on their own, by generalised binary splitting.
 
@@ -120,6 +154,12 @@ Find the items of `items` that fail on their own, by generalised binary splittin
     or above [`ALONE_FROM`](#culpa.split.ALONE_FROM) are tested alone; the rest are pooled, least
     risky first.
   * **background** ([`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)) – Items always present (already known good).
+  * **depends_on** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Mapping`](https://docs.python.org/3/library/typing.html#typing.Mapping)[[`Hashable`](https://docs.python.org/3/library/typing.html#typing.Hashable), [`Hashable`](https://docs.python.org/3/library/typing.html#typing.Hashable)]]) – `item -> the item it needs`. A pool is run with everything it
+    needs, an item is tested after what it needs, and one that needs a culprit
+    is not tested at all: it goes to `Split.blocked`.
+  * **suspects** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`OutcomeLike`](culpa.base.html.md#culpa.base.OutcomeLike), [`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)], [`Iterable`](https://docs.python.org/3/library/typing.html#typing.Iterable)[[`Hashable`](https://docs.python.org/3/library/typing.html#typing.Hashable)]]]) – `(failed evaluation, the set) -> the items it implicates`. They are
+    tested first, in place of the first half. A wrong hint costs one run. An
+    outcome’s own `suspects` attribute is tried before.
   * **confirm_singles** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – Run an item the halving only *deduced* (its half was never
     seen failing on its own) before calling it a culprit (default True).
     Without it an interaction inside a pool is misreported as a culprit; with
@@ -148,4 +188,12 @@ A culprit next to an interaction is still found:
 >>> s = split_culprits('abcdefgh', as_oracle(lambda x: not (pair <= x or 'g' in x)), p=0.01)
 >>> s.culprits
 ['g']
+```
+
+An item that needs a culprit is not run:
+
+```pycon
+>>> s = split_culprits('abc', as_oracle(lambda x: 'a' not in x), depends_on={'b': 'a'})
+>>> s.culprits, s.blocked, s.cleared
+(['a'], ['b'], ['c'])
 ```

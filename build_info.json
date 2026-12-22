@@ -1,32 +1,32 @@
 {
   "schema_version": 1,
-  "built_at": "2026-12-22T01:19:17Z",
+  "built_at": "2026-12-22T01:52:12Z",
   "package": {
     "name": "culpa",
-    "version": "0.0.5",
+    "version": "0.0.6",
     "display_name": "culpa",
     "source": "pyproject.toml"
   },
   "git": {
     "available": true,
-    "commit": "0d8956b2b9a44f487642e844c4ae2492fd3aefb3",
-    "short_commit": "0d8956b",
+    "commit": "179ee7ec6323ca5e4b25ba6a3c3313dca3006cbe",
+    "short_commit": "179ee7e",
     "branch": "main",
     "tags": [],
     "dirty": false,
     "remote_url": "https://github.com/i2mint/culpa",
-    "commit_url": "https://github.com/i2mint/culpa/commit/0d8956b2b9a44f487642e844c4ae2492fd3aefb3",
+    "commit_url": "https://github.com/i2mint/culpa/commit/179ee7ec6323ca5e4b25ba6a3c3313dca3006cbe",
     "error": null
   },
   "ci": {
     "provider": "github",
     "repository": "i2mint/culpa",
-    "sha": "0d8956b2b9a44f487642e844c4ae2492fd3aefb3",
+    "sha": "179ee7ec6323ca5e4b25ba6a3c3313dca3006cbe",
     "sha_in_history": true,
     "ref": "refs/heads/main",
     "ref_name": "main",
-    "run_id": "50943214798",
-    "run_url": "https://github.com/i2mint/culpa/actions/runs/50943214798",
+    "run_id": "50948314282",
+    "run_url": "https://github.com/i2mint/culpa/actions/runs/50948314282",
     "server_url": "https://github.com"
   },
   "tools": {
@@ -56,20 +56,20 @@
   },
   "site": {
     "modules_documented": 15,
-    "objects_documented": 127
+    "objects_documented": 132
   },
   "pypi": {
     "checked": true,
-    "latest": "0.0.6",
+    "latest": "0.0.7",
     "relation": "behind",
     "error": null
   },
-  "reproduce": "git clone https://github.com/i2mint/culpa && cd culpa\ngit checkout 0d8956b2b9a44f487642e844c4ae2492fd3aefb3\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
+  "reproduce": "git clone https://github.com/i2mint/culpa && cd culpa\ngit checkout 179ee7ec6323ca5e4b25ba6a3c3313dca3006cbe\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
   "warnings": [],
   "alignment": {
     "aligned": false,
     "notes": [
-      "The documented version (0.0.5) is behind the latest release on PyPI (0.0.6): `pip install culpa` gives newer code than these docs describe."
+      "The documented version (0.0.6) is behind the latest release on PyPI (0.0.7): `pip install culpa` gives newer code than these docs describe."
     ]
   }
 }
