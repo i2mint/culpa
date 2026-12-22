@@ -109,6 +109,10 @@ class Evidence:
 
         return evaluate_and_record
 
+    def fails_empty(self) -> bool:
+        """Did the empty set fail, and nothing pass? Then no item explains a failure."""
+        return frozenset() in self.failed and not self.passed
+
     def confidence_in(self, failure: ItemSet) -> Optional[float]:
         """How sure ``confirm`` was of ``failure``; ``None`` for one that also passed.
 

@@ -1,5 +1,6 @@
 """Localisation against worlds whose truth is known."""
 
+import time
 from dataclasses import replace
 
 import pytest
@@ -8,9 +9,11 @@ from culpa import POOL_SIZES, Outcome, PoolState, Verdict, World, localize, meas
 from culpa import split_clusters, split_culprits, tiered
 from culpa.base import as_oracle
 from culpa.evidence import Evidence
+from culpa.localize import STRATEGIES, cached
 from itertools import combinations
 
 from culpa.plan import big_bang_runs, entropy, funnel
+from culpa.search import find_maximal_good_sets
 
 
 @pytest.mark.parametrize("strategy", ["split", "conflicts"])
@@ -240,8 +243,6 @@ def test_kept_is_the_cheapest_set_to_drop_when_weighted():
 
 
 def test_a_time_budget_is_named_as_such():
-    import time
-
     def slow(s):
         time.sleep(0.02)
         return "x" not in s
@@ -283,7 +284,7 @@ def _cut_short(w, **kwargs):
 @pytest.mark.parametrize("p, pair_rate", [(0.08, 0.003), (0.0, 0.008)])
 def test_a_budget_forces_no_verdict(strategy, p, pair_rate):
     partial = interactions = 0
-    for seed in range(30):
+    for seed in range(40):
         for max_runs in (0, 1, 2, 5, 9, 14, 21, 33, 65):
             w = World.random(26, p=p, pair_rate=pair_rate, seed=seed)
             weight = {item: 1 + k % 5 for k, item in enumerate(w.items)}.get
@@ -805,3 +806,178 @@ def test_deduced_singles_can_be_believed_inside_a_cluster_too():
     believed = split_clusters("abc", ev, clusters=["abc"], confirm_singles=False)
     assert checked.culprits == believed.culprits == ["c"]
     assert believed.runs == checked.runs - 1
+
+
+# --- What the review of the merged work found --------------------------------------
+
+
+def test_a_known_conflict_with_another_item_blames_nobody():
+    """A search on fewer items is told what an earlier one found."""
+    for strategy in STRATEGIES:
+        found = localize(
+            "abc", lambda s: True, known_conflicts=["az", "yz"], strategy=strategy
+        )
+        assert found.kept == frozenset("abc") and not found.conflicts, strategy
+
+
+def test_tiers_and_a_cached_oracle_may_answer_with_bools():
+    seen = []
+    oracle = tiered(
+        lambda s: True,
+        cached(lambda s: "b" not in s),
+        on_tier=lambda index, subset, outcome: seen.append(outcome.verdict),
+    )
+    assert localize("abc", oracle).culprits == [frozenset("b")]
+    assert set(seen) == {Verdict.PASS, Verdict.FAIL}
+
+
+@pytest.mark.parametrize("strategy", STRATEGIES)
+@pytest.mark.parametrize("p, pair_rate", [(0.05, 0.0), (0.0, 0.003), (0.05, 0.003)])
+def test_a_budget_of_runs_is_never_passed(strategy, p, pair_rate):
+    for seed in range(6):
+        for max_runs in (0, 1, 3, 8, 20, 45):
+            w = World.random(60, p=p, pair_rate=pair_rate, seed=seed)
+            found = localize(
+                w.items,
+                w.oracle,
+                strategy=strategy,
+                max_runs=max_runs,
+                confirm=w.oracle,
+            )
+            assert w.runs == found.runs <= max_runs
+            assert w.culprits <= found.dropped | found.undecided
+            if "max_sets" not in found.stopped_because:
+                assert f"max_runs ({max_runs}) reached" in found.stopped_because
+
+
+def test_a_search_may_finish_the_shrink_it_is_in():
+    """mergeset counts on it: a set seen failing is then in a conflict."""
+    items = [f"m{k:02}" for k in range(64)]
+    pair = frozenset({"m03", "m40"})
+    oracle = as_oracle(lambda s: not pair <= s)
+    state = find_maximal_good_sets(items, oracle, max_evaluations=1)
+    assert state.conflicts == [pair] and state.evaluations > 1
+    state = find_maximal_good_sets(
+        items, oracle, max_evaluations=1, finish_shrink=False
+    )
+    assert not state.conflicts and state.evaluations == 1
+    assert state.stopped_because == "max_evaluations (1) reached"
+
+
+@pytest.mark.parametrize("strategy", STRATEGIES)
+def test_seconds_are_looked_at_before_each_run(strategy, monkeypatch):
+    """Finding these two takes 16 runs, each as long as a third of the budget."""
+    now = [0.0]
+    for clock in ("time", "monotonic"):
+        monkeypatch.setattr(time, clock, lambda: now[0])
+    items = [f"m{k:02}" for k in range(64)]
+
+    def slow(subset):
+        now[0] += 1.0
+        return not {"m03", "m40"} <= subset
+
+    found = localize(items, slow, strategy=strategy, max_seconds=3.0)
+    assert found.runs == 3 and not found.exhausted and not found.conflicts
+    assert found.stopped_because.endswith("max_seconds (3.0) reached")
+    assert localize(items, slow, strategy=strategy, max_seconds=0).runs == 0
+
+
+def test_an_answer_remembered_is_not_refused_for_want_of_budget():
+    """Four runs of the rounds and one of the search say it all."""
+    found = localize(
+        "abc", lambda s: not {"a", "b"} <= s, strategy="two-round", max_runs=5
+    )
+    assert found.runs == 5 and found.interactions == [frozenset("ab")]
+
+
+@pytest.mark.parametrize("strategy", STRATEGIES)
+@pytest.mark.parametrize("verdict", [Verdict.SKIPPED, Verdict.ERROR])
+def test_no_answer_is_not_a_pass(strategy, verdict):
+    calls = []
+
+    def first_fails(subset):
+        calls.append(subset)
+        return Outcome(subset, Verdict.FAIL if len(calls) == 1 else verdict, note="max")
+
+    found = localize("abcd", first_fails, strategy=strategy)
+    assert found.error == "max" and not found.conflicts and len(calls) == 2
+
+
+@pytest.mark.parametrize("needed", [("a", "b"), ["a", "b"], {"a", "b"}])
+def test_several_prerequisites_are_refused(needed):
+    with pytest.raises(ValueError, match="needs one other"):
+        localize("abc", lambda s: True, depends_on={"c": needed})
+
+
+def test_a_prerequisite_may_be_a_tuple():
+    items = [("m", 1), ("m", 2), ("m", 3)]
+    needs = {items[1]: items[0], items[2]: ("m", 9)}  # the last one is not an item here
+    found = localize(items, lambda s: items[0] not in s, depends_on=needs)
+    assert found.kept == {items[2]}
+    # Neither names several items: a child, and a parent, that are not items here.
+    for needs in ({"z": ["a", "b"]}, {"b": ("a", 9)}):
+        assert localize("ab", lambda s: True, depends_on=needs).kept == frozenset("ab")
+
+
+@pytest.mark.parametrize("strategy", STRATEGIES)
+def test_a_check_that_fails_on_nothing_blames_nobody(strategy):
+    found = localize("abcd", lambda s: False, strategy=strategy)
+    assert "no item at all" in found.error and not found.conflicts
+    assert found.undecided == frozenset("abcd") and not found.exhausted
+
+
+def test_the_empty_set_is_run_again_before_it_clears_everyone():
+    """It failed once; ``a`` and ``b`` fail each time."""
+    seen = []
+
+    def flaky(subset):
+        seen.append(subset)
+        return not subset and seen.count(subset) > 1
+
+    found = localize("ab", flaky, confirm=flaky)
+    assert found.culprits == [frozenset("a"), frozenset("b")] and not found.error
+
+
+def test_a_set_that_has_just_passed_with_its_prerequisite_is_not_run_again():
+    again = iter([True, False, False])
+    found = localize(
+        "ab",
+        lambda s: "b" not in s,
+        depends_on={"b": "a"},
+        strategy="conflicts",
+        confirm=lambda s: next(again),
+    )
+    assert found.kept == frozenset("ab") and not found.conflicts
+
+
+def test_a_set_that_has_just_passed_is_not_run_until_it_fails():
+    again = iter([True, False])
+    found = localize("a", lambda s: not s, confirm=lambda s: next(again))
+    assert found.kept == frozenset("a") and not found.conflicts
+    assert found.suspected_flakes == [frozenset("a")]
+
+
+@pytest.mark.parametrize("strategy", STRATEGIES)
+def test_every_run_is_told(strategy):
+    told = []
+    found = localize(
+        "abcdefgh",
+        lambda s: "c" not in s,
+        strategy=strategy,
+        use_cache=False,
+        on_event=lambda name, payload: told.append(name),
+    )
+    assert sum(name in ("split_run", "evaluated") for name in told) == found.runs
+
+
+@pytest.mark.parametrize("strategy", STRATEGIES)
+def test_a_wrong_argument_is_refused_before_any_run(strategy):
+    def never(subset):
+        raise AssertionError("it ran")
+
+    with pytest.raises(ValueError, match="p is a probability"):
+        localize("abc", never, strategy=strategy, p=5)
+    with pytest.raises(ValueError, match="shrink is one of"):
+        localize("abc", never, strategy=strategy, shrink="halves")
+    found = localize("abc", lambda s: not {"a", "c"} <= s, shrink="halve")
+    assert found.interactions == [frozenset("ac")]

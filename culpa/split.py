@@ -35,7 +35,16 @@ import time
 from dataclasses import dataclass, field
 from typing import Callable, Iterable, List, Mapping, Optional, Tuple, Union
 
-from culpa.base import Evaluate, Item, ItemSet, OutcomeLike, Verdict, runs_of, set_key
+from culpa.base import (
+    Evaluate,
+    Item,
+    ItemSet,
+    OutcomeLike,
+    Verdict,
+    runs_of,
+    set_key,
+    why_unanswered,
+)
 from culpa.pooling import PoolSize, PoolState, as_pool_size, next_pool_size
 from culpa.prereq import (
     Dependencies,
@@ -213,11 +222,8 @@ def split_culprits(
             "split_run",
             {"subset": set_key(map(str, subset)), "verdict": outcome.verdict.value},
         )
-        if outcome.verdict is Verdict.ERROR:
-            raise _Stop(
-                getattr(outcome, "note", "") or "an evaluation could not be performed",
-                errored=True,
-            )
+        if (why := why_unanswered(outcome)) is not None:
+            raise _Stop(why, errored=True)
         return outcome
 
     def fails(oracle: Evaluate, pool: Iterable[Item]) -> bool:
