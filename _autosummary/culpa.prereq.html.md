@@ -164,6 +164,8 @@ So every prefix is closed under the parent relation, seen within `items`.
 ```pycon
 >>> prerequisites_first('dcab', {'c': 'b', 'b': 'a'})
 ['d', 'a', 'b', 'c']
+>>> prerequisites_first([None, 'b', 'a'], {'b': 'a'})  # None is an item like any other
+[None, 'a', 'b']
 ```
 
 * **Return type:**

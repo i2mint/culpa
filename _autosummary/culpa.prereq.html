@@ -330,6 +330,8 @@ too, and no amount of wanting them back changes that.</p>
 <p>So every prefix is closed under the parent relation, seen within <code class="docutils literal notranslate"><span class="pre">items</span></code>.</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><code><span id="line-1"><span class="gp">&gt;&gt;&gt; </span><span class="n">prerequisites_first</span><span class="p">(</span><span class="s1">'dcab'</span><span class="p">,</span> <span class="p">{</span><span class="s1">'c'</span><span class="p">:</span> <span class="s1">'b'</span><span class="p">,</span> <span class="s1">'b'</span><span class="p">:</span> <span class="s1">'a'</span><span class="p">})</span>
 </span><span id="line-2"><span class="go">['d', 'a', 'b', 'c']</span>
+</span><span id="line-3"><span class="gp">&gt;&gt;&gt; </span><span class="n">prerequisites_first</span><span class="p">([</span><span class="kc">None</span><span class="p">,</span> <span class="s1">'b'</span><span class="p">,</span> <span class="s1">'a'</span><span class="p">],</span> <span class="p">{</span><span class="s1">'b'</span><span class="p">:</span> <span class="s1">'a'</span><span class="p">})</span>  <span class="c1"># None is an item like any other</span>
+</span><span id="line-4"><span class="go">[None, 'a', 'b']</span>
 </span></code></pre></div>
 </div>
 <dl class="field-list simple">

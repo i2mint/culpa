@@ -1,4 +1,4 @@
-> built 2026-12-22 16:20 UTC from 767020f (main) · culpa 0.0.12. Details: build_info.json
+> built 2026-12-22 16:29 UTC from b4ed148 (main) · culpa 0.0.12. Details: build_info.json
 
 # index.html.md
 
@@ -227,13 +227,14 @@ is one):
 
 ### Functions
 
-| [`accepting_bools`](_autosummary/culpa.base.html.md#culpa.base.accepting_bools)(evaluate)   | `evaluate`, with a plain `True`/`False` answer read as PASS/FAIL.                |
-|------------------------------------------------------------------------------|----------------------------------------------------------------------------------|
-| [`as_oracle`](_autosummary/culpa.base.html.md#culpa.base.as_oracle)(predicate)        | Turn a plain `set -> bool` (True means good) into an oracle.                     |
-| [`confidence_of`](_autosummary/culpa.base.html.md#culpa.base.confidence_of)(outcome)      | The probability that a failure is real, when `outcome` gives one: `confidence`.  |
-| [`item_set`](_autosummary/culpa.base.html.md#culpa.base.item_set)(items)             | Normalize any iterable of items into a `frozenset`.                              |
-| [`runs_of`](_autosummary/culpa.base.html.md#culpa.base.runs_of)(outcome)            | How many real runs `outcome` cost: none from a log, and one unless it says more. |
-| [`set_key`](_autosummary/culpa.base.html.md#culpa.base.set_key)(items)              | A stable, hashable, JSON-friendly key for a set.                                 |
+| [`accepting_bools`](_autosummary/culpa.base.html.md#culpa.base.accepting_bools)(evaluate)   | `evaluate`, with a plain `True`/`False` answer read as PASS/FAIL.                                                                  |
+|------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------|
+| [`as_oracle`](_autosummary/culpa.base.html.md#culpa.base.as_oracle)(predicate)        | Turn a plain `set -> bool` (True means good) into an oracle.                                                                       |
+| [`confidence_of`](_autosummary/culpa.base.html.md#culpa.base.confidence_of)(outcome)      | The probability that a failure is real, when `outcome` gives one: `confidence`.                                                    |
+| [`item_set`](_autosummary/culpa.base.html.md#culpa.base.item_set)(items)             | Normalize any iterable of items into a `frozenset`.                                                                                |
+| [`runs_of`](_autosummary/culpa.base.html.md#culpa.base.runs_of)(outcome)            | How many real runs `outcome` cost: none from a log, and one unless it says more.                                                   |
+| [`set_key`](_autosummary/culpa.base.html.md#culpa.base.set_key)(items)              | A stable, hashable, JSON-friendly key for a set.                                                                                   |
+| [`sort_sets`](_autosummary/culpa.base.html.md#culpa.base.sort_sets)(sets)             | `sets` by their [`set_key()`](_autosummary/culpa.base.html.md#culpa.base.set_key), or by its text when ids of mixed types do not compare. |
 
 ### Classes
 
@@ -384,6 +385,19 @@ Ids of mixed types, which do not compare, are ordered by their `str`:
 
 * **Return type:**
   [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)
+
+### culpa.base.sort_sets(sets)
+
+`sets` by their [`set_key()`](_autosummary/culpa.base.html.md#culpa.base.set_key), or by its text when ids of mixed types do not
+compare.
+
+```pycon
+>>> [set_key(s) for s in sort_sets([frozenset('b'), frozenset('ab'), frozenset([1])])]
+[(1,), ('a', 'b'), ('b',)]
+```
+
+* **Return type:**
+  [`List`](https://docs.python.org/3/library/typing.html#typing.List)[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]
 
 
 # _autosummary/culpa.batching.html.md
@@ -2116,6 +2130,8 @@ So every prefix is closed under the parent relation, seen within `items`.
 ```pycon
 >>> prerequisites_first('dcab', {'c': 'b', 'b': 'a'})
 ['d', 'a', 'b', 'c']
+>>> prerequisites_first([None, 'b', 'a'], {'b': 'a'})  # None is an item like any other
+[None, 'a', 'b']
 ```
 
 * **Return type:**
@@ -2346,7 +2362,7 @@ docstrings below still cite as the record of why each choice was made.
 | [`find_maximal_good_sets`](_autosummary/culpa.search.html.md#culpa.search.find_maximal_good_sets)(changes, evaluate, \*)  | Enumerate maximal good subsets of `changes`, cheapest-dropped first.                 |
 | [`halve_first`](_autosummary/culpa.search.html.md#culpa.search.halve_first)(evaluate, candidates, \*[, ...])   | Shrink a known-bad set by halving; QuickXplain only for a failure across the halves. |
 | [`independent_components`](_autosummary/culpa.search.html.md#culpa.search.independent_components)(changes, files_of)      | Split changes into groups that cannot possibly interact via files.                   |
-| [`ordered`](_autosummary/culpa.search.html.md#culpa.search.ordered)(shrink, key)                           | `shrink` with its candidates sorted by `key` first: the order seam.                  |
+| [`ordered`](_autosummary/culpa.search.html.md#culpa.search.ordered)(shrink, key, \*[, depends_on])         | `shrink` with its candidates sorted by `key` first: the order seam.                  |
 | [`quickxplain`](_autosummary/culpa.search.html.md#culpa.search.quickxplain)(evaluate, candidates, \*[, ...])   | Shrink a known-bad set to one minimal conflict, in O(k log n) evaluations.           |
 | [`shrink_linear`](_autosummary/culpa.search.html.md#culpa.search.shrink_linear)(evaluate, candidates, \*[, ...]) | One-at-a-time conflict shrinking: `n` evaluations, dead simple.                      |
 
@@ -2507,7 +2523,8 @@ Enumerate maximal good subsets of `changes`, cheapest-dropped first.
     `on_event` by name, and returns a [`culpa.split.Split`](_autosummary/culpa.split.html.md#culpa.split.Split). The first failure after
     `split_after` changes were found failing on their own is split, once, and
     what is left is searched as usual. A failure that `suspects` or `narrow`
-    has a clue for is not: following the clue is cheaper. `None` (default): one
+    has a clue for is not: following the clue is cheaper (unless a narrowed
+    check could not be run). `None` (default): one
     conflict at a time.
   * **split_after** ([`int`](https://docs.python.org/3/builtins/functions.html#int)) – How many changes the search must have found failing on their own
     before it splits (default 1, so one broken change costs what it did).
@@ -2585,7 +2602,7 @@ turns one `2**n` search into several much smaller ones.
 * **Return type:**
   [`List`](https://docs.python.org/3/library/typing.html#typing.List)[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]
 
-### culpa.search.ordered(shrink, key)
+### culpa.search.ordered(shrink, key, `*`, depends_on=None)
 
 `shrink` with its candidates sorted by `key` first: the order seam.
 
@@ -2594,6 +2611,9 @@ which changes share a half. Riskiest first (a per-item risk score)
 keeps the likely culprits together, and the half that holds them is usually the
 one that fails: measured on random worlds, about a third fewer runs when the
 risks are informative, whichever shrink is used (i2mint/mergeset#75).
+
+With `depends_on` (`child -> parent`) an item still comes after the ones it needs:
+before them, [`quickxplain()`](_autosummary/culpa.search.html.md#culpa.search.quickxplain) would blame it for one that fails alone.
 
 ```pycon
 >>> runs = []
@@ -3081,20 +3101,18 @@ An item that needs a culprit is not run:
 
 # About this build
 
-This documentation was built on **2026-12-22 16:20 UTC** from commit 767020f on branch main, for **culpa 0.0.12** (from pyproject.toml).
+This documentation was built on **2026-12-22 16:29 UTC** from commit b4ed148 on branch main, for **culpa 0.0.12** (from pyproject.toml).
 
-#### WARNING
-The documentation and the package may be misaligned:
-
-- The documented version (0.0.12) is ahead of the latest release on PyPI (0.0.11): these docs describe unreleased code.
+#### NOTE
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 767020fd649dbefc1ca63385554e94532b299ba9 |
+| Commit              | b4ed1489f1114df7cf949ae6b0aa046a3ff9e90a |
 | Branch              | main                                     |
-| Tags at this commit | 0.0.12                                   |
+| Tags at this commit | none                                     |
 | Working tree        | clean                                    |
 | Remote              | https://github.com/i2mint/culpa          |
 
@@ -3103,9 +3121,9 @@ The documentation and the package may be misaligned:
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | i2mint/culpa                                                                  |
-| Run          | 51106728084                                                                   |
+| Run          | 51108113475                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | 13e8d1979e2053de27b6060c29059048f1458e7a (in the history of the built commit) |
+| Event commit | b4ed1489f1114df7cf949ae6b0aa046a3ff9e90a (in the history of the built commit) |
 
 ## Tools
 
@@ -3130,13 +3148,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: 0.0.11, older than the documented version (0.0.12).
+Latest release: 0.0.12, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/culpa && cd culpa
-git checkout 767020fd649dbefc1ca63385554e94532b299ba9
+git checkout b4ed1489f1114df7cf949ae6b0aa046a3ff9e90a
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

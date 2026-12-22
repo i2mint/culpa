@@ -29,13 +29,14 @@ is one):
 
 ### Functions
 
-| [`accepting_bools`](#culpa.base.accepting_bools)(evaluate)   | `evaluate`, with a plain `True`/`False` answer read as PASS/FAIL.                |
-|------------------------------------------------------------------------------|----------------------------------------------------------------------------------|
-| [`as_oracle`](#culpa.base.as_oracle)(predicate)        | Turn a plain `set -> bool` (True means good) into an oracle.                     |
-| [`confidence_of`](#culpa.base.confidence_of)(outcome)      | The probability that a failure is real, when `outcome` gives one: `confidence`.  |
-| [`item_set`](#culpa.base.item_set)(items)             | Normalize any iterable of items into a `frozenset`.                              |
-| [`runs_of`](#culpa.base.runs_of)(outcome)            | How many real runs `outcome` cost: none from a log, and one unless it says more. |
-| [`set_key`](#culpa.base.set_key)(items)              | A stable, hashable, JSON-friendly key for a set.                                 |
+| [`accepting_bools`](#culpa.base.accepting_bools)(evaluate)   | `evaluate`, with a plain `True`/`False` answer read as PASS/FAIL.                                                                  |
+|------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------|
+| [`as_oracle`](#culpa.base.as_oracle)(predicate)        | Turn a plain `set -> bool` (True means good) into an oracle.                                                                       |
+| [`confidence_of`](#culpa.base.confidence_of)(outcome)      | The probability that a failure is real, when `outcome` gives one: `confidence`.                                                    |
+| [`item_set`](#culpa.base.item_set)(items)             | Normalize any iterable of items into a `frozenset`.                                                                                |
+| [`runs_of`](#culpa.base.runs_of)(outcome)            | How many real runs `outcome` cost: none from a log, and one unless it says more.                                                   |
+| [`set_key`](#culpa.base.set_key)(items)              | A stable, hashable, JSON-friendly key for a set.                                                                                   |
+| [`sort_sets`](#culpa.base.sort_sets)(sets)             | `sets` by their [`set_key()`](#culpa.base.set_key), or by its text when ids of mixed types do not compare. |
 
 ### Classes
 
@@ -186,3 +187,16 @@ Ids of mixed types, which do not compare, are ordered by their `str`:
 
 * **Return type:**
   [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)
+
+### culpa.base.sort_sets(sets)
+
+`sets` by their [`set_key()`](#culpa.base.set_key), or by its text when ids of mixed types do not
+compare.
+
+```pycon
+>>> [set_key(s) for s in sort_sets([frozenset('b'), frozenset('ab'), frozenset([1])])]
+[(1,), ('a', 'b'), ('b',)]
+```
+
+* **Return type:**
+  [`List`](https://docs.python.org/3/library/typing.html#typing.List)[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]

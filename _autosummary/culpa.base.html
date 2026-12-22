@@ -184,6 +184,9 @@ module, a merge conflict naming a change), searched first;</p></li>
 <tr class="row-even"><td><p><a class="reference internal" href="#culpa.base.set_key" title="culpa.base.set_key"><code class="xref py py-obj docutils literal notranslate"><span class="pre">set_key</span></code></a>(items)</p></td>
 <td><p>A stable, hashable, JSON-friendly key for a set.</p></td>
 </tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#culpa.base.sort_sets" title="culpa.base.sort_sets"><code class="xref py py-obj docutils literal notranslate"><span class="pre">sort_sets</span></code></a>(sets)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">sets</span></code> by their <a class="reference internal" href="#culpa.base.set_key" title="culpa.base.set_key"><code class="xref py py-func docutils literal notranslate"><span class="pre">set_key()</span></code></a>, or by its text when ids of mixed types do not compare.</p></td>
+</tr>
 </tbody>
 </table>
 <p class="rubric">Classes</p>
@@ -362,6 +365,21 @@ number; anything else by that name is the caller’s own, and is not read.</p>
 </dd>
 </dl>
 </dd></dl>
+<dl class="py function">
+<dt class="sig sig-object py" id="culpa.base.sort_sets">
+<span class="sig-prename descclassname"><span class="pre">culpa.base.</span></span><span class="sig-name descname"><span class="pre">sort_sets</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">sets</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/culpa/base.html#sort_sets"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#culpa.base.sort_sets" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#culpa.base.sort_sets'">¶</a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">sets</span></code> by their <a class="reference internal" href="#culpa.base.set_key" title="culpa.base.set_key"><code class="xref py py-func docutils literal notranslate"><span class="pre">set_key()</span></code></a>, or by its text when ids of mixed types do not
+compare.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><code><span id="line-1"><span class="gp">&gt;&gt;&gt; </span><span class="p">[</span><span class="n">set_key</span><span class="p">(</span><span class="n">s</span><span class="p">)</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">sort_sets</span><span class="p">([</span><span class="nb">frozenset</span><span class="p">(</span><span class="s1">'b'</span><span class="p">),</span> <span class="nb">frozenset</span><span class="p">(</span><span class="s1">'ab'</span><span class="p">),</span> <span class="nb">frozenset</span><span class="p">([</span><span class="mi">1</span><span class="p">])])]</span>
+</span><span id="line-2"><span class="go">[(1,), ('a', 'b'), ('b',)]</span>
+</span></code></pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.List" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">List</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#frozenset" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">frozenset</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
 </section>
 </div></div><aside class="hidden text-sm xl:block" id="right-sidebar">
 <div class="sticky top-16 -mt-10 max-h-[calc(100vh-5rem)] h-full overflow-y-auto pt-6 space-y-2"><p class="font-medium">On this page</p>
@@ -382,6 +400,7 @@ number; anything else by that name is the caller’s own, and is not read.</p>
 <li><a :data-current="activeSection === '#culpa.base.item_set'" class="reference internal" href="#culpa.base.item_set"><code class="docutils literal notranslate"><span class="pre">item_set()</span></code></a></li>
 <li><a :data-current="activeSection === '#culpa.base.runs_of'" class="reference internal" href="#culpa.base.runs_of"><code class="docutils literal notranslate"><span class="pre">runs_of()</span></code></a></li>
 <li><a :data-current="activeSection === '#culpa.base.set_key'" class="reference internal" href="#culpa.base.set_key"><code class="docutils literal notranslate"><span class="pre">set_key()</span></code></a></li>
+<li><a :data-current="activeSection === '#culpa.base.sort_sets'" class="reference internal" href="#culpa.base.sort_sets"><code class="docutils literal notranslate"><span class="pre">sort_sets()</span></code></a></li>
 </ul>
 </div>
 </aside>

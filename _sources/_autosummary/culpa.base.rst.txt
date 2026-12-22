@@ -22,6 +22,7 @@ culpa.base
       item_set
       runs_of
       set_key
+      sort_sets
    
    .. rubric:: Classes
 

@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "built_at": "2026-12-22T16:20:22Z",
+  "built_at": "2026-12-22T16:29:55Z",
   "package": {
     "name": "culpa",
     "version": "0.0.12",
@@ -9,26 +9,24 @@
   },
   "git": {
     "available": true,
-    "commit": "767020fd649dbefc1ca63385554e94532b299ba9",
-    "short_commit": "767020f",
+    "commit": "b4ed1489f1114df7cf949ae6b0aa046a3ff9e90a",
+    "short_commit": "b4ed148",
     "branch": "main",
-    "tags": [
-      "0.0.12"
-    ],
+    "tags": [],
     "dirty": false,
     "remote_url": "https://github.com/i2mint/culpa",
-    "commit_url": "https://github.com/i2mint/culpa/commit/767020fd649dbefc1ca63385554e94532b299ba9",
+    "commit_url": "https://github.com/i2mint/culpa/commit/b4ed1489f1114df7cf949ae6b0aa046a3ff9e90a",
     "error": null
   },
   "ci": {
     "provider": "github",
     "repository": "i2mint/culpa",
-    "sha": "13e8d1979e2053de27b6060c29059048f1458e7a",
+    "sha": "b4ed1489f1114df7cf949ae6b0aa046a3ff9e90a",
     "sha_in_history": true,
     "ref": "refs/heads/main",
     "ref_name": "main",
-    "run_id": "51106728084",
-    "run_url": "https://github.com/i2mint/culpa/actions/runs/51106728084",
+    "run_id": "51108113475",
+    "run_url": "https://github.com/i2mint/culpa/actions/runs/51108113475",
     "server_url": "https://github.com"
   },
   "tools": {
@@ -58,20 +56,18 @@
   },
   "site": {
     "modules_documented": 18,
-    "objects_documented": 173
+    "objects_documented": 174
   },
   "pypi": {
     "checked": true,
-    "latest": "0.0.11",
-    "relation": "ahead",
+    "latest": "0.0.12",
+    "relation": "same",
     "error": null
   },
-  "reproduce": "git clone https://github.com/i2mint/culpa && cd culpa\ngit checkout 767020fd649dbefc1ca63385554e94532b299ba9\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
+  "reproduce": "git clone https://github.com/i2mint/culpa && cd culpa\ngit checkout b4ed1489f1114df7cf949ae6b0aa046a3ff9e90a\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
   "warnings": [],
   "alignment": {
-    "aligned": false,
-    "notes": [
-      "The documented version (0.0.12) is ahead of the latest release on PyPI (0.0.11): these docs describe unreleased code."
-    ]
+    "aligned": true,
+    "notes": []
   }
 }

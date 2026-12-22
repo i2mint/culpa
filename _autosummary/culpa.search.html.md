@@ -35,7 +35,7 @@ docstrings below still cite as the record of why each choice was made.
 | [`find_maximal_good_sets`](#culpa.search.find_maximal_good_sets)(changes, evaluate, \*)  | Enumerate maximal good subsets of `changes`, cheapest-dropped first.                 |
 | [`halve_first`](#culpa.search.halve_first)(evaluate, candidates, \*[, ...])   | Shrink a known-bad set by halving; QuickXplain only for a failure across the halves. |
 | [`independent_components`](#culpa.search.independent_components)(changes, files_of)      | Split changes into groups that cannot possibly interact via files.                   |
-| [`ordered`](#culpa.search.ordered)(shrink, key)                           | `shrink` with its candidates sorted by `key` first: the order seam.                  |
+| [`ordered`](#culpa.search.ordered)(shrink, key, \*[, depends_on])         | `shrink` with its candidates sorted by `key` first: the order seam.                  |
 | [`quickxplain`](#culpa.search.quickxplain)(evaluate, candidates, \*[, ...])   | Shrink a known-bad set to one minimal conflict, in O(k log n) evaluations.           |
 | [`shrink_linear`](#culpa.search.shrink_linear)(evaluate, candidates, \*[, ...]) | One-at-a-time conflict shrinking: `n` evaluations, dead simple.                      |
 
@@ -196,7 +196,8 @@ Enumerate maximal good subsets of `changes`, cheapest-dropped first.
     `on_event` by name, and returns a [`culpa.split.Split`](culpa.split.html.md#culpa.split.Split). The first failure after
     `split_after` changes were found failing on their own is split, once, and
     what is left is searched as usual. A failure that `suspects` or `narrow`
-    has a clue for is not: following the clue is cheaper. `None` (default): one
+    has a clue for is not: following the clue is cheaper (unless a narrowed
+    check could not be run). `None` (default): one
     conflict at a time.
   * **split_after** ([`int`](https://docs.python.org/3/builtins/functions.html#int)) – How many changes the search must have found failing on their own
     before it splits (default 1, so one broken change costs what it did).
@@ -274,7 +275,7 @@ turns one `2**n` search into several much smaller ones.
 * **Return type:**
   [`List`](https://docs.python.org/3/library/typing.html#typing.List)[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]
 
-### culpa.search.ordered(shrink, key)
+### culpa.search.ordered(shrink, key, `*`, depends_on=None)
 
 `shrink` with its candidates sorted by `key` first: the order seam.
 
@@ -283,6 +284,9 @@ which changes share a half. Riskiest first (a per-item risk score)
 keeps the likely culprits together, and the half that holds them is usually the
 one that fails: measured on random worlds, about a third fewer runs when the
 risks are informative, whichever shrink is used (i2mint/mergeset#75).
+
+With `depends_on` (`child -> parent`) an item still comes after the ones it needs:
+before them, [`quickxplain()`](#culpa.search.quickxplain) would blame it for one that fails alone.
 
 ```pycon
 >>> runs = []
