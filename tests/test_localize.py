@@ -4,6 +4,7 @@ import pytest
 
 from culpa import Outcome, Verdict, World, localize, tiered, split_culprits
 from culpa.base import as_oracle
+from culpa.evidence import Evidence
 from itertools import combinations
 
 from culpa.plan import big_bang_runs, entropy, funnel
@@ -257,43 +258,74 @@ def test_a_culprit_refuted_by_confirm_is_reported_as_a_flake():
 # --- A search cut short says what it did not settle (#6) ---------------------------
 
 
-def _check_partition(found, w):
+def _cut_short(w, **kwargs):
+    """``localize`` on ``w``, its partition checked, with the sets seen passing/failing."""
+    passed, failed = set(), set()
+
+    def ev(s):
+        outcome = w.oracle(s)
+        (failed if outcome.verdict is Verdict.FAIL else passed).add(s)
+        return outcome
+
+    found = localize(w.items, ev, **kwargs)
     groups = [found.kept, found.dropped, found.cleared, found.undecided]
     assert frozenset().union(*groups) == found.items
     assert sum(map(len, groups)) == len(found.items)
     if found.exhausted:
         assert not found.cleared and not found.undecided
-        return
-    # Nothing cleared is broken, and no culprit is lost: named, or undecided.
-    assert not found.cleared & w.culprits
-    assert w.culprits <= found.dropped | found.undecided
-    # Every dropped item has a found conflict to answer for it.
-    assert found.dropped == frozenset().union(*found.conflicts) - found.kept
+    return found, passed, failed
 
 
 @pytest.mark.parametrize("strategy", ["split", "conflicts"])
-def test_a_budget_leaves_no_item_with_a_forced_verdict(strategy):
-    for seed in range(40):
-        for max_runs in (0, 1, 2, 5, 9, 17, 33, 65):
-            w = World.random(30, p=0.08, pair_rate=0.003, seed=seed)
-            found = localize(w.items, w.oracle, strategy=strategy, max_runs=max_runs)
-            _check_partition(found, w)
+@pytest.mark.parametrize("p, pair_rate", [(0.08, 0.003), (0.0, 0.008)])
+def test_a_budget_forces_no_verdict(strategy, p, pair_rate):
+    partial = interactions = 0
+    for seed in range(30):
+        for max_runs in (0, 1, 2, 5, 9, 14, 21, 33, 65):
+            w = World.random(26, p=p, pair_rate=pair_rate, seed=seed)
+            weight = {item: 1 + k % 5 for k, item in enumerate(w.items)}.get
+            found, passed, failed = _cut_short(
+                w, strategy=strategy, max_runs=max_runs, weight=weight
+            )
+            if not found.exhausted:
+                partial += 1
+                interactions += len(found.interactions)
+                # Kept is the most valuable set that passed.
+                worth = max((sum(map(weight, good)) for good in passed), default=0)
+                assert sum(map(weight, found.kept)) == worth
+            # Kept ran and passed; dropped is known to fail when added back to it.
+            assert not found.kept or found.kept in passed
+            assert all(w.truly_fails(found.kept | {i}) for i in found.dropped)
+            assert w.culprits <= found.dropped | found.undecided
+            assert not any(f <= found.kept | found.cleared for f in failed)
+            assert all(any(i in good for good in passed) for i in found.cleared)
+    assert partial > 50 and interactions > 5
 
 
-@pytest.mark.parametrize("strategy", ["split", "conflicts"])
-def test_no_failure_seen_lies_within_the_cleared_items(strategy):
-    for seed in range(40):
-        for max_runs in (3, 6, 10, 15, 22):
-            w = World.random(24, p=0.0, pair_rate=0.008, seed=seed)
-            failed = []
+def test_a_flaky_failure_drops_nothing_that_passed():
+    first = iter([False])  # only the first run ever fails
+    ev = lambda s: next(first, True)
+    found = localize("abcdefgh", ev, confirm=ev, max_runs=20)
+    assert found.kept == frozenset("abcdefgh") and not found.dropped
+    assert found.suspected_flakes
 
-            def ev(s, w=w, failed=failed):
-                if w.truly_fails(s):
-                    failed.append(s)
-                return not w.truly_fails(s)
+    for seed in range(60):
+        w = World.random(30, 0.05, false_fail=0.15, seed=seed)
+        found, *_ = _cut_short(w, confirm=w.oracle, max_runs=25)
+        assert found.exhausted or len(found.dropped - w.culprits) <= 4
 
-            found = localize(w.items, ev, strategy=strategy, max_runs=max_runs)
-            assert not any(f <= found.cleared for f in failed)
+
+def test_what_passed_as_a_whole_is_kept_even_when_the_budget_trips():
+    found = localize("abc", lambda s: True, max_runs=1)
+    assert found.kept == frozenset("abc") and "cleared" not in found.summary()
+
+
+def test_neither_side_of_an_interaction_is_dropped_before_the_other_is_kept():
+    pair = frozenset("ab")
+    found = localize("ab", lambda s: True, known_conflicts=[pair], max_runs=0)
+    assert found.undecided == pair and not found.dropped
+    with_a = Evidence(passed={frozenset("ac")}).sort_items("abc", conflicts=[pair])
+    assert with_a.kept == frozenset("ac") and with_a.dropped == frozenset("b")
 
 
 def test_an_error_leaves_the_items_it_hid_undecided():
@@ -310,15 +342,62 @@ def test_an_error_leaves_the_items_it_hid_undecided():
     assert first.undecided == {"a", "b"} and not first.dropped
 
 
-def test_what_needs_a_culprit_is_dropped_with_it_not_undecided():
+def test_an_error_after_a_good_set_keeps_it():
+    # 'a'+'b' and 'c'+'d' clash; the runner dies once a maximal good set was found.
+    clashes = [frozenset("ab"), frozenset("cd")]
+    good = []
+
+    def ev(s):
+        if good:
+            return Outcome(s, Verdict.ERROR, note="gone")
+        fails = any(c <= s for c in clashes)
+        if not fails and len(s) == 3:
+            good.append(s)
+        return Outcome(s, Verdict.FAIL if fails else Verdict.PASS)
+
+    found = localize("abcde", ev, known_conflicts=clashes, all_conflicts=True)
+    assert found.error == "gone" and not found.exhausted
+    assert found.kept == good[0] and found.dropped == frozenset("abcde") - good[0]
+
+
+def test_what_needs_a_culprit_is_dropped_with_it():
     ev = as_oracle(lambda s: not s & {"a", "z"})
-    needs = {"b": "a", "c": "b"}
+    needs = {"b": "a", "c": "b", "x": "outside", "outside": "a"}
     found = localize("abcxyz", ev, depends_on=needs, known_culprits=["a"], max_runs=0)
     assert found.dropped == {"a", "b", "c"} and found.undecided == {"x", "y", "z"}
 
 
-def test_a_failure_inside_a_passing_set_decides_nothing():
-    from culpa.evidence import Evidence
+@pytest.mark.parametrize(
+    "passed, failed, conflicts, expected",
+    [
+        # a failure inside a passing set is a flake
+        (["abc"], ["ab"], [], ("abc", "", "", "d")),
+        # {a,b} failed though each passed elsewhere; it also explains {a,b,c,d}
+        (["ac", "bd"], ["ab", "abcd"], [], ("bd", "", "c", "a")),
+        # c was never seen passing: the failure may be its doing, so a is cleared
+        (["a", "b"], ["abc"], [], ("b", "", "a", "cd")),
+        # a known culprit explains the failure, and a conflict around it says nothing
+        (["b", "d"], ["abd"], ["a", "ab"], ("d", "a", "b", "c")),
+        # b goes because a stays, which explains the failure of {b,c}
+        (["ad", "b", "c"], ["bc"], ["ab"], ("ad", "b", "c", "")),
+        # {a,b} failed once and passed once: a flake, outside the kept set too
+        (["ab", "cd"], ["ab"], [], ("cd", "", "ab", "")),
+        # a conflict that passed when run again is no conflict
+        (["abcd"], ["abcd"], ["abcd"], ("abcd", "", "", "")),
+    ],
+)
+def test_what_the_runs_say_about_each_item(passed, failed, conflicts, expected):
+    evidence = Evidence({*map(frozenset, passed)}, {*map(frozenset, failed)})
+    verdicts = evidence.sort_items("abcd", conflicts=map(frozenset, conflicts))
+    assert tuple("".join(sorted(group)) for group in verdicts) == expected
 
-    evidence = Evidence(passed={frozenset("abc")}, failed={frozenset("ab")})
-    assert evidence.sort_items("abcd") == (frozenset("abc"), frozenset("d"))
+
+def test_the_set_kept_so_far_is_the_cheapest_to_drop_the_rest_of():
+    evidence = Evidence(passed={frozenset("ab"), frozenset("c")})
+    cost = {"a": 1, "b": 1, "c": 9}
+
+    def drop_cost(good):
+        return sum(cost[i] for i in "abc" if i not in good)
+
+    assert evidence.sort_items("abc").kept == frozenset("ab")
+    assert evidence.sort_items("abc", preference=drop_cost).kept == frozenset("c")

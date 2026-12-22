@@ -40,7 +40,13 @@ from typing import (
 )
 
 from culpa.base import Item, ItemSet, Outcome, OutcomeLike, Verdict, set_key
-from culpa.prereq import Dependencies, close_down, close_up, largest_closed_subset
+from culpa.prereq import (
+    Dependencies,
+    close_down,
+    close_up,
+    edges_within,
+    largest_closed_subset,
+)
 
 Evaluate = Callable[[ItemSet], OutcomeLike]
 
@@ -379,11 +385,7 @@ def find_maximal_good_sets(
     [('a', 'c')]
     """
     all_changes = frozenset(changes)
-    parents = {
-        child: parent
-        for child, parent in (depends_on or {}).items()
-        if child in all_changes and parent in all_changes
-    }
+    parents = edges_within(depends_on or {}, all_changes)
     state = SearchState()
     for c in known_conflicts:
         state.add_conflict(frozenset(c))
