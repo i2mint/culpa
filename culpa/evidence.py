@@ -6,14 +6,15 @@ verdict. :class:`Evidence` remembers the sets that passed and failed, and sorts 
 into four groups by what those runs say:
 
 - **kept**: the best set that ran as a whole and passed;
-- **dropped**: known to fail when added back to the kept set (a culprit, the other side
-  of an interaction with a kept item), or needing an item that is;
+- **dropped**: a conflict the search found, or was told of, says it fails when added back
+  to the kept set with what it needs (a culprit, the other side of an interaction with a
+  kept item). One failing run nobody shrank is not enough: it may be a flake;
 - **cleared**: seen in a passing set, so not failing on its own, and in no failing set
   still to explain. No failing set seen lies within kept and cleared together, so their
   union is the natural next set to run;
 - **undecided**: no run says. The item was never in a set that passed, or belongs to a
   failing set (an interaction found, or a failure not yet shrunk) of which it is not
-  settled which member has to go.
+  settled which member has to go, or needs an undecided item.
 
 A PASS is trusted and a FAIL is not (validation is monotone: a subset of a good set is
 good), so a failing set inside a passing one is a flake and says nothing.
@@ -36,7 +37,7 @@ from dataclasses import dataclass, field
 from typing import Callable, Iterable, List, NamedTuple, Optional, Set
 
 from culpa.base import Evaluate, Item, ItemSet, OutcomeLike, Verdict
-from culpa.prereq import Dependencies, close_up
+from culpa.prereq import Dependencies, close_down, close_up
 
 
 class Verdicts(NamedTuple):
@@ -81,6 +82,19 @@ class Evidence:
 
         return evaluate_and_record
 
+    def _flaked(self, failure: ItemSet) -> bool:
+        """Did ``failure`` pass, alone or inside a larger set?"""
+        return any(failure <= good for good in self.passed)
+
+    def believed(self, conflicts: Iterable[ItemSet]) -> List[ItemSet]:
+        """The minimal ones of ``conflicts``, without those that passed when run again.
+
+        >>> evidence = Evidence(passed={frozenset('cd')})
+        >>> [sorted(c) for c in evidence.believed(map(frozenset, ['a', 'ab', 'cd']))]
+        [['a']]
+        """
+        return _minimal(c for c in map(frozenset, conflicts) if not self._flaked(c))
+
     def sort_items(
         self,
         items: Iterable[Item],
@@ -94,7 +108,7 @@ class Evidence:
         Args:
             items: Every item in play.
             conflicts: Sets known to fail, by the search or beforehand.
-            parents: ``item -> the item it needs``: what needs a dropped item is dropped.
+            parents: ``item -> the item it needs``: an item goes with what it needs.
             preference: Sort key of the passing sets, best first, to choose the kept one
                 (default: the largest).
 
@@ -108,6 +122,7 @@ class Evidence:
         (['a'], ['b'])
         """
         items = frozenset(items)
+        parents = parents or {}
 
         def drop_order(good: ItemSet) -> tuple:
             return (len(items - good), tuple(sorted(map(str, items - good))))
@@ -115,26 +130,27 @@ class Evidence:
         goods = [good & items for good in self.passed]
         kept = min(goods, key=preference or drop_order, default=frozenset())
 
-        def flaked(failure: ItemSet) -> bool:
-            return any(failure <= good for good in self.passed)
-
-        known = _minimal(c for c in map(frozenset, conflicts) if not flaked(c))
-        blocked = {
-            item for c in known if len(c - kept) == 1 for item in c - kept
-        } & items
-        dropped = (close_up(blocked, parents or {}) & items) - kept
+        known = self.believed(conflicts)
+        missing = [conflict - kept for conflict in known]
+        dropped = {
+            item
+            for item in (items - kept if missing else ())
+            if any(rest <= close_down({item}, parents) for rest in missing)
+        }
 
         unseen = items.difference(dropped, *self.passed)
         undecided = set(unseen)
-        for failure in _minimal([*known, *(f for f in self.failed if not flaked(f))]):
+        unflaked = (f for f in self.failed if not self._flaked(f))
+        for failure in _minimal([*known, *unflaked]):
             # A failure holding an unseen item may be that item's doing. One whose members
             # all passed elsewhere is an interaction still to find: suspect them all.
             if not failure & unseen and not failure & dropped:
                 undecided |= failure
-        undecided = (undecided & items) - kept - dropped
+        settled = kept | dropped
+        undecided = close_up((undecided & items) - settled, parents) & (items - settled)
         return Verdicts(
             kept=kept,
             dropped=frozenset(dropped),
-            cleared=items - kept - dropped - undecided,
-            undecided=frozenset(undecided),
+            cleared=items - settled - undecided,
+            undecided=undecided,
         )

@@ -340,7 +340,7 @@ def localize(
         flakes: Sequence[ItemSet] = (),
     ) -> Localization:
         """The answer of a search cut short: what the runs so far say, and no more."""
-        conflicts = known if conflicts is None else conflicts
+        conflicts = evidence.believed(known if conflicts is None else conflicts)
         verdicts = evidence.sort_items(
             universe, conflicts=conflicts, parents=parents, preference=drop_cost
         )

@@ -382,6 +382,12 @@ def test_what_needs_a_culprit_is_dropped_with_it():
         (["ad", "b", "c"], ["bc"], ["ab"], ("ad", "b", "c", "")),
         # {a,b} failed once and passed once: a flake, outside the kept set too
         (["ab", "cd"], ["ab"], [], ("cd", "", "ab", "")),
+        # a "culprit" that passed when run again is cleared, not dropped
+        (["a", "bcd"], [], ["a"], ("bcd", "", "a", "")),
+        # a clash found between two items that each passed, neither of them kept
+        (["a", "b", "cd"], [], ["ab"], ("cd", "", "", "ab")),
+        # one failing run nobody shrank does not drop b
+        (["acd"], ["abcd"], [], ("acd", "", "", "b")),
         # a conflict that passed when run again is no conflict
         (["abcd"], ["abcd"], ["abcd"], ("abcd", "", "", "")),
     ],
@@ -390,6 +396,56 @@ def test_what_the_runs_say_about_each_item(passed, failed, conflicts, expected):
     evidence = Evidence({*map(frozenset, passed)}, {*map(frozenset, failed)})
     verdicts = evidence.sort_items("abcd", conflicts=map(frozenset, conflicts))
     assert tuple("".join(sorted(group)) for group in verdicts) == expected
+
+
+def test_an_item_shares_the_fate_of_what_it_needs():
+    pair = frozenset("ab")
+    clash = Evidence().sort_items("ab", conflicts=[pair], parents={"b": "a"})
+    assert clash.dropped == {"b"} and clash.undecided == {"a"}  # b cannot come alone
+    # c passed (once, without what it needs), but a is still undecided.
+    evidence = Evidence(passed={frozenset("de"), frozenset("c")})
+    assert evidence.sort_items("acde").cleared == {"c"}
+    assert evidence.sort_items("acde", parents={"c": "a"}).undecided == {"a", "c"}
+
+
+@pytest.mark.parametrize("strategy", ["split", "conflicts"])
+def test_a_partial_answer_names_only_conflicts_it_believes(strategy):
+    first = iter([False])
+    ev = lambda s: next(first, True)
+    found = localize("ab", ev, strategy=strategy, confirm=ev, max_runs=3)
+    assert not any(c <= found.kept for c in found.conflicts)
+    found = localize(
+        "abcd",
+        lambda s: True,
+        strategy=strategy,
+        known_culprits="a",
+        known_conflicts=["ab"],
+        max_runs=0,
+    )
+    assert found.conflicts == [frozenset("a")]
+
+
+def test_a_partial_answer_counts_its_runs_and_flakes():
+    w = World.random(40, p=0.1, seed=2)
+    for max_runs in (3, 12, 30):
+        before = w.runs
+        assert localize(w.items, w.oracle, max_runs=max_runs).runs == w.runs - before
+    flaky = iter([False, False, False])  # all, 'a', then the runner recovers
+    found = localize(
+        "abcd", lambda s: next(flaky, True), confirm=lambda s: True, max_runs=3
+    )
+    assert frozenset("a") in found.suspected_flakes and not found.exhausted
+    pairs = [frozenset("ab"), frozenset("cd")]
+    ev = as_oracle(lambda s: not any(c <= s for c in pairs))
+    cut = localize(
+        "abcd",
+        ev,
+        strategy="conflicts",
+        known_conflicts=pairs,
+        all_conflicts=True,
+        max_runs=1,
+    )
+    assert cut.exhausted and not cut.conflicts_complete
 
 
 def test_the_set_kept_so_far_is_the_cheapest_to_drop_the_rest_of():
