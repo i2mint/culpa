@@ -39,7 +39,16 @@ from typing import (
     Tuple,
 )
 
-from culpa.base import Evaluate, Item, ItemSet, Outcome, OutcomeLike, Verdict, set_key
+from culpa.base import (
+    Evaluate,
+    Item,
+    ItemSet,
+    Outcome,
+    OutcomeLike,
+    Verdict,
+    runs_of,
+    set_key,
+)
 from culpa.prereq import (
     Dependencies,
     close_down,
@@ -434,10 +443,9 @@ def find_maximal_good_sets(
         if parents:
             subset = close_down(subset, parents)
         result = oracle(subset)
-        if not getattr(result, "cached", False):
-            state.evaluations += 1  # only real runs cost anything
-            if oracle is not evaluate and oracle is not confirm:
-                state.narrowed_evaluations += 1
+        state.evaluations += runs_of(result)  # only real runs cost anything
+        if oracle is not evaluate and oracle is not confirm:
+            state.narrowed_evaluations += runs_of(result)
         emit(
             "evaluated",
             {

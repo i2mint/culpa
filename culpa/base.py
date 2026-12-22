@@ -72,6 +72,19 @@ class OutcomeLike(Protocol):
     verdict: Verdict
 
 
+def runs_of(outcome: OutcomeLike) -> int:
+    """How many real runs ``outcome`` cost: none from a log, and one unless it says more.
+
+    An oracle that runs a set several times says so with a ``runs`` attribute.
+
+    >>> runs_of(Outcome('a', Verdict.PASS)), runs_of(Outcome('a', Verdict.PASS, cached=True))
+    (1, 0)
+    """
+    if getattr(outcome, "cached", False):
+        return 0
+    return getattr(outcome, "runs", 1)
+
+
 @dataclass(frozen=True)
 class Outcome:
     """A plain outcome record, for oracles that have nothing richer to return.

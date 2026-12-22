@@ -32,16 +32,22 @@ expensive tier only ever runs on sets the cheap ones passed.
 
 from __future__ import annotations
 
+import math
 import time
 from functools import partial
 from dataclasses import dataclass, field
 from typing import Callable, Dict, Iterable, List, Mapping, Optional, Sequence, Union
 
-from culpa.base import Item, ItemSet, Outcome, OutcomeLike, Verdict, set_key
+from culpa.base import Item, ItemSet, Outcome, OutcomeLike, Verdict, runs_of, set_key
 from culpa.clusters import cluster_groups, split_clusters
 from culpa.evidence import Evidence
 from culpa.pooling import PoolSize, as_pool_size
-from culpa.prereq import Dependencies, edges_within, largest_closed_subset
+from culpa.prereq import (
+    Dependencies,
+    close_down,
+    edges_within,
+    largest_closed_subset,
+)
 from culpa.search import (
     Evaluate,
     find_maximal_good_sets,
@@ -84,6 +90,9 @@ class Localization:
     error: str = ""
     #: Failing sets that passed when run again: evidence of a flaky oracle.
     suspected_flakes: List[ItemSet] = field(default_factory=list)
+    #: How sure each conflict is to be real, for those run again by a ``confirm`` that says
+    #: so (:func:`culpa.confidence.until_sure`): a probability.
+    confidence: Dict[ItemSet, float] = field(default_factory=dict)
     #: After a search cut short (a budget, an ERROR): items seen in a set that passed, and
     #: in no failure still to explain. ``kept | cleared`` is the next set worth running.
     #: Empty when the search finished.
@@ -135,6 +144,9 @@ class Localization:
                 + "; ".join("+".join(sorted(map(str, c))) for c in self.interactions)
                 + "."
             )
+        if self.confidence:
+            least = _percent(min(self.confidence.values()))
+            parts.append(f"{len(self.confidence)} confirmed, at least {least} sure.")
         if self.cleared or self.undecided:
             parts.append(
                 f"{len(self.cleared)} cleared but not yet run with the kept set, "
@@ -152,6 +164,15 @@ class Localization:
             else:
                 parts.append(f"Stopped: {self.stopped_because}.")
         return " ".join(parts)
+
+
+def _percent(chance: float) -> str:
+    """``chance`` as a percentage, rounded down: it never claims more than there is.
+
+    >>> _percent(0.9987), _percent(0.5)
+    ('99.8%', '50%')
+    """
+    return f"{math.floor(chance * 1000) / 10:g}%"
 
 
 def _conflict_order(conflict: ItemSet) -> tuple:
@@ -349,7 +370,9 @@ def localize(
         weight: ``item -> cost of dropping it`` (higher means keep it).
         confirm: An oracle that really runs a set again, used to confirm each minimal
             failing set (culprits included) once before believing it (for flaky
-            oracles). A plain bool oracle is accepted.
+            oracles). A plain bool oracle is accepted. For more than one run, and a
+            confidence for each: ``culpa.until_sure(evaluate)``. It is asked once per
+            set, so what it runs can pass ``max_runs`` by a few.
         all_conflicts: Find every minimal failing set, not only those that stand
             between the items and one maximal good set (default False: cheaper). Sets
             ``conflicts_complete`` when the search finishes.
@@ -397,6 +420,12 @@ def localize(
         evaluate_many = prepared(_accepting_bools_many(evaluate_many))
     if confirm is not None:
         confirm = evidence.recording(confirm)
+
+    def confidence_in(conflicts: Iterable[ItemSet]) -> Dict[ItemSet, float]:
+        """What ``confirm`` said of ``conflicts``, each run with all it needs."""
+        sure = {c: evidence.confidence.get(close_down(c, parents)) for c in conflicts}
+        return {c: chance for c, chance in sure.items() if chance is not None}
+
     known = [frozenset({c}) for c in known_culprits if c in universe]
     known += [k for k in (frozenset(c) & universe for c in known_conflicts) if k]
     split = split_culprits
@@ -460,6 +489,7 @@ def localize(
             stopped_because=why,
             error=error,
             suspected_flakes=list(flakes),
+            confidence=confidence_in(conflicts),
         )
 
     if strategy != "conflicts":
@@ -467,9 +497,8 @@ def localize(
         if max_runs is not None and max_runs < 1:
             return unfinished(f"aborted: max_runs ({max_runs}) reached")
         first = oracle(candidates)
-        if not getattr(first, "cached", False):
-            split_runs += 1
-            split_rounds += 1
+        split_runs += runs_of(first)
+        split_rounds += runs_of(first)
         if first.verdict is Verdict.ERROR:
             why = getattr(first, "note", "") or "an evaluation could not be performed"
             return unfinished(f"aborted: {why}", error=why, runs=split_runs)
@@ -538,4 +567,5 @@ def localize(
         conflicts_complete=all_conflicts and state.exhausted,
         stopped_because=state.stopped_because,
         suspected_flakes=flakes,
+        confidence=confidence_in(conflicts),
     )

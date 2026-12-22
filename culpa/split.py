@@ -35,7 +35,7 @@ import time
 from dataclasses import dataclass, field
 from typing import Callable, Iterable, List, Mapping, Optional, Tuple, Union
 
-from culpa.base import Evaluate, Item, ItemSet, OutcomeLike, Verdict, set_key
+from culpa.base import Evaluate, Item, ItemSet, OutcomeLike, Verdict, runs_of, set_key
 from culpa.pooling import PoolSize, PoolState, as_pool_size, next_pool_size
 from culpa.prereq import (
     Dependencies,
@@ -149,6 +149,8 @@ def split_culprits(
         confirm: An oracle that really runs a set again (for flaky oracles). When
             given, every culprit, deduced or seen, is run alone once more through it
             before it is believed; one that passes there is reported as unexplained.
+            :func:`culpa.confidence.until_sure` makes one that runs it as often as it
+            takes.
         max_runs, max_seconds: Budgets; the answer so far is returned when one trips.
         on_event: ``(event_name, payload)`` progress callback: ``'split_run'`` after
             each run, ``'culprit'`` and ``'unexplained'`` as they are found.
@@ -205,9 +207,8 @@ def split_culprits(
             raise _Stop(f"max_seconds ({max_seconds}) reached")
         subset = background | closed(pool)
         outcome = oracle(subset)
-        if not getattr(outcome, "cached", False):
-            result.runs += 1
-            result.rounds += 1
+        result.runs += runs_of(outcome)
+        result.rounds += runs_of(outcome)
         emit(
             "split_run",
             {"subset": set_key(map(str, subset)), "verdict": outcome.verdict.value},

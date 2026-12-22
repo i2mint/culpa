@@ -32,7 +32,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from typing import Callable, Dict, Iterable, List, Mapping, Optional, Sequence
 
-from culpa.base import Evaluate, Item, ItemSet, OutcomeLike, Verdict, set_key
+from culpa.base import Evaluate, Item, ItemSet, OutcomeLike, Verdict, runs_of, set_key
 from culpa.plan import two_round_design
 from culpa.prereq import (
     Dependencies,
@@ -218,9 +218,9 @@ def split_in_two_rounds(
     ) -> None:
         emit("round", {"sets": len(subsets)})
         outcomes = ask_many(oracle, subsets)
-        paid = sum(not getattr(outcome, "cached", False) for outcome in outcomes)
-        result.runs += paid
-        result.rounds += bool(paid)
+        paid = [runs_of(outcome) for outcome in outcomes]
+        result.runs += sum(paid)
+        result.rounds += max(paid)  # the runs of one set wait for each other
         errors: List[str] = []
         for subset, outcome in zip(subsets, outcomes):
             named = set_key(map(str, subset))

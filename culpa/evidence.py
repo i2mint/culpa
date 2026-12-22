@@ -34,7 +34,7 @@ good), so a failing set inside a passing one is a flake and says nothing.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Callable, Iterable, List, NamedTuple, Optional, Sequence, Set
+from typing import Callable, Dict, Iterable, List, NamedTuple, Optional, Sequence, Set
 
 from culpa.base import Evaluate, Item, ItemSet, OutcomeLike, Verdict
 from culpa.prereq import Dependencies, close_down, close_up
@@ -68,6 +68,8 @@ class Evidence:
 
     passed: Set[ItemSet] = field(default_factory=set)
     failed: Set[ItemSet] = field(default_factory=set)
+    #: How sure an oracle was that a set it saw failing really fails, when it said so.
+    confidence: Dict[ItemSet, float] = field(default_factory=dict)
 
     def recording(self, evaluate: Evaluate) -> Evaluate:
         """``evaluate``, with every answer it gives remembered here."""
@@ -78,6 +80,9 @@ class Evidence:
                 self.passed.add(frozenset(subset))
             elif outcome.verdict is Verdict.FAIL:
                 self.failed.add(frozenset(subset))
+                sure = getattr(outcome, "confidence", None)
+                if sure is not None:
+                    self.confidence[frozenset(subset)] = sure
             return outcome
 
         return evaluate_and_record
