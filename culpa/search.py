@@ -23,15 +23,12 @@ docstrings below still cite as the record of why each choice was made.
 
 from __future__ import annotations
 
-import heapq
-import itertools
 import time
 from dataclasses import dataclass, field
 from typing import (
     Callable,
     Dict,
     Iterable,
-    Iterator,
     List,
     Optional,
     Sequence,
@@ -49,6 +46,8 @@ from culpa.base import (
     runs_of,
     set_key,
 )
+from culpa.hitting import LEAST_SHARE, MAX_CHECKS, HittingSets
+from culpa.hitting import minimal_hitting_sets  # noqa: F401 (re-exported)
 from culpa.prereq import (
     Dependencies,
     close_down,
@@ -233,58 +232,6 @@ _register_optional_shrinks()
 
 
 # --------------------------------------------------------------------------
-# Hitting sets (Reiter's HS-tree, best-first by weight)
-# --------------------------------------------------------------------------
-
-
-def minimal_hitting_sets(
-    conflicts: Sequence[ItemSet],
-    *,
-    weight: Optional[Callable[[Item], float]] = None,
-    limit: Optional[int] = None,
-) -> Iterator[ItemSet]:
-    """Yield minimal hitting sets of ``conflicts``, cheapest total weight first.
-
-    A hitting set touches every conflict; its complement is therefore a set with
-    no known conflict inside it. Enumerating hitting sets cheapest-first means
-    the solver proposes dropping the *least valuable* changes first.
-
-    >>> hs = minimal_hitting_sets([frozenset({'a', 'b'}), frozenset({'b', 'c'})])
-    >>> [sorted(h) for h in itertools.islice(hs, 3)]
-    [['b'], ['a', 'c']]
-    """
-    conflicts = [frozenset(c) for c in conflicts if c]
-    if not conflicts:
-        yield frozenset()
-        return
-    weight = weight or (lambda _: 1.0)
-    seen: Set[ItemSet] = set()
-    found: List[ItemSet] = []
-    heap: List[Tuple[float, int, ItemSet]] = []
-    counter = itertools.count()
-    heapq.heappush(heap, (0.0, next(counter), frozenset()))
-    n_yielded = 0
-    while heap:
-        cost, _, node = heapq.heappop(heap)
-        unhit = next((c for c in conflicts if not (c & node)), None)
-        if unhit is None:
-            if any(prior <= node for prior in found):
-                continue  # not minimal
-            found.append(node)
-            n_yielded += 1
-            yield node
-            if limit is not None and n_yielded >= limit:
-                return
-            continue
-        for member in sorted(unhit):
-            child = node | {member}
-            if child in seen:
-                continue
-            seen.add(child)
-            heapq.heappush(heap, (cost + weight(member), next(counter), child))
-
-
-# --------------------------------------------------------------------------
 # The main loop
 # --------------------------------------------------------------------------
 
@@ -304,6 +251,12 @@ class SearchState:
     #: False when the search stopped before it knew whether its last good set could
     #: still grow (possible with ``depends_on`` only).
     maximality_proven: bool = True
+    #: Whether no other good set can drop less than the cheapest one found. False when so
+    #: many conflicts overlap that the ways to resolve them were no longer tried cheapest
+    #: first (``max_checks``), or when prerequisites (``depends_on``) made the last set
+    #: found drop more than its conflicts ask for. True once every way was tried
+    #: (``exhausted``).
+    cheapest_proven: bool = True
     stopped_because: str = ""
     #: Set when an evaluation could not be performed at all. The results below
     #: are not wrong so much as unfinished, and must not be presented as an
@@ -332,6 +285,7 @@ def find_maximal_good_sets(
     max_evaluations: Optional[int] = None,
     max_seconds: Optional[float] = None,
     max_sets: Optional[int] = None,
+    max_checks: Optional[int] = MAX_CHECKS,
     shrink: Callable[..., ItemSet] = quickxplain,
     suspects: Optional[Callable[[Outcome, ItemSet], ItemSet]] = None,
     narrow: Optional[Callable[[Outcome, ItemSet], Optional[Evaluate]]] = None,
@@ -354,7 +308,11 @@ def find_maximal_good_sets(
             drops everything stacked on it. See :mod:`culpa.prereq`.
         weight: ``id -> cost of dropping it``. Higher means "keep me".
         max_evaluations, max_seconds, max_sets: Budgets. Whichever trips first
-            stops the search; partial results are always returned.
+            stops the search; partial results are always returned. Seconds are also
+            looked at while choosing the next set to run, never during a run.
+        max_checks: Work the whole search may spend on comparing ways to resolve the
+            conflicts, to try the cheapest first (:mod:`culpa.hitting`); past it, a cheap
+            one is tried and ``cheapest_proven`` is ``False``. ``None``: no limit.
         shrink: Conflict-minimization strategy (:func:`quickxplain` by default).
         suspects: ``(failed evaluation, the set) -> the changes it implicates``.
             Lets the search shrink within the implicated changes instead of
@@ -662,21 +620,47 @@ def find_maximal_good_sets(
 
     found_here: List[ItemSet] = []  # `known_conflicts` apart
     has_split = False
+
+    def check_time() -> None:
+        if max_seconds is not None and time.time() - started >= max_seconds:
+            raise _OutOfTime(f"max_seconds ({max_seconds}) reached")
+
     # Complements of minimal hitting sets are the only candidates worth trying.
     # The conflict list grows as we go, so the enumeration is restarted each
     # time it changes; `tried` keeps the restarts from re-proposing old ideas.
     tried: Set[ItemSet] = set()
+    hitting_sets, hitting = None, []  # the enumeration, and the conflicts it hits
+    checks = 0  # spent on the enumerations before this one
     while True:
         reason = budget_exceeded()
         if reason:
             state.stopped_because = reason
             break
-        candidate = _next_candidate(all_changes, state, tried, weight, parents)
+        try:
+            if hitting_sets is None or hitting != state.conflicts:
+                hitting = list(state.conflicts)
+                checks += hitting_sets.checks if hitting_sets else 0
+                hitting_sets = HittingSets(
+                    hitting,
+                    weight=weight,
+                    max_checks=_checks_left(max_checks, checks),
+                    on_step=check_time,
+                )
+            candidate, dropped = _next_candidate(
+                hitting_sets, all_changes, state, tried, parents
+            )
+        except _OutOfTime as stop:
+            state.stopped_because = str(stop)
+            break
         if candidate is None:
-            state.exhausted = True
+            state.exhausted = state.cheapest_proven = True  # nothing left untried
             state.stopped_because = "search space exhausted"
             break
         tried.add(candidate)
+        # What comes later costs at least `dropped`: if this candidate is good, none is
+        # cheaper, unless prerequisites made it drop more than that.
+        exact = hitting_sets.in_order and candidate == all_changes - dropped
+        n_good = len(state.maximal_good_sets)
         try:
             result = counted_evaluate(candidate)
             if result.verdict is Verdict.PASS:
@@ -694,6 +678,8 @@ def find_maximal_good_sets(
                     record_good(candidate)
                 else:
                     record_conflict(conflict)
+            if len(state.maximal_good_sets) > n_good:  # and once proven, it stays so
+                state.cheapest_proven = exact or (n_good > 0 and state.cheapest_proven)
         except _Aborted as stop:
             state.error = stop.why
             state.stopped_because = f"aborted: {stop.why}"
@@ -756,24 +742,29 @@ class _Aborted(Exception):
         self.subset, self.why = subset, why
 
 
+class _OutOfTime(Exception):
+    """``max_seconds`` passed while the next set to run was being chosen."""
+
+
 def _is_bad(evaluate: Evaluate, subset: ItemSet) -> bool:
     return evaluate(subset).verdict is Verdict.FAIL
 
 
 def _next_candidate(
+    hitting_sets: Iterable[ItemSet],
     all_changes: ItemSet,
     state: SearchState,
     tried: Set[ItemSet],
-    weight: Optional[Callable[[Item], float]],
     parents: Dependencies,
-) -> Optional[ItemSet]:
-    """The cheapest not-yet-tried complement of a minimal hitting set.
+) -> Tuple[Optional[ItemSet], ItemSet]:
+    """The next not-yet-tried complement of a minimal hitting set, cheapest first, and
+    that hitting set; ``None`` instead of the complement when there is no other.
 
     With stacked changes the complement is additionally narrowed to its largest
     downward-closed subset: dropping a change means dropping everything built on
     it, whether the hitting set said so or not.
     """
-    for hitting_set in minimal_hitting_sets(state.conflicts, weight=weight):
+    for hitting_set in hitting_sets:
         candidate = all_changes - hitting_set
         if parents:
             candidate = largest_closed_subset(candidate, parents)
@@ -781,8 +772,18 @@ def _next_candidate(
             continue
         if any(candidate <= good for good in state.maximal_good_sets):
             continue
-        return candidate
-    return None
+        return candidate, hitting_set
+    return None, frozenset()
+
+
+def _checks_left(total: Optional[int], spent: int) -> Optional[int]:
+    """What one more enumeration may spend of the search's ``total`` checks: the rest, or a
+    hundredth of it when little is left, so that small groups of conflicts keep their order.
+
+    >>> _checks_left(1000, 300), _checks_left(1000, 5000), _checks_left(None, 5000)
+    (700, 10, None)
+    """
+    return None if total is None else max(total - spent, total // LEAST_SHARE)
 
 
 def _grow_within_known(

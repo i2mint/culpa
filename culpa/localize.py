@@ -57,6 +57,7 @@ from culpa.prereq import (
     edges_within,
     largest_closed_subset,
 )
+from culpa.hitting import MAX_CHECKS
 from culpa.search import (
     Evaluate,
     find_maximal_good_sets,
@@ -90,6 +91,11 @@ class Localization:
     #: and adding back any dropped item makes it fail. False when a budget or an
     #: ERROR cut the search short (``kept`` is then the best set that passed so far).
     exhausted: bool = False
+    #: False when another set may drop less than ``kept``, which is maximal all the same:
+    #: too many interactions overlap to compare every way of resolving them
+    #: (``max_checks``), or prerequisites made ``kept`` drop more than the interactions ask
+    #: for. It says something of a finished search only (``exhausted``).
+    cheapest_proven: bool = True
     #: True when every minimal failing set was found (``all_conflicts=True`` and the
     #: search finished). By default the search stops at the first maximal good set,
     #: so further interactions among the dropped items may exist.
@@ -170,6 +176,8 @@ class Localization:
                 parts.append("Complete: every failing set was found.")
             elif self.exhausted:
                 parts.append("The kept set is maximal.")
+                if not self.cheapest_proven:
+                    parts.append("Another may drop less: not every way was compared.")
             else:
                 parts.append(f"Stopped: {self.stopped_because}.")
         return " ".join(parts)
@@ -316,6 +324,7 @@ def localize(
     all_conflicts: bool = False,
     max_runs: Optional[int] = None,
     max_seconds: Optional[float] = None,
+    max_checks: Optional[int] = MAX_CHECKS,
     use_cache: bool = True,
     on_event: Optional[Callable[[str, dict], None]] = None,
 ) -> Localization:
@@ -372,6 +381,9 @@ def localize(
         max_runs, max_seconds: Budgets; the answer so far is returned when one trips,
             with the items it does not settle in ``undecided``. A run, or a batch given
             to ``evaluate_many``, is not interrupted: seconds are checked before each.
+        max_checks: Work spent on choosing the cheapest items to drop when interactions
+            overlap (see :func:`culpa.search.find_maximal_good_sets`): no runs, only
+            time. ``None``: until the cheapest is proven.
         use_cache: Never run the same set twice (default True).
         on_event: ``(event_name, payload)`` progress callback.
 
@@ -534,6 +546,7 @@ def localize(
         max_evaluations=remaining_runs(),
         max_seconds=remaining_seconds(),
         max_sets=None if all_conflicts else 1,
+        max_checks=max_checks,
         shrink=shrink,
         confirm=confirm,
         on_event=on_event,
@@ -557,6 +570,7 @@ def localize(
         runs=runs,
         rounds=split_rounds + state.evaluations,
         exhausted=True,
+        cheapest_proven=state.cheapest_proven,
         conflicts_complete=all_conflicts and state.exhausted,
         stopped_because=state.stopped_because,
         suspected_flakes=flakes,
