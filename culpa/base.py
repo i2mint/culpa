@@ -66,11 +66,11 @@ def set_key(items: Iterable[Item]) -> tuple:
         return tuple(sorted(items, key=lambda item: (str(item), type(item).__name__)))
 
 
-def in_order(sets: Iterable[ItemSet]) -> List[ItemSet]:
+def sort_sets(sets: Iterable[ItemSet]) -> List[ItemSet]:
     """``sets`` by their :func:`set_key`, or by its text when ids of mixed types do not
     compare.
 
-    >>> [set_key(s) for s in in_order([frozenset('b'), frozenset('ab'), frozenset([1])])]
+    >>> [set_key(s) for s in sort_sets([frozenset('b'), frozenset('ab'), frozenset([1])])]
     [(1,), ('a', 'b'), ('b',)]
     """
     sets = list(sets)
