@@ -19,6 +19,7 @@ splitting, near the information bound) followed by conflict shrinking
 - :mod:`culpa.sim`: simulated worlds to price a strategy before spending real runs;
 - :mod:`culpa.pooling`: how big the next pool is, when nobody knows how much is broken;
 - :mod:`culpa.rounds`: the culprits in two batches of runs, when machines are idle;
+- :func:`until_sure`: run a suspect again until a flake is unlikely, and say how sure;
 - :func:`split_clusters`: items that break together, searched cluster by cluster;
 - :mod:`culpa.search`, :mod:`culpa.split`: the two searches, usable directly.
 """
@@ -36,6 +37,7 @@ from culpa.base import (
     set_key,
 )
 from culpa.clusters import split_clusters
+from culpa.confidence import until_sure
 from culpa.localize import Localization, cached, localize, tiered
 from culpa.plan import Plan, Tier, big_bang_runs, best_increment, funnel, schedules
 from culpa.pooling import POOL_SIZES, PoolState

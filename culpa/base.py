@@ -14,7 +14,9 @@ is one):
 - ``note``: why an ``ERROR`` happened;
 - ``suspects``: the items the failure itself implicates (a stack trace naming a
   module, a merge conflict naming a change), searched first;
-- ``duration``: seconds the run took, read by :mod:`culpa.cost`.
+- ``duration``: seconds the run took, read by :mod:`culpa.cost`;
+- ``runs``: how many real runs it stands for, a whole number (1 when it does not say);
+- ``confidence``: from a ``confirm=`` oracle, the probability that a FAIL is real.
 """
 
 from __future__ import annotations
@@ -72,6 +74,33 @@ class OutcomeLike(Protocol):
     verdict: Verdict
 
 
+def runs_of(outcome: OutcomeLike) -> int:
+    """How many real runs ``outcome`` cost: none from a log, and one unless it says more.
+
+    An oracle that runs a set several times says so with a ``runs`` attribute, a whole
+    number; anything else by that name is the caller's own, and is not read.
+
+    >>> runs_of(Outcome('a', Verdict.PASS)), runs_of(Outcome('a', Verdict.PASS, cached=True))
+    (1, 0)
+    """
+    if getattr(outcome, "cached", False):
+        return 0
+    runs = getattr(outcome, "runs", 1)
+    is_count = isinstance(runs, int) and not isinstance(runs, bool) and runs >= 0
+    return runs if is_count else 1
+
+
+def confidence_of(outcome: OutcomeLike) -> Optional[float]:
+    """The probability that a failure is real, when ``outcome`` gives one: ``confidence``.
+
+    >>> confidence_of(Outcome('a', Verdict.FAIL)) is None
+    True
+    """
+    chance = getattr(outcome, "confidence", None)
+    is_number = isinstance(chance, (int, float)) and not isinstance(chance, bool)
+    return float(chance) if is_number and 0 <= chance <= 1 else None
+
+
 @dataclass(frozen=True)
 class Outcome:
     """A plain outcome record, for oracles that have nothing richer to return.
@@ -110,6 +139,22 @@ def as_oracle(predicate: Callable[[ItemSet], bool]) -> Evaluate:
         return Outcome(subset, Verdict.PASS if predicate(subset) else Verdict.FAIL)
 
     return evaluate
+
+
+def accepting_bools(evaluate: Callable[[ItemSet], object]) -> Evaluate:
+    """``evaluate``, with a plain ``True``/``False`` answer read as PASS/FAIL.
+
+    >>> accepting_bools(lambda s: False)(frozenset('a')).verdict
+    <Verdict.FAIL: 'fail'>
+    """
+
+    def evaluate_any(subset: ItemSet) -> OutcomeLike:
+        result = evaluate(subset)
+        if isinstance(result, bool):
+            return Outcome(frozenset(subset), Verdict.PASS if result else Verdict.FAIL)
+        return result
+
+    return evaluate_any
 
 
 class CulpaError(Exception):
