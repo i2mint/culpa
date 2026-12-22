@@ -33,10 +33,11 @@ from __future__ import annotations
 
 import time
 from dataclasses import dataclass, field
-from typing import Callable, Dict, Iterable, List, Mapping, Optional, Sequence
+from typing import Callable, Dict, Iterable, List, Mapping, Optional, Sequence, Union
 
 from culpa.base import Item, ItemSet, Outcome, OutcomeLike, Verdict, set_key
 from culpa.evidence import Evidence
+from culpa.pooling import PoolSize, as_pool_size
 from culpa.prereq import Dependencies, edges_within
 from culpa.search import (
     Evaluate,
@@ -247,6 +248,7 @@ def localize(
     *,
     strategy: str = "split",
     p: Optional[float] = None,
+    pool_size: Union[None, str, PoolSize] = None,
     risk: Optional[Mapping[Item, float]] = None,
     shrink: Callable[..., ItemSet] = quickxplain,
     known_culprits: Iterable[Item] = (),
@@ -269,6 +271,10 @@ def localize(
         strategy: ``'split'`` (default) or ``'conflicts'``; see the module docstring.
         p: Prior probability that an item is broken (``'split'`` sizes its pools from
             it); estimated from the culprits found when ``None``.
+        pool_size: How ``'split'`` sizes its pools when ``p`` is not known:
+            ``'estimated'`` (default), ``'gallop'`` (fewer runs when at most about one
+            item in ten is broken), ``'zigzag'`` (when only a handful are), or a
+            function; see :mod:`culpa.pooling`.
         risk: ``item -> probability it is broken``, between 0 and 1 (a
             ``ValueError`` otherwise). Items at :data:`culpa.split.ALONE_FROM` or above
             are tested alone; the rest are pooled least risky first, and shrinking
@@ -301,6 +307,7 @@ def localize(
     """
     if strategy not in STRATEGIES:
         raise ValueError(f"strategy is one of {STRATEGIES}, not {strategy!r}.")
+    as_pool_size(pool_size, p=p)  # refuse a bad rule before anything runs
     universe = frozenset(items)
     risk = check_risk(risk) if risk is not None else None
     evaluate = accepting_bools(evaluate)
@@ -374,6 +381,7 @@ def localize(
                 sorted(candidates, key=str),
                 oracle,
                 p=p,
+                pool_size=pool_size,
                 risk=risk,
                 confirm=confirm,
                 max_runs=remaining_runs(),
