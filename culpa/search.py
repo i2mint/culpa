@@ -46,6 +46,7 @@ from culpa.base import (
     sort_sets,
     runs_of,
     set_key,
+    why_unanswered,
 )
 from culpa.hitting import LEAST_SHARE, MAX_CHECKS, HittingSets
 from culpa.hitting import minimal_hitting_sets  # noqa: F401 (re-exported)
@@ -298,6 +299,7 @@ def find_maximal_good_sets(
     max_evaluations: Optional[int] = None,
     max_seconds: Optional[float] = None,
     max_sets: Optional[int] = None,
+    finish_shrink: bool = True,
     max_checks: Optional[int] = MAX_CHECKS,
     shrink: Callable[..., ItemSet] = quickxplain,
     suspects: Optional[Callable[[Outcome, ItemSet], ItemSet]] = None,
@@ -323,6 +325,11 @@ def find_maximal_good_sets(
         max_evaluations, max_seconds, max_sets: Budgets. Whichever trips first
             stops the search; partial results are always returned. Seconds are also
             looked at while choosing the next set to run, never during a run.
+        finish_shrink: Whether a failure being shrunk to a conflict when a budget runs
+            out is shrunk to the end (default), which takes a few runs more: about
+            ``2 log2(n)`` for each change in the conflict. ``False`` stops before the
+            next run, and that failure is in no conflict: a caller must then not take
+            the set it was seen in for a good one.
         max_checks: Work the whole search may spend on comparing ways to resolve the
             conflicts, to try the cheapest first (:mod:`culpa.hitting`); past it, a cheap
             one is tried and ``cheapest_proven`` is ``False``. ``None``: no limit.
@@ -414,6 +421,8 @@ def find_maximal_good_sets(
         # duplicates for exactly this reason.
         if parents:
             subset = close_down(subset, parents)
+        if not finish_shrink and (spent := run_budget_spent()) is not None:
+            raise _OutOfBudget(spent)
         result = oracle(subset)
         state.evaluations += runs_of(result)  # only real runs cost anything
         if oracle is not evaluate and oracle is not confirm:
@@ -429,14 +438,13 @@ def find_maximal_good_sets(
                 "cached": getattr(result, "cached", False),
             },
         )
-        if result.verdict is Verdict.ERROR:
+        if (why := why_unanswered(result)) is not None:
             # ERROR carries no information about the changes at all, and a run
             # that keeps going past one reports confident nonsense: every
             # untestable set looks bad (or, inside a shrink, not bad, which
             # records a wrong conflict), and "0 of 15 mergeable, complete" is
             # the result. Stop, wherever in the search it happened (in a narrowing,
             # that one only: the full check then decides).
-            why = getattr(result, "note", "") or "an evaluation could not be performed"
             raise _Aborted(subset, why)
         return result
 
@@ -560,7 +568,7 @@ def find_maximal_good_sets(
                 candidate = grown
                 tried.add(grown)
                 break
-        except _Aborted:
+        except (_Aborted, _OutOfBudget):
             # `candidate` itself passed: keep it in the partial answer.
             state.maximality_proven = False
             state.maximal_good_sets.append(candidate)
@@ -620,16 +628,16 @@ def find_maximal_good_sets(
 
     def split_candidate(candidate: ItemSet) -> bool:
         """Record the items of ``candidate`` that fail alone; False when there are none."""
-        aborted: List[_Aborted] = []
+        aborted: List[Exception] = []
 
         def counted(oracle: Evaluate) -> Evaluate:
             def run(subset: ItemSet) -> OutcomeLike:
-                # An ERROR ends the split, not this function: what it found is kept.
+                # What ends the split does not end this function: what it found is kept.
                 try:
                     return counted_evaluate(subset, oracle)
-                except _Aborted as stop:
+                except (_Aborted, _OutOfBudget) as stop:
                     aborted.append(stop)
-                    return Outcome(subset, Verdict.ERROR, note=stop.why)
+                    return Outcome(subset, Verdict.ERROR, note=str(stop))
 
             return run
 
@@ -666,7 +674,7 @@ def find_maximal_good_sets(
 
     def check_time() -> None:
         if max_seconds is not None and time.time() - started >= max_seconds:
-            raise _OutOfTime(f"max_seconds ({max_seconds}) reached")
+            raise _OutOfBudget(f"max_seconds ({max_seconds}) reached")
 
     # Complements of minimal hitting sets are the only candidates worth trying.
     # The conflict list grows as we go, so the enumeration is restarted each
@@ -692,7 +700,7 @@ def find_maximal_good_sets(
             candidate, dropped = _next_candidate(
                 hitting_sets, all_changes, state, tried, parents
             )
-        except _OutOfTime as stop:
+        except _OutOfBudget as stop:
             state.stopped_because = str(stop)
             break
         if candidate is None:
@@ -726,6 +734,9 @@ def find_maximal_good_sets(
                     record_conflict(conflict)
             if len(state.maximal_good_sets) > n_good:  # and once proven, it stays so
                 state.cheapest_proven = exact or (n_good > 0 and state.cheapest_proven)
+        except _OutOfBudget as stop:
+            state.stopped_because = str(stop)
+            break
         except _Aborted as stop:
             state.error = stop.why
             state.stopped_because = f"aborted: {stop.why}"
@@ -771,6 +782,8 @@ def confirm_conflict(
     if run(conflict).verdict is Verdict.FAIL:
         return conflict
     on_flake(conflict)
+    if conflict == candidate:
+        return None  # it has just passed, and is not asked again until it fails
     if out_of_budget():
         return candidate
     if run(candidate).verdict is Verdict.PASS:
@@ -788,8 +801,8 @@ class _Aborted(Exception):
         self.subset, self.why = subset, why
 
 
-class _OutOfTime(Exception):
-    """``max_seconds`` passed while the next set to run was being chosen."""
+class _OutOfBudget(Exception):
+    """A budget is spent, while a failure is explained or the next set to run is chosen."""
 
 
 def _is_bad(evaluate: Evaluate, subset: ItemSet) -> bool:

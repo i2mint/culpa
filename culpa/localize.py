@@ -47,6 +47,7 @@ from culpa.base import (
     accepting_bools,
     runs_of,
     set_key,
+    why_unanswered,
 )
 from culpa.clusters import cluster_groups, split_clusters
 from culpa.evidence import Evidence
@@ -59,6 +60,7 @@ from culpa.prereq import (
 )
 from culpa.hitting import MAX_CHECKS
 from culpa.search import (
+    SHRINKS,
     Evaluate,
     find_maximal_good_sets,
     ordered,
@@ -183,6 +185,24 @@ class Localization:
         return " ".join(parts)
 
 
+def _refuse_several_prerequisites(depends_on: Dependencies, items: ItemSet) -> None:
+    """An item needs one other at most; several would be ignored without a word.
+
+    >>> _refuse_several_prerequisites({'c': ('a', 'b')}, frozenset('abc'))
+    Traceback (most recent call last):
+      ...
+    ValueError: depends_on gives 'c' several prerequisites, ('a', 'b'): it takes one item, which may need another in turn.
+    """
+    for item, needed in depends_on.items():
+        several = isinstance(needed, (list, set, tuple, frozenset))
+        if several and not (isinstance(needed, (tuple, frozenset)) and needed in items):
+            if isinstance(needed, (list, set)) or not items.isdisjoint(needed):
+                raise ValueError(
+                    f"depends_on gives {item!r} several prerequisites, {needed!r}: it "
+                    "takes one item, which may need another in turn."
+                )
+
+
 def _percent(chance: float) -> str:
     """``chance`` as a percentage, rounded down: it never claims more than there is.
 
@@ -229,7 +249,7 @@ def cached(evaluate: Evaluate) -> Evaluate:
     >>> len(calls), again.cached
     (1, True)
     """
-    return _single(_cached_many(one_by_one(evaluate), {}))
+    return _single(_cached_many(one_by_one(accepting_bools(evaluate)), {}))
 
 
 def _single(evaluate_many: EvaluateMany) -> Evaluate:
@@ -279,18 +299,18 @@ def tiered(
     tier passed, and nothing is lost by stopping early.
 
     ``on_tier(index, subset, outcome)`` is called after every tier that runs, so
-    a caller can price the tiers (see :mod:`culpa.cost`).
+    a caller can price the tiers (see :mod:`culpa.cost`). A tier may answer with a bool.
 
-    >>> from culpa.base import as_oracle
     >>> ran = []
-    >>> compiles = as_oracle(lambda s: ran.append('compile') or 'syntax_error' not in s)
-    >>> e2e = as_oracle(lambda s: ran.append('e2e') or 'wrong_total' not in s)
+    >>> compiles = lambda s: ran.append('compile') or 'syntax_error' not in s
+    >>> e2e = lambda s: ran.append('e2e') or 'wrong_total' not in s
     >>> ev = tiered(compiles, e2e)
     >>> ev(frozenset({'syntax_error'})).verdict, ran
     (<Verdict.FAIL: 'fail'>, ['compile'])
     """
     if not tiers:
         raise ValueError("tiered() needs at least one oracle.")
+    tiers = tuple(map(accepting_bools, tiers))
 
     def evaluate(subset: ItemSet) -> OutcomeLike:
         result = None
@@ -315,7 +335,7 @@ def localize(
     pool_size: Union[None, str, PoolSize] = None,
     risk: Optional[Mapping[Item, float]] = None,
     clusters: Optional[Iterable[Iterable[Item]]] = None,
-    shrink: Callable[..., ItemSet] = quickxplain,
+    shrink: Union[str, Callable[..., ItemSet]] = quickxplain,
     known_culprits: Iterable[Item] = (),
     known_conflicts: Iterable[Iterable[Item]] = (),
     depends_on: Optional[Dependencies] = None,
@@ -362,10 +382,12 @@ def localize(
             ``p`` out; see :mod:`culpa.clusters`.
         shrink: How a failing set is shrunk to one minimal failing set:
             :func:`culpa.search.quickxplain` (default), ``halve_first`` (generalised
-            binary splitting, as merge queues bisect), ``shrink_linear`` (one at a time).
+            binary splitting, as merge queues bisect), ``shrink_linear`` (one at a time);
+            or the name of one in :data:`culpa.search.SHRINKS`.
         known_culprits: Items already known to fail on their own (a cheap per-item
             check, such as compiling each unit alone, found them): free conflicts.
-        known_conflicts: Sets already known to fail together.
+        known_conflicts: Sets already known to fail together. One with a member that is
+            not in ``items`` cannot fail here, and is left out.
         depends_on: ``item -> the item it needs`` (prerequisites): only sets closed
             under it are tested, see :mod:`culpa.prereq`. What needs a culprit goes with
             it, unrun.
@@ -402,10 +424,16 @@ def localize(
             "pool_size and clusters are for strategy='split': 'two-round' sizes its "
             "pools from p."
         )
-    if in_rounds and p is not None and not 0 <= p <= 1:
+    # Whatever is wrong with an argument is said before anything runs.
+    if p is not None and not 0 <= p <= 1:
         raise ValueError(f"p is a probability, between 0 and 1, not {p!r}.")
-    as_pool_size(pool_size, p=p)  # refuse a bad rule before anything runs
+    as_pool_size(pool_size, p=p)
+    if isinstance(shrink, str):
+        if shrink not in SHRINKS:
+            raise ValueError(f"shrink is one of {sorted(SHRINKS)}, not {shrink!r}.")
+        shrink = SHRINKS[shrink]
     universe = frozenset(items)
+    _refuse_several_prerequisites(depends_on or {}, universe)
     risk = check_risk(risk) if risk is not None else None
     evaluate = accepting_bools(evaluate)
     if confirm is not None:
@@ -424,7 +452,14 @@ def localize(
     if evaluate_many is not None:
         evaluate_many = prepared(_accepting_bools_many(evaluate_many))
     if confirm is not None:
-        confirm = evidence.recording(confirm, confirming=True)
+        run_again = evidence.recording(confirm, confirming=True)
+
+        def confirm(subset: ItemSet) -> OutcomeLike:
+            """A set that passes when run again is no longer remembered as failing."""
+            outcome = run_again(subset)
+            if outcome.verdict is Verdict.PASS:
+                memo[frozenset(subset)] = outcome
+            return outcome
 
     def confidence_in(conflicts: Iterable[ItemSet]) -> Dict[ItemSet, float]:
         """What ``confirm`` said of ``conflicts``, each run with all it needs."""
@@ -432,7 +467,7 @@ def localize(
         return {c: chance for c, chance in sure.items() if chance is not None}
 
     known = [frozenset({c}) for c in known_culprits if c in universe]
-    known += [k for k in (frozenset(c) & universe for c in known_conflicts) if k]
+    known += [k for k in map(frozenset, known_conflicts) if k and k <= universe]
     split = split_culprits
     if parents:
         split = partial(split_culprits, depends_on=parents)
@@ -497,6 +532,15 @@ def localize(
             confidence=confidence_in(conflicts),
         )
 
+    def callers_budget(reason: str) -> str:
+        """``reason``, a budget spent, with the figure the caller gave: each part of the
+        search is given what is left of it."""
+        if reason.startswith(("max_runs (", "max_evaluations (")):
+            return f"max_runs ({max_runs}) reached"
+        if reason.startswith("max_seconds ("):
+            return f"max_seconds ({max_seconds}) reached"
+        return reason
+
     if strategy != "conflicts":
         candidates = largest_closed_subset(universe.difference(*known), parents)
         if max_runs is not None and max_runs < 1:
@@ -504,8 +548,10 @@ def localize(
         first = oracle(candidates)
         split_runs += runs_of(first)
         split_rounds += runs_of(first)
-        if first.verdict is Verdict.ERROR:
-            why = getattr(first, "note", "") or "an evaluation could not be performed"
+        if on_event is not None:
+            named = set_key(map(str, candidates))
+            on_event("split_run", {"subset": named, "verdict": first.verdict.value})
+        if (why := why_unanswered(first)) is not None:
             return unfinished(f"aborted: {why}", error=why, runs=split_runs)
         if first.verdict is Verdict.FAIL:
             found = split(
@@ -524,9 +570,7 @@ def localize(
             known += [frozenset({c}) for c in found.culprits]
             flakes = list(found.refuted)
             if found.error:
-                why = found.error
-                if why.startswith("max_runs"):
-                    why = f"max_runs ({max_runs}) reached"  # the caller's budget
+                why = found.error if found.errored else callers_budget(found.error)
                 return unfinished(
                     f"aborted: {why}",
                     error=why if found.errored else "",
@@ -548,6 +592,7 @@ def localize(
         max_evaluations=remaining_runs(),
         max_seconds=remaining_seconds(),
         max_sets=None if all_conflicts else 1,
+        finish_shrink=False,  # `evidence` remembers the failure left unexplained
         max_checks=max_checks,
         shrink=shrink,
         confirm=confirm,
@@ -555,9 +600,13 @@ def localize(
     )
     runs = split_runs + state.evaluations
     flakes += state.suspected_flakes
+    if not state.error and evidence.fails_empty():
+        why = "the check fails with no item at all, so it says nothing of any item"
+        return unfinished(why, error=why, conflicts=(), runs=runs, flakes=flakes)
     if state.error or not (state.maximal_good_sets and state.maximality_proven):
+        why = state.stopped_because
         return unfinished(
-            state.stopped_because,
+            why if state.error else callers_budget(why),
             error=state.error,
             conflicts=state.conflicts,
             runs=runs,

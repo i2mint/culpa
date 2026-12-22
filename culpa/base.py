@@ -96,6 +96,22 @@ class OutcomeLike(Protocol):
     verdict: Verdict
 
 
+def why_unanswered(outcome: OutcomeLike) -> Optional[str]:
+    """Why ``outcome`` says nothing of its set, ``None`` when it does.
+
+    Only PASS and FAIL are answers. Anything else (ERROR, SKIPPED) ends a search: read as
+    "did not fail", it would blame the wrong items.
+
+    >>> why_unanswered(Outcome('a', Verdict.SKIPPED, note='no machine left'))
+    'no machine left'
+    >>> why_unanswered(Outcome('a', Verdict.FAIL)) is None
+    True
+    """
+    if outcome.verdict in (Verdict.PASS, Verdict.FAIL):
+        return None
+    return getattr(outcome, "note", "") or "an evaluation could not be performed"
+
+
 def runs_of(outcome: OutcomeLike) -> int:
     """How many real runs ``outcome`` cost: none from a log, and one unless it says more.
 

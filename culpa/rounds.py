@@ -32,7 +32,16 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from typing import Callable, Dict, Iterable, List, Mapping, Optional, Sequence
 
-from culpa.base import Evaluate, Item, ItemSet, OutcomeLike, Verdict, runs_of, set_key
+from culpa.base import (
+    Evaluate,
+    Item,
+    ItemSet,
+    OutcomeLike,
+    Verdict,
+    runs_of,
+    set_key,
+    why_unanswered,
+)
 from culpa.plan import two_round_design
 from culpa.prereq import (
     Dependencies,
@@ -225,9 +234,8 @@ def split_in_two_rounds(
         for subset, outcome in zip(subsets, outcomes):
             named = set_key(map(str, subset))
             emit("split_run", {"subset": named, "verdict": outcome.verdict.value})
-            if outcome.verdict is Verdict.ERROR:
-                note = getattr(outcome, "note", "")
-                errors.append(note or "an evaluation could not be performed")
+            if (why := why_unanswered(outcome)) is not None:
+                errors.append(why)
             else:
                 seen[subset] = outcome.verdict is Verdict.FAIL
         if errors:
