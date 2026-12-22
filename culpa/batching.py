@@ -1,9 +1,10 @@
 """How many changes to search together, given how often integration fails.
 
-Searching a large candidate set in one go is cheap while failures are rare. As
-the failure rate *p* grows, most runs of a large set fail and have to be split,
-so smaller batches cost less: about ``1/sqrt(p)`` changes each (Dorfman
-pooling), and one at a time past the break-even (i2mint/mergeset#73).
+Searching a large candidate set in one go is the cheapest while failures are rare: up to
+about 5% (integration failures were measured at 0.7%, i2mint/mergeset#70). As the failure
+rate *p* grows, most runs of a large set fail and have to be split, so smaller batches
+cost less: about ``1/sqrt(p)`` changes each (Dorfman pooling), and one at a time past the
+break-even (i2mint/mergeset#73).
 
 That arithmetic counts runs, as if a failing run cost what a passing one does. With
 ``analyze(fail_first=True)`` a failing set usually stops in its first predicted tests,
@@ -21,8 +22,11 @@ from culpa.base import Item, ItemSet, set_key
 #: ``batch_size`` value asking for the size to be derived from the failure rate.
 AUTO = "auto"
 
-#: From this failure rate on, a batch of one is the cheapest (simulation of
-#: mergeset's own search, i2mint/mergeset#70).
+#: Below this failure rate the whole set at once costs no more than batches of any size
+#: (simulation of this package's own search, i2mint/mergeset#70).
+WHOLE_SET_RATE = 0.05
+
+#: From this failure rate on, a batch of one is the cheapest (the same simulation).
 ONE_BY_ONE_RATE = 0.3
 
 #: Changes the log must have searched before ``'auto'`` believes its rate: a few
@@ -35,12 +39,12 @@ BatchSize = Union[None, int, str]
 def batch_size_for(failure_rate: float) -> Optional[int]:
     """The batch size for a failure rate; ``None`` means do not split.
 
-    >>> [batch_size_for(p) for p in (0, 0.01, 0.1, 0.2, 0.3, 0.9)]
-    [None, 10, 3, 2, 1, 1]
+    >>> [batch_size_for(p) for p in (0, 0.01, 0.05, 0.1, 0.2, 0.3, 0.9)]
+    [None, None, 4, 3, 2, 1, 1]
     """
     if not 0 <= failure_rate <= 1:
         raise ValueError(f"A failure rate is between 0 and 1, not {failure_rate!r}.")
-    if failure_rate == 0:
+    if failure_rate < WHOLE_SET_RATE:
         return None
     if failure_rate >= ONE_BY_ONE_RATE:
         return 1
