@@ -31,7 +31,7 @@ import time
 from typing import Callable, Dict, Iterable, List, Mapping, Optional, Union
 
 from culpa.base import Item, ItemSet, set_key
-from culpa.pooling import PoolSize
+from culpa.pooling import PoolSize, PoolState, estimated
 from culpa.search import Evaluate
 from culpa.split import Split, check_risk, split_culprits
 
@@ -53,13 +53,22 @@ def cluster_groups(
     Traceback (most recent call last):
     ...
     TypeError: clusters is groups of items, such as [['a', 'b'], ['c']], not a mapping.
+    >>> cluster_groups(['net.a', 'ui.c'], ['net.a', 'ui.c'])
+    Traceback (most recent call last):
+    ...
+    TypeError: clusters is groups of items, such as [['a', 'b'], ['c']], but 'net.a' is an item.
     """
+    expected = "clusters is groups of items, such as [['a', 'b'], ['c']]"
     if isinstance(clusters, Mapping):
-        raise TypeError(
-            "clusters is groups of items, such as [['a', 'b'], ['c']], not a mapping."
-        )
+        raise TypeError(f"{expected}, not a mapping.")
+    if isinstance(clusters, str):
+        raise TypeError(f"{expected}, not a string.")
+    items = list(items)
+    names = {i for i in items if isinstance(i, str) and len(i) > 1}
     cluster_of: Dict[Item, int] = {}
     for index, cluster in enumerate(clusters):
+        if isinstance(cluster, str) and cluster in names:
+            raise TypeError(f"{expected}, but {cluster!r} is an item.")
         for item in cluster:
             if cluster_of.setdefault(item, index) != index:
                 raise ValueError(
@@ -70,6 +79,16 @@ def cluster_groups(
         key = ("in", cluster_of[item]) if item in cluster_of else ("alone", item)
         groups.setdefault(key, []).append(item)
     return list(groups.values())
+
+
+def _not_all_at_once(state: PoolState) -> int:
+    """The default pool size, but never the whole cluster: it was just seen failing.
+
+    >>> _not_all_at_once(PoolState(total=2, remaining=2, culprits=0))
+    1
+    """
+    first = state.remaining == state.total
+    return min(estimated(state), max(1, state.total - 1) if first else state.remaining)
 
 
 def split_clusters(
@@ -164,6 +183,7 @@ def split_clusters(
             group,
             # A cluster of one has nothing to split: what is left is to confirm it.
             evaluate if len(group) > 1 else confirm,
+            pool_size=_not_all_at_once,
             risk=risk,
             background=background,
             confirm_singles=confirm_singles,
@@ -189,7 +209,8 @@ def split_clusters(
         risk={i: max(risk.get(item, 0.0) for item in g) for i, g in enumerate(groups)}
         if risk
         else None,
-        confirm_singles=confirm_singles,
+        # `confirm` is asked about members, below: here it means a deduced cluster is run.
+        confirm_singles=confirm_singles or confirm is not None,
         **budgets(),
     )
     stopped_by(outer)

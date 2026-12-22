@@ -617,23 +617,31 @@ def test_an_item_in_two_clusters_is_refused_before_anything_runs():
     assert not ran
 
 
-def _split_clusters_on(w, *, error_at=None, **kwargs):
+def _split_clusters_on(w, *, error_at=None, confirmed=False, **kwargs):
     """``split_clusters`` on ``w``, checked against what its oracle and events said."""
     failed, passed, events = [], [], []
+    background = kwargs.get("background", frozenset())
 
     def ev(s):
+        assert background <= s
+        s = s - background
         if len(failed) + len(passed) == error_at:
             return Outcome(s, Verdict.ERROR, note="gone")
         outcome = w.oracle(s)
         (failed if outcome.verdict is Verdict.FAIL else passed).append(s)
         return outcome
 
+    if confirmed:
+        kwargs["confirm"] = ev
     found = split_clusters(
         w.items, ev, on_event=lambda *event: events.append(event), **kwargs
     )
+    if not confirmed:
+        assert len(failed) == len(set(failed))  # nothing seen failing is run again
+    assert not found.refuted  # the oracle is repeatable
     runs = [e["subset"] for name, e in events if name == "split_run"]
     assert len(runs) == found.runs == w.runs + (found.errored and 1)
-    assert all(set(subset) <= set(w.items) for subset in runs)
+    assert all(set(subset) <= set(w.items) | background for subset in runs)
     named = [e["item"] for name, e in events if name == "culprit"]
     assert sorted(named) == sorted(found.culprits)
     clashes = [set(e["subset"]) for name, e in events if name == "unexplained"]
@@ -644,7 +652,11 @@ def _split_clusters_on(w, *, error_at=None, **kwargs):
         if not found.error or s in kwargs["clusters"]:
             assert s & set(found.culprits) or any(u <= s for u in found.unexplained)
     seen_alone = {next(iter(s)) for s in failed if len(s) == 1}
-    assert seen_alone <= set(found.culprits) <= w.culprits
+    assert set(found.culprits) <= w.culprits
+    if not (confirmed and found.error):  # a stop can fall before the confirmation
+        assert seen_alone <= set(found.culprits)
+    if confirmed:
+        assert all(failed.count(frozenset({c})) >= 1 for c in found.culprits)
     assert not set(found.cleared) & (w.culprits | set().union(*found.unexplained))
     if not found.error:
         settled = {*found.culprits, *found.cleared}.union(*found.unexplained)
@@ -654,7 +666,14 @@ def _split_clusters_on(w, *, error_at=None, **kwargs):
 
 @pytest.mark.parametrize(
     "kwargs",
-    [{}, {"p": 0.1}, {"pool_size": "zigzag"}, {"risk": {"i03": 0.9, "i07": 0.2}}],
+    [
+        {},
+        {"p": 0.1},
+        {"pool_size": "zigzag"},
+        {"risk": {"i03": 0.9, "i07": 0.2}, "background": frozenset({"base"})},
+        {"confirmed": True},
+        {"confirmed": True, "confirm_singles": False, "pool_size": "gallop"},
+    ],
 )
 def test_split_clusters_answers_for_every_failure_it_saw(kwargs):
     for seed in range(12):
@@ -771,3 +790,18 @@ def test_clusters_cut_short_leave_nothing_with_a_forced_verdict():
             assert w.culprits <= found.dropped | found.undecided
             assert found.dropped <= w.culprits
             assert not any(f <= found.kept | found.cleared for f in failed)
+
+
+def test_a_failing_pair_is_not_run_again_whole():
+    ran = []
+    ev = as_oracle(lambda s: ran.append(s) or "a" not in s)
+    assert split_clusters("abcdef", ev, clusters=["ab"]).culprits == ["a"]
+    assert ran.count(frozenset("ab")) == 1
+
+
+def test_deduced_singles_can_be_believed_inside_a_cluster_too():
+    ev = as_oracle(lambda s: "c" not in s)
+    checked = split_clusters("abc", ev, clusters=["abc"])
+    believed = split_clusters("abc", ev, clusters=["abc"], confirm_singles=False)
+    assert checked.culprits == believed.culprits == ["c"]
+    assert believed.runs == checked.runs - 1
