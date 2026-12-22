@@ -36,7 +36,8 @@ from dataclasses import dataclass, field
 from typing import Callable, Dict, Iterable, List, Mapping, Optional, Sequence
 
 from culpa.base import Item, ItemSet, Outcome, OutcomeLike, Verdict, set_key
-from culpa.prereq import Dependencies
+from culpa.evidence import Evidence
+from culpa.prereq import Dependencies, edges_within
 from culpa.search import (
     Evaluate,
     find_maximal_good_sets,
@@ -58,13 +59,14 @@ class Localization:
     culprits: List[ItemSet] = field(default_factory=list)
     #: Minimal failing sets of two or more items: they fail only together.
     interactions: List[ItemSet] = field(default_factory=list)
-    #: The largest good set found (the cheapest set of items to drop removed).
+    #: The largest good set found (the cheapest set of items to drop removed): it ran as
+    #: a whole and passed.
     kept: ItemSet = frozenset()
     #: Real oracle runs (cache hits are free and not counted).
     runs: int = 0
     #: True when ``kept`` is a *maximal* good set: it was run as a whole and passed,
     #: and adding back any dropped item makes it fail. False when a budget or an
-    #: ERROR cut the search short (``kept`` is then empty or not maximal).
+    #: ERROR cut the search short (``kept`` is then the best set that passed so far).
     exhausted: bool = False
     #: True when every minimal failing set was found (``all_conflicts=True`` and the
     #: search finished). By default the search stops at the first maximal good set,
@@ -75,6 +77,14 @@ class Localization:
     error: str = ""
     #: Failing sets that passed when run again: evidence of a flaky oracle.
     suspected_flakes: List[ItemSet] = field(default_factory=list)
+    #: After a search cut short (a budget, an ERROR): items seen in a set that passed, and
+    #: in no failure still to explain. ``kept | cleared`` is the next set worth running.
+    #: Empty when the search finished.
+    cleared: ItemSet = frozenset()
+    #: After a search cut short: items no run settles, to run by another route (one at a
+    #: time, a person). Never in a set that passed, or in a failing set of which it is
+    #: not settled which member has to go. Empty when the search finished.
+    undecided: ItemSet = frozenset()
 
     @property
     def conflicts(self) -> List[ItemSet]:
@@ -83,8 +93,13 @@ class Localization:
 
     @property
     def dropped(self) -> ItemSet:
-        """The items to leave out (or fix) so that the rest passes."""
-        return self.items - self.kept
+        """The items to leave out (or fix): added back to ``kept``, each is known to fail.
+
+        When the search finished, that is every item not kept. When it was cut short the
+        rest may be ``cleared`` or ``undecided`` instead, so ``items - dropped`` is then
+        *not* a set that passed: only ``kept`` is.
+        """
+        return self.items - self.kept - self.cleared - self.undecided
 
     def summary(self) -> str:
         """One paragraph for a person.
@@ -92,6 +107,11 @@ class Localization:
         >>> Localization(frozenset('ab'), culprits=[frozenset('a')], kept=frozenset('b'),
         ...              runs=3, exhausted=True).summary()
         'Kept 1 of 2 items in 3 runs. Culprits: a. The kept set is maximal.'
+
+        A search cut short names what it did not settle:
+
+        >>> print(localize('abcdefgh', lambda s: 'c' not in s, max_runs=3).summary())
+        Kept 1 of 8 items in 3 runs. 0 cleared but not yet run with the kept set, 7 undecided. Stopped: aborted: max_runs (3) reached.
         """
         parts = [
             f"Kept {len(self.kept)} of {len(self.items)} items in {self.runs} runs."
@@ -107,6 +127,11 @@ class Localization:
                 "Interactions: "
                 + "; ".join("+".join(sorted(map(str, c))) for c in self.interactions)
                 + "."
+            )
+        if self.cleared or self.undecided:
+            parts.append(
+                f"{len(self.cleared)} cleared but not yet run with the kept set, "
+                f"{len(self.undecided)} undecided."
             )
         if self.suspected_flakes:
             parts.append(f"{len(self.suspected_flakes)} suspected flake(s).")
@@ -266,7 +291,8 @@ def localize(
         all_conflicts: Find every minimal failing set, not only those that stand
             between the items and one maximal good set (default False: cheaper). Sets
             ``conflicts_complete`` when the search finishes.
-        max_runs, max_seconds: Budgets; the answer so far is returned when one trips.
+        max_runs, max_seconds: Budgets; the answer so far is returned when one trips,
+            with the items it does not settle in ``undecided``.
         use_cache: Never run the same set twice (default True).
         on_event: ``(event_name, payload)`` progress callback.
 
@@ -281,6 +307,11 @@ def localize(
     if confirm is not None:
         confirm = accepting_bools(confirm)
     oracle = cached(evaluate) if use_cache else evaluate
+    parents = edges_within(depends_on or {}, universe)
+    evidence = Evidence()
+    oracle = evidence.recording(oracle)
+    if confirm is not None:
+        confirm = evidence.recording(confirm)
     known = [frozenset({c}) for c in known_culprits if c in universe]
     known += [k for k in (frozenset(c) & universe for c in known_conflicts) if k]
     split_runs = 0
@@ -295,28 +326,49 @@ def localize(
             return None
         return max(0.0, max_seconds - (time.monotonic() - started))
 
-    def unfinished(why: str, *, errored: bool) -> Localization:
-        conflicts = sorted(known, key=_conflict_order)
+    def drop_cost(good: ItemSet) -> tuple:
+        dropped = universe - good
+        cost = sum(weight(i) for i in dropped) if weight else len(dropped)
+        return (cost, len(dropped), tuple(sorted(map(str, dropped))))
+
+    def unfinished(
+        why: str,
+        *,
+        error: str = "",
+        conflicts: Optional[Sequence[ItemSet]] = None,
+        runs: int = 0,
+        flakes: Sequence[ItemSet] = (),
+    ) -> Localization:
+        """The answer of a search cut short: what the runs so far say, and no more."""
+        conflicts = evidence.believed(known if conflicts is None else conflicts)
+        verdicts = evidence.sort_items(
+            universe, conflicts=conflicts, parents=parents, preference=drop_cost
+        )
+        conflicts = sorted(conflicts, key=_conflict_order)
         return Localization(
             items=universe,
             culprits=[c for c in conflicts if len(c) == 1],
             interactions=[c for c in conflicts if len(c) > 1],
-            runs=split_runs,
-            stopped_because=f"aborted: {why}",
-            error=why if errored else "",
+            kept=verdicts.kept,
+            cleared=verdicts.cleared,
+            undecided=verdicts.undecided,
+            runs=runs,
+            stopped_because=why,
+            error=error,
+            suspected_flakes=list(flakes),
         )
 
     # Splitting tests arbitrary pools, which prerequisites forbid: search conflicts.
     if strategy == "split" and not depends_on:
         candidates = universe - frozenset().union(*known) if known else universe
         if max_runs is not None and max_runs < 1:
-            return unfinished(f"max_runs ({max_runs}) reached", errored=False)
+            return unfinished(f"aborted: max_runs ({max_runs}) reached")
         first = oracle(candidates)
         if not getattr(first, "cached", False):
             split_runs += 1
         if first.verdict is Verdict.ERROR:
             why = getattr(first, "note", "") or "an evaluation could not be performed"
-            return unfinished(why, errored=True)
+            return unfinished(f"aborted: {why}", error=why, runs=split_runs)
         if first.verdict is Verdict.FAIL:
             found = split_culprits(
                 sorted(candidates, key=str),
@@ -335,9 +387,12 @@ def localize(
                 why = found.error
                 if why.startswith("max_runs"):
                     why = f"max_runs ({max_runs}) reached"  # the caller's budget
-                partial = unfinished(why, errored=found.errored)
-                partial.suspected_flakes = flakes
-                return partial
+                return unfinished(
+                    f"aborted: {why}",
+                    error=why if found.errored else "",
+                    runs=split_runs,
+                    flakes=flakes,
+                )
     if risk is not None:
         shrink = ordered(
             shrink, key=lambda item: (-float(risk.get(item, 0.0)), str(item))
@@ -355,27 +410,25 @@ def localize(
         confirm=confirm,
         on_event=on_event,
     )
-    finished = bool(state.maximal_good_sets) and not state.error
-    if all_conflicts:
-        finished = finished and state.exhausted
-
-    def drop_cost(good: ItemSet) -> tuple:
-        dropped = universe - good
-        cost = sum(weight(i) for i in dropped) if weight else len(dropped)
-        return (cost, len(dropped), tuple(sorted(map(str, dropped))))
-
-    goods = state.maximal_good_sets
-    kept = min(goods, key=drop_cost) if goods else frozenset()
+    runs = split_runs + state.evaluations
+    flakes += state.suspected_flakes
+    if state.error or not state.maximal_good_sets:
+        return unfinished(
+            state.stopped_because,
+            error=state.error,
+            conflicts=state.conflicts,
+            runs=runs,
+            flakes=flakes,
+        )
     conflicts = sorted(state.conflicts, key=_conflict_order)
     return Localization(
         items=universe,
         culprits=[c for c in conflicts if len(c) == 1],
         interactions=[c for c in conflicts if len(c) > 1],
-        kept=kept,
-        runs=split_runs + state.evaluations,
-        exhausted=bool(state.maximal_good_sets) and not state.error,
-        conflicts_complete=all_conflicts and finished,
+        kept=min(state.maximal_good_sets, key=drop_cost),
+        runs=runs,
+        exhausted=True,
+        conflicts_complete=all_conflicts and state.exhausted,
         stopped_because=state.stopped_because,
-        error=state.error,
-        suspected_flakes=flakes + list(state.suspected_flakes),
+        suspected_flakes=flakes,
     )

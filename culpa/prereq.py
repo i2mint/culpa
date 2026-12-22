@@ -29,6 +29,20 @@ from culpa.base import Item, ItemSet, set_key
 Dependencies = Mapping[Item, Item]
 
 
+def edges_within(parents: Dependencies, items: Iterable[Item]) -> Dict[Item, Item]:
+    """The edges of ``parents`` with both ends in ``items``.
+
+    >>> edges_within({'c': 'b', 'b': 'a'}, 'bc')
+    {'c': 'b'}
+    """
+    items = frozenset(items)
+    return {
+        child: parent
+        for child, parent in parents.items()
+        if child in items and parent in items
+    }
+
+
 def ancestors(change: Item, parents: Dependencies) -> ItemSet:
     """Every change ``change`` is stacked on, transitively.
 

@@ -82,7 +82,7 @@ With an adaptive search the pool size barely matters below the ceiling, so the b
 - `confirm=` an oracle that really re-runs: each minimal failing set, culprits included, is confirmed once, for flaky tests. One confirmation cuts false culprits by about two thirds on a simulated oracle failing 15% of good runs at random, not to zero; a posterior over repeated runs is the planned next step.
 - `all_conflicts=True`: every minimal failing set, not only those standing between you and one maximal good set; the result's `conflicts_complete` says whether the search finished. By default `exhausted` means the kept set is maximal (it ran as a whole and passed, and adding back any dropped item fails).
 - `depends_on=` prerequisites (item → the item it needs): only closed sets are tested.
-- `max_runs=`, `max_seconds=`: budgets; a partial answer is returned and says it is partial.
+- `max_runs=`, `max_seconds=`: budgets; a partial answer is returned and says it is partial. No verdict is forced on what it did not settle: `kept` is the best set that passed so far, `dropped` only what is known to fail when added to it, `cleared` what passed in some other set (`kept | cleared` is the next set worth running), and `undecided` what to run by another route (one at a time, a person).
 - `culpa.search`: the conflict search itself (QuickXplain, Reiter's minimal hitting sets, maximal good sets), extracted from [mergeset](https://github.com/i2mint/mergeset), which uses it to find which pull requests can land together.
 
 License: MIT (see `LICENSE`; the repository-level licence covers every file).
