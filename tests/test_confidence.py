@@ -223,3 +223,24 @@ def test_the_summary_never_rounds_a_probability_up():
     sure = SimpleNamespace(verdict=Verdict.FAIL, confidence=0.99999)
     found = localize("ab", lambda s: "b" not in s, confirm=lambda s: sure)
     assert "at least 99.9% sure" in found.summary()
+
+
+def test_a_set_that_passes_clears_the_failures_of_its_subsets():
+    def last_flakes(*verdicts):
+        sure = until_sure(_scripted(*verdicts), max_reruns=2)
+        assert sure("a").verdict is Verdict.FAIL
+        return sure("ab").flakes
+
+    assert last_flakes("fail", "fail", "pass") == FlakeRate().seen(flakes=2, passes=1)
+
+
+@pytest.mark.parametrize("counts", [(0, 0), (-1, 4), (1, 0)])
+def test_an_impossible_flake_rate_is_refused(counts):
+    with pytest.raises(ValueError, match="above 0"):
+        FlakeRate(*counts)
+
+
+def test_private_names_are_not_asked_of_the_wrapped_outcome():
+    host = SimpleNamespace(verdict=Verdict.PASS, _secret=1, shown=2)
+    answer = until_sure(lambda s: host)("a")
+    assert answer.shown == 2 and not hasattr(answer, "_secret")

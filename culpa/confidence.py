@@ -16,7 +16,8 @@ the set again until it knows, for the ``confirm=`` argument of the searches:
 The share of flaky failures is seldom known. It is learned: a set that failed and then
 passed has shown its flakes, and :class:`FlakeRate` keeps the count. In simulations the
 confidence holds up to about 20% flaky failures. Of the "99% sure" ones up to 2% were wrong
-at 30%, and 7% at 50%: there, give ``flake_rate=`` or ask for more confidence.
+at 30%, and 7% at 50% (more with fewer than 30 items): ask for more confidence there, and
+at 50% give ``flake_rate=`` too.
 
 >>> from culpa import localize
 >>> from culpa.sim import World
@@ -58,6 +59,13 @@ class FlakeRate:
 
     flakes: float = 1.0
     passes: float = 4.0
+
+    def __post_init__(self):
+        if not (self.flakes >= 0 and self.passes > 0):
+            raise ValueError(
+                f"flakes is at least 0 and passes above 0, not {self.flakes!r} and "
+                f"{self.passes!r}."
+            )
 
     @property
     def mean(self) -> float:
@@ -203,7 +211,8 @@ def until_sure(
             runs += runs_of(last)
             duration += getattr(last, "duration", 0.0) or 0.0
             if last.verdict is Verdict.PASS:
-                flakes = flakes.seen(flakes=failures.pop(subset, 0), passes=1)
+                flaked = [s for s in failures if s <= subset]  # it, and its subsets
+                flakes = flakes.seen(flakes=sum(map(failures.pop, flaked)), passes=1)
                 passed.add(subset)
                 return answer(Verdict.PASS, 0.0)
             if last.verdict is not Verdict.FAIL:

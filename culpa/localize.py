@@ -99,8 +99,8 @@ class Localization:
     error: str = ""
     #: Failing sets that passed when run again: evidence of a flaky oracle.
     suspected_flakes: List[ItemSet] = field(default_factory=list)
-    #: How sure each conflict is to be real, for those run again by a ``confirm`` that says
-    #: so (:func:`culpa.confidence.until_sure`): a probability.
+    #: How sure each conflict is to be real, a probability: for those run again by a
+    #: ``confirm`` that says so (:func:`culpa.confidence.until_sure`), and that never passed.
     confidence: Dict[ItemSet, float] = field(default_factory=dict)
     #: After a search cut short (a budget, an ERROR): items seen in a set that passed, and
     #: in no failure still to explain. ``kept | cleared`` is the next set worth running.
