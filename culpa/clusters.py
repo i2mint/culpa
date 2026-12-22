@@ -159,6 +159,7 @@ def split_clusters(
     def stopped_by(part: Split) -> bool:
         """Take ``part``'s runs, and its reason to stop when it has one."""
         found.runs += part.runs
+        found.rounds += part.rounds
         found.error, found.errored = part.error, part.errored
         if part.error.startswith("max_runs"):  # name the caller's budget, not the rest
             found.error = f"max_runs ({max_runs}) reached"

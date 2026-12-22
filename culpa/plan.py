@@ -49,12 +49,16 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass, field
-from typing import Dict, List, Optional, Sequence
+from typing import Dict, List, Optional, Sequence, Tuple
 
 #: No pooling scheme beats one-at-a-time at or above this failure rate (Ungar 1960).
 POOLING_CEILING = (3 - math.sqrt(5)) / 2
 #: Dorfman two-stage pooling beats one-at-a-time below this rate.
 DORFMAN_BREAK_EVEN = 1 - 3 ** (-1 / 3)
+#: Pools an item is put in at most, by :func:`two_round_design`: more save next to nothing.
+MAX_COPIES = 4
+#: Log of the chance below which a number of broken items is left out of an average.
+_NEGLIGIBLE = math.log(1e-9)
 
 
 def _check_p(p: float) -> None:
@@ -117,6 +121,58 @@ def split_per_item(p: float, k: int) -> float:
         return 1.0
     q = 1 - (1 - p) ** k
     return min(1.0, (1 - entropy(q)) / k + entropy(p) + p / 2)
+
+
+def two_round_runs(n: int, p: float, size: int, copies: int) -> Tuple[int, float]:
+    """The runs of each round: ``n`` items in ``copies`` pools of ``size``, then what none cleared.
+
+    The second is an expectation: the ``d`` broken items, and each healthy one whose every
+    pool holds a broken one, averaged over ``d``. (The pools of an item are unlucky
+    together when ``d`` happens to be high, so the average rate alone is too hopeful.)
+
+    >>> [round(runs, 1) for runs in two_round_runs(200, 0.02, 25, 3)]
+    [24, 20.2]
+    """
+    _check_p(p)
+    if size < 1 or copies < 1:
+        raise ValueError("size and copies are at least 1")
+    if size == 1 or n <= 1:
+        return n, 0.0
+    n_pools = math.ceil(n / size)
+    others = n / n_pools - 1  # members of a pool beside the item, pools dealt evenly
+
+    def log_choose(a: float, b: float) -> float:
+        return math.lgamma(a + 1) - math.lgamma(b + 1) - math.lgamma(a - b + 1)
+
+    singles = float(n) if p == 1 else 0.0
+    for d in range(1, n + 1) if 0 < p < 1 else ():
+        log_chance = log_choose(n, d) + d * math.log(p) + (n - d) * math.log1p(-p)
+        if log_chance < _NEGLIGIBLE:
+            if d > n * p:
+                break
+            continue
+        lucky = 0.0  # the chance that a healthy item's pool holds none of the d
+        if n - 1 - d >= others:
+            lucky = math.exp(log_choose(n - 1 - d, others) - log_choose(n - 1, others))
+        singles += math.exp(log_chance) * (d + (n - d) * (1 - lucky) ** copies)
+    return copies * n_pools, singles
+
+
+def two_round_design(n: int, p: float) -> Tuple[int, int]:
+    """The ``(size, copies)`` of the pools that take the fewest expected runs for ``n`` items.
+
+    ``(1, 1)``, every item alone, when no pool pays.
+
+    >>> [two_round_design(500, p) for p in (0.005, 0.02, 0.1, 0.4)]
+    [(72, 4), (30, 4), (7, 2), (1, 1)]
+    """
+    _check_p(p)
+    # One size for each number of pools: the smallest that makes no more of them.
+    sizes = sorted({math.ceil(n / pools) for pools in range(1, n)}) if n > 1 else []
+    designs = [(s, c) for c in range(1, MAX_COPIES + 1) for s in sizes if s > 1]
+    return min(
+        [(1, 1), *designs], key=lambda design: sum(two_round_runs(n, p, *design))
+    )
 
 
 _PER_ITEM = {"dorfman": dorfman_per_item, "split": split_per_item}
@@ -270,3 +326,67 @@ def funnel(
     )
     options.sort(key=lambda o: o.cost)
     return Plan(n, p, residual, options)
+
+
+@dataclass
+class Schedule:
+    """One way to localise everything: what it costs, and how long it takes."""
+
+    name: str
+    #: The ``strategy`` of :func:`culpa.localize.localize` that does it, if one does.
+    strategy: Optional[str]
+    #: Expected oracle runs, all machines together.
+    runs: float
+    #: Batches started one after the other.
+    rounds: float
+    #: Wall-clock time, in runs: a round of more runs than machines takes several.
+    waits: float
+
+
+def schedules(n: int, p: float, *, machines: Optional[int] = None) -> List[Schedule]:
+    """Runs against rounds: the ways to localise ``n`` items, soonest finished first.
+
+    Each starts with one run of everything; when that fails, each ends with one of what is
+    kept. In between:
+
+    - **split**: one run after the other, the fewest runs (``strategy='split'``);
+    - **two rounds**: pools, then single items (``strategy='two-round'``);
+    - **one at a time**: every item alone, all in one round.
+
+    ``machines``: how many runs go at the same time (``None``: as many as asked for).
+
+    >>> for s in schedules(200, 0.02, machines=16):
+    ...     print(f"{s.name:<14}{s.runs:>6.0f} runs{s.waits:>5.0f} waits")
+    two rounds        45 runs    6 waits
+    one at a time    198 runs   15 waits
+    split             32 runs   32 waits
+    """
+    if machines is not None and machines < 1:
+        raise ValueError(f"machines is at least 1, not {machines!r}.")
+
+    fails = 1 - (1 - p) ** n  # else the first run passes, and is the only one
+
+    def schedule(name: str, strategy: Optional[str], *widths: float) -> Schedule:
+        """A first run, then when it fails rounds of these widths, and a last run."""
+        widths = [w for w in widths if w > 0] + [1]
+        waits = sum(1 if machines is None else math.ceil(w / machines) for w in widths)
+        return Schedule(
+            name,
+            strategy,
+            runs=1 + fails * sum(widths),
+            rounds=1 + fails * len(widths),
+            waits=1 + fails * waits,
+        )
+
+    size, copies = two_round_design(n, p)
+    # Averaged over the searches one run ends already, but for the last run.
+    sequential = max(1.0, big_bang_runs(n, p) - (1 - fails))
+    options = [
+        Schedule("split", "split", sequential, sequential, sequential),
+        schedule("one at a time", None, n),
+    ]
+    if size > 1 and fails:
+        pools, singles = two_round_runs(n, p, size, copies)
+        # The singles are averaged over the first runs that pass too, where there are none.
+        options.append(schedule("two rounds", "two-round", pools, singles / fails))
+    return sorted(options, key=lambda s: (s.waits, s.runs))

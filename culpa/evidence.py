@@ -34,7 +34,7 @@ good), so a failing set inside a passing one is a flake and says nothing.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Callable, Iterable, List, NamedTuple, Optional, Set
+from typing import Callable, Iterable, List, NamedTuple, Optional, Sequence, Set
 
 from culpa.base import Evaluate, Item, ItemSet, OutcomeLike, Verdict
 from culpa.prereq import Dependencies, close_down, close_up
@@ -79,6 +79,18 @@ class Evidence:
             elif outcome.verdict is Verdict.FAIL:
                 self.failed.add(frozenset(subset))
             return outcome
+
+        return evaluate_and_record
+
+    def recording_many(self, evaluate_many: Callable) -> Callable:
+        """:meth:`recording`, for an oracle that answers a batch of sets."""
+
+        def evaluate_and_record(subsets: Sequence[ItemSet]) -> List[OutcomeLike]:
+            subsets = list(subsets)
+            outcomes = list(evaluate_many(subsets))
+            for subset, outcome in zip(subsets, outcomes):
+                self.recording(lambda _: outcome)(subset)
+            return outcomes
 
         return evaluate_and_record
 
