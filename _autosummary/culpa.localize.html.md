@@ -34,12 +34,14 @@ Test all `items` together; when that fails, find the culprits and interactions.
     then inside each. Items in no group stand alone. Not used by the
     `'conflicts'` search, nor with `depends_on`. With loose groups leave
     `p` out; see [`culpa.clusters`](culpa.clusters.html.md#module-culpa.clusters).
-  * **shrink** ([`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[`...`](https://docs.python.org/3/builtins/constants.html#Ellipsis), [`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]) – How a failing set is shrunk to one minimal failing set:
+  * **shrink** ([`Union`](https://docs.python.org/3/library/typing.html#typing.Union)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[`...`](https://docs.python.org/3/builtins/constants.html#Ellipsis), [`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]]) – How a failing set is shrunk to one minimal failing set:
     [`culpa.search.quickxplain()`](culpa.search.html.md#culpa.search.quickxplain) (default), `halve_first` (generalised
-    binary splitting, as merge queues bisect), `shrink_linear` (one at a time).
+    binary splitting, as merge queues bisect), `shrink_linear` (one at a time);
+    or the name of one in [`culpa.search.SHRINKS`](culpa.search.html.md#culpa.search.SHRINKS).
   * **known_culprits** ([`Iterable`](https://docs.python.org/3/library/typing.html#typing.Iterable)[[`Hashable`](https://docs.python.org/3/library/typing.html#typing.Hashable)]) – Items already known to fail on their own (a cheap per-item
     check, such as compiling each unit alone, found them): free conflicts.
-  * **known_conflicts** ([`Iterable`](https://docs.python.org/3/library/typing.html#typing.Iterable)[[`Iterable`](https://docs.python.org/3/library/typing.html#typing.Iterable)[[`Hashable`](https://docs.python.org/3/library/typing.html#typing.Hashable)]]) – Sets already known to fail together.
+  * **known_conflicts** ([`Iterable`](https://docs.python.org/3/library/typing.html#typing.Iterable)[[`Iterable`](https://docs.python.org/3/library/typing.html#typing.Iterable)[[`Hashable`](https://docs.python.org/3/library/typing.html#typing.Hashable)]]) – Sets already known to fail together. One with a member that is
+    not in `items` cannot fail here, and is left out.
   * **depends_on** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Mapping`](https://docs.python.org/3/library/typing.html#typing.Mapping)[[`Hashable`](https://docs.python.org/3/library/typing.html#typing.Hashable), [`Hashable`](https://docs.python.org/3/library/typing.html#typing.Hashable)]]) – `item -> the item it needs` (prerequisites): only sets closed
     under it are tested, see [`culpa.prereq`](culpa.prereq.html.md#module-culpa.prereq). What needs a culprit goes with
     it, unrun.

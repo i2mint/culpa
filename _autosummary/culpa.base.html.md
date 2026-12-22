@@ -37,6 +37,7 @@ is one):
 | [`runs_of`](#culpa.base.runs_of)(outcome)            | How many real runs `outcome` cost: none from a log, and one unless it says more.                                                   |
 | [`set_key`](#culpa.base.set_key)(items)              | A stable, hashable, JSON-friendly key for a set.                                                                                   |
 | [`sort_sets`](#culpa.base.sort_sets)(sets)             | `sets` by their [`set_key()`](#culpa.base.set_key), or by its text when ids of mixed types do not compare. |
+| [`why_unanswered`](#culpa.base.why_unanswered)(outcome)     | Why `outcome` says nothing of its set, `None` when it does.                                                                        |
 
 ### Classes
 
@@ -200,3 +201,20 @@ compare.
 
 * **Return type:**
   [`List`](https://docs.python.org/3/library/typing.html#typing.List)[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]
+
+### culpa.base.why_unanswered(outcome)
+
+Why `outcome` says nothing of its set, `None` when it does.
+
+Only PASS and FAIL are answers. Anything else (ERROR, SKIPPED) ends a search: read as
+“did not fail”, it would blame the wrong items.
+
+```pycon
+>>> why_unanswered(Outcome('a', Verdict.SKIPPED, note='no machine left'))
+'no machine left'
+>>> why_unanswered(Outcome('a', Verdict.FAIL)) is None
+True
+```
+
+* **Return type:**
+  [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]

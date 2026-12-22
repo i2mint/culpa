@@ -187,6 +187,9 @@ module, a merge conflict naming a change), searched first;</p></li>
 <tr class="row-odd"><td><p><a class="reference internal" href="#culpa.base.sort_sets" title="culpa.base.sort_sets"><code class="xref py py-obj docutils literal notranslate"><span class="pre">sort_sets</span></code></a>(sets)</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">sets</span></code> by their <a class="reference internal" href="#culpa.base.set_key" title="culpa.base.set_key"><code class="xref py py-func docutils literal notranslate"><span class="pre">set_key()</span></code></a>, or by its text when ids of mixed types do not compare.</p></td>
 </tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#culpa.base.why_unanswered" title="culpa.base.why_unanswered"><code class="xref py py-obj docutils literal notranslate"><span class="pre">why_unanswered</span></code></a>(outcome)</p></td>
+<td><p>Why <code class="docutils literal notranslate"><span class="pre">outcome</span></code> says nothing of its set, <code class="docutils literal notranslate"><span class="pre">None</span></code> when it does.</p></td>
+</tr>
 </tbody>
 </table>
 <p class="rubric">Classes</p>
@@ -380,6 +383,24 @@ compare.</p>
 </dd>
 </dl>
 </dd></dl>
+<dl class="py function">
+<dt class="sig sig-object py" id="culpa.base.why_unanswered">
+<span class="sig-prename descclassname"><span class="pre">culpa.base.</span></span><span class="sig-name descname"><span class="pre">why_unanswered</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">outcome</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/culpa/base.html#why_unanswered"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#culpa.base.why_unanswered" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#culpa.base.why_unanswered'">¶</a></dt>
+<dd><p>Why <code class="docutils literal notranslate"><span class="pre">outcome</span></code> says nothing of its set, <code class="docutils literal notranslate"><span class="pre">None</span></code> when it does.</p>
+<p>Only PASS and FAIL are answers. Anything else (ERROR, SKIPPED) ends a search: read as
+“did not fail”, it would blame the wrong items.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><code><span id="line-1"><span class="gp">&gt;&gt;&gt; </span><span class="n">why_unanswered</span><span class="p">(</span><span class="n">Outcome</span><span class="p">(</span><span class="s1">'a'</span><span class="p">,</span> <span class="n">Verdict</span><span class="o">.</span><span class="n">SKIPPED</span><span class="p">,</span> <span class="n">note</span><span class="o">=</span><span class="s1">'no machine left'</span><span class="p">))</span>
+</span><span id="line-2"><span class="go">'no machine left'</span>
+</span><span id="line-3"><span class="gp">&gt;&gt;&gt; </span><span class="n">why_unanswered</span><span class="p">(</span><span class="n">Outcome</span><span class="p">(</span><span class="s1">'a'</span><span class="p">,</span> <span class="n">Verdict</span><span class="o">.</span><span class="n">FAIL</span><span class="p">))</span> <span class="ow">is</span> <span class="kc">None</span>
+</span><span id="line-4"><span class="go">True</span>
+</span></code></pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Optional" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Optional</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
 </section>
 </div></div><aside class="hidden text-sm xl:block" id="right-sidebar">
 <div class="sticky top-16 -mt-10 max-h-[calc(100vh-5rem)] h-full overflow-y-auto pt-6 space-y-2"><p class="font-medium">On this page</p>
@@ -401,6 +422,7 @@ compare.</p>
 <li><a :data-current="activeSection === '#culpa.base.runs_of'" class="reference internal" href="#culpa.base.runs_of"><code class="docutils literal notranslate"><span class="pre">runs_of()</span></code></a></li>
 <li><a :data-current="activeSection === '#culpa.base.set_key'" class="reference internal" href="#culpa.base.set_key"><code class="docutils literal notranslate"><span class="pre">set_key()</span></code></a></li>
 <li><a :data-current="activeSection === '#culpa.base.sort_sets'" class="reference internal" href="#culpa.base.sort_sets"><code class="docutils literal notranslate"><span class="pre">sort_sets()</span></code></a></li>
+<li><a :data-current="activeSection === '#culpa.base.why_unanswered'" class="reference internal" href="#culpa.base.why_unanswered"><code class="docutils literal notranslate"><span class="pre">why_unanswered()</span></code></a></li>
 </ul>
 </div>
 </aside>
@@ -414,7 +436,7 @@ compare.</p>
 </div>
 </footer>
 </div>
-<script src="../_static/documentation_options.js?v=3bbcec59"></script>
+<script src="../_static/documentation_options.js?v=9fc46840"></script>
 <script src="../_static/doctools.js?v=fd6eb6e6"></script>
 <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

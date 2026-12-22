@@ -77,6 +77,13 @@ How sure `confirm` was of `failure`; `None` for one that also passed.
 * **Return type:**
   [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`float`](https://docs.python.org/3/builtins/functions.html#float)]
 
+#### fails_empty()
+
+Did the empty set fail, and nothing pass? Then no item explains a failure.
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
+
 #### recording(evaluate, `*`, confirming=False)
 
 `evaluate`, with every answer it gives remembered here.

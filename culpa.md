@@ -1,4 +1,4 @@
-> built 2026-12-22 16:29 UTC from b4ed148 (main) · culpa 0.0.12. Details: build_info.json
+> built 2026-12-22 16:38 UTC from 828eddc (main) · culpa 0.0.13. Details: build_info.json
 
 # index.html.md
 
@@ -235,6 +235,7 @@ is one):
 | [`runs_of`](_autosummary/culpa.base.html.md#culpa.base.runs_of)(outcome)            | How many real runs `outcome` cost: none from a log, and one unless it says more.                                                   |
 | [`set_key`](_autosummary/culpa.base.html.md#culpa.base.set_key)(items)              | A stable, hashable, JSON-friendly key for a set.                                                                                   |
 | [`sort_sets`](_autosummary/culpa.base.html.md#culpa.base.sort_sets)(sets)             | `sets` by their [`set_key()`](_autosummary/culpa.base.html.md#culpa.base.set_key), or by its text when ids of mixed types do not compare. |
+| [`why_unanswered`](_autosummary/culpa.base.html.md#culpa.base.why_unanswered)(outcome)     | Why `outcome` says nothing of its set, `None` when it does.                                                                        |
 
 ### Classes
 
@@ -398,6 +399,23 @@ compare.
 
 * **Return type:**
   [`List`](https://docs.python.org/3/library/typing.html#typing.List)[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]
+
+### culpa.base.why_unanswered(outcome)
+
+Why `outcome` says nothing of its set, `None` when it does.
+
+Only PASS and FAIL are answers. Anything else (ERROR, SKIPPED) ends a search: read as
+“did not fail”, it would blame the wrong items.
+
+```pycon
+>>> why_unanswered(Outcome('a', Verdict.SKIPPED, note='no machine left'))
+'no machine left'
+>>> why_unanswered(Outcome('a', Verdict.FAIL)) is None
+True
+```
+
+* **Return type:**
+  [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
 
 # _autosummary/culpa.batching.html.md
@@ -1163,6 +1181,13 @@ How sure `confirm` was of `failure`; `None` for one that also passed.
 * **Return type:**
   [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`float`](https://docs.python.org/3/builtins/functions.html#float)]
 
+#### fails_empty()
+
+Did the empty set fail, and nothing pass? Then no item explains a failure.
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
+
 #### recording(evaluate, `*`, confirming=False)
 
 `evaluate`, with every answer it gives remembered here.
@@ -1374,12 +1399,14 @@ Test all `items` together; when that fails, find the culprits and interactions.
     then inside each. Items in no group stand alone. Not used by the
     `'conflicts'` search, nor with `depends_on`. With loose groups leave
     `p` out; see [`culpa.clusters`](_autosummary/culpa.clusters.html.md#module-culpa.clusters).
-  * **shrink** ([`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[`...`](https://docs.python.org/3/builtins/constants.html#Ellipsis), [`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]) – How a failing set is shrunk to one minimal failing set:
+  * **shrink** ([`Union`](https://docs.python.org/3/library/typing.html#typing.Union)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[`...`](https://docs.python.org/3/builtins/constants.html#Ellipsis), [`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]]) – How a failing set is shrunk to one minimal failing set:
     [`culpa.search.quickxplain()`](_autosummary/culpa.search.html.md#culpa.search.quickxplain) (default), `halve_first` (generalised
-    binary splitting, as merge queues bisect), `shrink_linear` (one at a time).
+    binary splitting, as merge queues bisect), `shrink_linear` (one at a time);
+    or the name of one in [`culpa.search.SHRINKS`](_autosummary/culpa.search.html.md#culpa.search.SHRINKS).
   * **known_culprits** ([`Iterable`](https://docs.python.org/3/library/typing.html#typing.Iterable)[[`Hashable`](https://docs.python.org/3/library/typing.html#typing.Hashable)]) – Items already known to fail on their own (a cheap per-item
     check, such as compiling each unit alone, found them): free conflicts.
-  * **known_conflicts** ([`Iterable`](https://docs.python.org/3/library/typing.html#typing.Iterable)[[`Iterable`](https://docs.python.org/3/library/typing.html#typing.Iterable)[[`Hashable`](https://docs.python.org/3/library/typing.html#typing.Hashable)]]) – Sets already known to fail together.
+  * **known_conflicts** ([`Iterable`](https://docs.python.org/3/library/typing.html#typing.Iterable)[[`Iterable`](https://docs.python.org/3/library/typing.html#typing.Iterable)[[`Hashable`](https://docs.python.org/3/library/typing.html#typing.Hashable)]]) – Sets already known to fail together. One with a member that is
+    not in `items` cannot fail here, and is left out.
   * **depends_on** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Mapping`](https://docs.python.org/3/library/typing.html#typing.Mapping)[[`Hashable`](https://docs.python.org/3/library/typing.html#typing.Hashable), [`Hashable`](https://docs.python.org/3/library/typing.html#typing.Hashable)]]) – `item -> the item it needs` (prerequisites): only sets closed
     under it are tested, see [`culpa.prereq`](_autosummary/culpa.prereq.html.md#module-culpa.prereq). What needs a culprit goes with
     it, unrun.
@@ -2433,7 +2460,7 @@ Cartesian-combine per-component maximal sets into global ones.
 * **Return type:**
   [`List`](https://docs.python.org/3/library/typing.html#typing.List)[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]
 
-### culpa.search.confirm_conflict(conflict, candidate, \*, run, shrink, out_of_budget=<function <lambda>>, on_flake=<function <lambda>>)
+### culpa.search.confirm_conflict(conflict, candidate, \*, run, shrink, out_of_budget=<function <lambda>>, on_flake=<function <lambda>>, closed=<function <lambda>>)
 
 `conflict` if it fails again when run for real, else what to record.
 
@@ -2450,6 +2477,9 @@ first run that is the `conflict`; once its flake is suspected and the `candidate
 cannot be re-run, `None` would call an unrun set good, so the `candidate` itself
 (it failed once, and is a conflict, if not a minimal one) is returned.
 
+`closed` says what `run` really runs for a set (with its prerequisites): the
+`candidate` is not run again when that is what has just passed.
+
 ```pycon
 >>> passes = lambda s: Outcome(s, Verdict.PASS)  # neither run reproduces a failure
 >>> run = passes
@@ -2460,7 +2490,7 @@ True
 * **Return type:**
   [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]
 
-### culpa.search.find_maximal_good_sets(changes, evaluate, \*, known_conflicts=(), depends_on=None, weight=None, max_evaluations=None, max_seconds=None, max_sets=None, max_checks=5000000, shrink=<function quickxplain>, suspects=None, narrow=None, confirm=None, split=None, split_after=1, on_event=None)
+### culpa.search.find_maximal_good_sets(changes, evaluate, \*, known_conflicts=(), depends_on=None, weight=None, max_evaluations=None, max_seconds=None, max_sets=None, finish_shrink=True, max_checks=5000000, shrink=<function quickxplain>, suspects=None, narrow=None, confirm=None, split=None, split_after=1, on_event=None)
 
 Enumerate maximal good subsets of `changes`, cheapest-dropped first.
 
@@ -2484,6 +2514,12 @@ Enumerate maximal good subsets of `changes`, cheapest-dropped first.
   * **max_sets** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`int`](https://docs.python.org/3/builtins/functions.html#int)]) – Budgets. Whichever trips first
     stops the search; partial results are always returned. Seconds are also
     looked at while choosing the next set to run, never during a run.
+  * **finish_shrink** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – Whether a failure being shrunk to a conflict when a budget runs
+    out is shrunk to the end (default), which takes a few runs more: about
+    `2 log2(n)` for each change in the conflict. `False` stops before the
+    next run (a set for which `evaluate.remembers(set)` is true, when it has
+    that attribute, takes none), and that failure is in no conflict: a caller must then not take
+    the set it was seen in for a good one.
   * **max_checks** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`int`](https://docs.python.org/3/builtins/functions.html#int)]) – Work the whole search may spend on comparing ways to resolve the
     conflicts, to try the cheapest first ([`culpa.hitting`](_autosummary/culpa.hitting.html.md#module-culpa.hitting)); past it, a cheap
     one is tried and `cheapest_proven` is `False`. `None`: no limit.
@@ -3101,16 +3137,18 @@ An item that needs a culprit is not run:
 
 # About this build
 
-This documentation was built on **2026-12-22 16:29 UTC** from commit b4ed148 on branch main, for **culpa 0.0.12** (from pyproject.toml).
+This documentation was built on **2026-12-22 16:38 UTC** from commit 828eddc on branch main, for **culpa 0.0.13** (from pyproject.toml).
 
-#### NOTE
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+#### WARNING
+The documentation and the package may be misaligned:
+
+- The documented version (0.0.13) is behind the latest release on PyPI (0.0.14): `pip install culpa` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | b4ed1489f1114df7cf949ae6b0aa046a3ff9e90a |
+| Commit              | 828eddc8985599ef7f719c1f2340fdfefbe307e5 |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -3121,9 +3159,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | i2mint/culpa                                                                  |
-| Run          | 51108113475                                                                   |
+| Run          | 51111520917                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | b4ed1489f1114df7cf949ae6b0aa046a3ff9e90a (in the history of the built commit) |
+| Event commit | 828eddc8985599ef7f719c1f2340fdfefbe307e5 (in the history of the built commit) |
 
 ## Tools
 
@@ -3148,13 +3186,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.0.12, the same as the documented version.
+Latest release: 0.0.14, newer than the documented version (0.0.13).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/culpa && cd culpa
-git checkout b4ed1489f1114df7cf949ae6b0aa046a3ff9e90a
+git checkout 828eddc8985599ef7f719c1f2340fdfefbe307e5
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

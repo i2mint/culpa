@@ -24,7 +24,7 @@
 - [culpa.sim](_autosummary/culpa.sim.html.md): Simulated worlds: known culprits, interactions and flakes, to measure a strategy.
 - [culpa.spectrum](_autosummary/culpa.spectrum.html.md): Read one big run of many scenarios as many tests at once.
 - [culpa.split](_autosummary/culpa.split.html.md): Generalised binary splitting: find the items that fail on their own, near the bound.
-- [About this build](about-this-build.html.md): This documentation was built on 2026-12-22 16:29 UTC from commit b4ed148 on branch main, for culpa 0...
+- [About this build](about-this-build.html.md): This documentation was built on 2026-12-22 16:38 UTC from commit 828eddc on branch main, for culpa 0...
 
 ## Optional
 
