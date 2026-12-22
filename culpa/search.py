@@ -359,8 +359,11 @@ def find_maximal_good_sets(
             conflict (it fails, and every set one change smaller passes). The
             narrowed check is used only if it fails on the set and passes on
             the base; otherwise, or if the confirmation fails, the failure is
-            shrunk with ``evaluate`` (i2mint/mergeset#72). Sets of two changes
-            or fewer are never narrowed: there is nothing to save.
+            shrunk with ``evaluate`` (i2mint/mergeset#72). So it is after an
+            ``ERROR`` in any of these runs: narrowing tries sets the plain search
+            may never need, so one that cannot be run ends the shortcut, not the
+            search. Sets of two changes or fewer are never narrowed: there is
+            nothing to save.
         confirm: An oracle that really runs the set (never answered from the
             log), used to confirm each minimal conflict once before it is
             recorded (i2mint/mergeset#76). Only a FAIL can be a flake under
@@ -496,6 +499,18 @@ def find_maximal_good_sets(
         def check(subset: ItemSet) -> Outcome:
             return counted_evaluate(subset, narrowed)
 
+        try:
+            return _narrowed_conflict(check, candidate, hint)
+        except _Aborted as stop:
+            # Narrowing tries sets the plain search may never need. One that cannot
+            # be run says nothing about those, so it costs this shortcut only.
+            emit(
+                "narrowing_aborted", {"subset": set_key(stop.subset), "error": stop.why}
+            )
+            return None
+
+    def _narrowed_conflict(check: Evaluate, candidate: ItemSet, hint):
+        """:func:`_explain_narrowed`, for a check whose runs are counted; may abort."""
         if not _is_bad(check, candidate) or _is_bad(check, frozenset()):
             emit("narrowing_unreproduced", {"candidate": set_key(candidate)})
             return None
