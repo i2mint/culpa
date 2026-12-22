@@ -1,6 +1,6 @@
 # culpa.localize
 
-### culpa.localize(items, evaluate, \*, strategy='split', evaluate_many=None, p=None, pool_size=None, risk=None, clusters=None, shrink=<function quickxplain>, known_culprits=(), known_conflicts=(), depends_on=None, weight=None, confirm=None, all_conflicts=False, max_runs=None, max_seconds=None, use_cache=True, on_event=None)
+### culpa.localize(items, evaluate, \*, strategy='split', evaluate_many=None, p=None, pool_size=None, risk=None, clusters=None, shrink=<function quickxplain>, known_culprits=(), known_conflicts=(), depends_on=None, weight=None, confirm=None, all_conflicts=False, max_runs=None, max_seconds=None, max_checks=5000000, use_cache=True, on_event=None)
 
 Test all `items` together; when that fails, find the culprits and interactions.
 
@@ -58,6 +58,9 @@ Test all `items` together; when that fails, find the culprits and interactions.
   * **max_seconds** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`float`](https://docs.python.org/3/builtins/functions.html#float)]) – Budgets; the answer so far is returned when one trips,
     with the items it does not settle in `undecided`. A run, or a batch given
     to `evaluate_many`, is not interrupted: seconds are checked before each.
+  * **max_checks** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`int`](https://docs.python.org/3/builtins/functions.html#int)]) – Work spent on choosing the cheapest items to drop when interactions
+    overlap (see [`culpa.search.find_maximal_good_sets()`](culpa.search.html.md#culpa.search.find_maximal_good_sets)): no runs, only
+    time. `None`: until the cheapest is proven.
   * **use_cache** ([`bool`](https://docs.python.org/3/builtins/functions.html#bool)) – Never run the same set twice (default True).
   * **on_event** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)], [`None`](https://docs.python.org/3/builtins/constants.html#None)]]) – `(event_name, payload)` progress callback.
 * **Return type:**

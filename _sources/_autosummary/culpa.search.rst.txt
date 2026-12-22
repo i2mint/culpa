@@ -19,7 +19,6 @@ culpa.search
       find_maximal_good_sets
       halve_first
       independent_components
-      minimal_hitting_sets
       ordered
       quickxplain
       shrink_linear

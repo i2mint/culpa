@@ -89,6 +89,7 @@
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/culpa.confidence.html">culpa.confidence</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/culpa.cost.html">culpa.cost</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/culpa.evidence.html">culpa.evidence</a></li>
+<li class="toctree-l3"><a class="reference internal" href="_autosummary/culpa.hitting.html">culpa.hitting</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/culpa.localize.html">culpa.localize</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/culpa.picire_backend.html">culpa.picire_backend</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/culpa.plan.html">culpa.plan</a></li>
@@ -324,7 +325,7 @@
 </table>
 <p>Two limits. Above 20% flaky failures the “99%” is too hopeful (up to 2% wrong at 30%, 7% at 50%, more with fewer than 30 items): ask for <code class="docutils literal notranslate"><span class="pre">confidence=0.999</span></code>, and at 50% give <code class="docutils literal notranslate"><span class="pre">flake_rate=</span></code> too. And it trusts a pass: at 15% flaky failures, when 5% of the runs of a broken item pass by luck, it kept 24% of the broken items, against 7% with <code class="docutils literal notranslate"><span class="pre">confirm=evaluate</span></code>, for about twice the runs.</p>
 </li>
-<li><p><code class="docutils literal notranslate"><span class="pre">all_conflicts=True</span></code>: every minimal failing set, not only those standing between you and one maximal good set; the result’s <code class="docutils literal notranslate"><span class="pre">conflicts_complete</span></code> says whether the search finished. By default <code class="docutils literal notranslate"><span class="pre">exhausted</span></code> means the kept set is maximal (it ran as a whole and passed, and adding back any dropped item fails).</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">all_conflicts=True</span></code>: every minimal failing set, not only those standing between you and one maximal good set; the result’s <code class="docutils literal notranslate"><span class="pre">conflicts_complete</span></code> says whether the search finished. By default <code class="docutils literal notranslate"><span class="pre">exhausted</span></code> means the kept set is maximal (it ran as a whole and passed, and adding back any dropped item fails). The result’s <code class="docutils literal notranslate"><span class="pre">cheapest_proven</span></code> is false when another set may drop less: many interactions overlap (hundreds of pairs, or some dozens of large ones), too many to compare every way of dropping items (<code class="docutils literal notranslate"><span class="pre">max_checks=None</span></code> compares them however long it takes), or prerequisites made the kept set drop more than the interactions ask for.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">culpa.search.find_maximal_good_sets(...,</span> <span class="pre">split=split_culprits)</span></code>: the conflict search underneath, made to split the first failure after one culprit was found, if that failure gives no clue (no suspects, no narrower check). With 30 items: about 30% fewer runs when 20% are broken, half when 40% are, and at most half a run more at 2%.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">depends_on=</span></code> prerequisites (item → the item it needs): only closed sets are tested, and what needs a culprit goes with it, unrun.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">max_runs=</span></code>, <code class="docutils literal notranslate"><span class="pre">max_seconds=</span></code>: budgets; a partial answer is returned and says it is partial. No verdict is forced on what it did not settle: <code class="docutils literal notranslate"><span class="pre">kept</span></code> is the best set that passed so far, <code class="docutils literal notranslate"><span class="pre">dropped</span></code> only what is known to fail when added to it, <code class="docutils literal notranslate"><span class="pre">cleared</span></code> what passed in some other set (<code class="docutils literal notranslate"><span class="pre">kept</span> <span class="pre">|</span> <span class="pre">cleared</span></code> is the next set worth running), and <code class="docutils literal notranslate"><span class="pre">undecided</span></code> what to run by another route (one at a time, a person).</p></li>
@@ -336,7 +337,7 @@
 
 </section>
 </section>
-<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-22 07:17 UTC from <a href="https://github.com/i2mint/culpa/commit/e2a799da9b1de617239de884146fe605c630acb6">e2a799d</a> (main) · culpa 0.0.9 · <a href="about-this-build.html">about this build</a></p>
+<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-22 16:07 UTC from <a href="https://github.com/i2mint/culpa/commit/3dd516c13deb54628c346b8c7e6b515b815dcd52">3dd516c</a> (main) · culpa 0.0.10 · <a href="about-this-build.html">about this build</a></p>
 </div></div><aside class="hidden text-sm xl:block" id="right-sidebar">
 <div class="sticky top-16 -mt-10 max-h-[calc(100vh-5rem)] h-full overflow-y-auto pt-6 space-y-2"><p class="font-medium">On this page</p>
 <ul>
@@ -358,7 +359,7 @@
 </div>
 </footer>
 </div>
-<script src="_static/documentation_options.js?v=f7cdbf68"></script>
+<script src="_static/documentation_options.js?v=a83ce22a"></script>
 <script src="_static/doctools.js?v=fd6eb6e6"></script>
 <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="_static/clipboard.min.js?v=a7894cd8"></script>

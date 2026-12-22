@@ -16,6 +16,7 @@
    confidence
    cost
    evidence
+   hitting
    localize
    picire_backend
    plan

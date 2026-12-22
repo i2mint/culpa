@@ -1,0 +1,25 @@
+culpa.hitting
+=============
+
+.. automodule:: culpa.hitting
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      MAX_CHECKS
+      LEAST_SHARE
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      minimal_hitting_sets
+   
+   .. rubric:: Classes
+
+   .. autosummary::
+   
+      HittingSets
+   

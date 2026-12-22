@@ -11,6 +11,7 @@
 - [culpa.confidence](culpa.confidence.html.md): How sure a failure is: run a set again until flakes are an unlikely explanation.
 - [culpa.cost](culpa.cost.html.md): What an evaluation costs — per validation tier, and per change.
 - [culpa.evidence](culpa.evidence.html.md): What a search that stopped early may still claim about each item.
+- [culpa.hitting](culpa.hitting.html.md): Minimal hitting sets, cheapest first: which items to drop so that no conflict is left.
 - [culpa.localize](culpa.localize.html.md): Test all items together; when that fails, find the culprits and interactions.
 - [culpa.picire_backend](culpa.picire_backend.html.md): An optional shrink= backend: delta debugging by picire.
 - [culpa.plan](culpa.plan.html.md): How many runs a localisation will cost, and how big each increment should be.

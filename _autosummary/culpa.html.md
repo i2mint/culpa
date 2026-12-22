@@ -36,6 +36,7 @@ splitting, near the information bound) followed by conflict shrinking
 | [`confidence`](culpa.confidence.html.md#module-culpa.confidence)                            | How sure a failure is: run a set again until flakes are an unlikely explanation.                     |
 | [`cost`](culpa.cost.html.md#module-culpa.cost)                                        | What an evaluation costs — per validation tier, and per change.                                      |
 | [`evidence`](culpa.evidence.html.md#module-culpa.evidence)                                | What a search that stopped early may still claim about each item.                                    |
+| [`hitting`](culpa.hitting.html.md#module-culpa.hitting)                                  | Minimal hitting sets, cheapest first: which items to drop so that no conflict is left.               |
 | [`localize`](culpa.localize.html.md#culpa.localize)(items, evaluate, \*[, strategy, ...]) | Test all `items` together; when that fails, find the culprits and interactions.                      |
 | [`picire_backend`](culpa.picire_backend.html.md#module-culpa.picire_backend)                    | An optional `shrink=` backend: delta debugging by [picire](https://github.com/renatahodovan/picire). |
 | [`plan`](culpa.plan.html.md#module-culpa.plan)                                        | How many runs a localisation will cost, and how big each increment should be.                        |

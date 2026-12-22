@@ -29,16 +29,15 @@ docstrings below still cite as the record of why each choice was made.
 
 ### Functions
 
-| [`combine_components`](#culpa.search.combine_components)(per_component)                  | Cartesian-combine per-component maximal sets into global ones.                       |
-|-----------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------|
-| [`confirm_conflict`](#culpa.search.confirm_conflict)(conflict, candidate, \*, ...)     | `conflict` if it fails again when run for real, else what to record.                 |
-| [`find_maximal_good_sets`](#culpa.search.find_maximal_good_sets)(changes, evaluate, \*)      | Enumerate maximal good subsets of `changes`, cheapest-dropped first.                 |
-| [`halve_first`](#culpa.search.halve_first)(evaluate, candidates, \*[, ...])       | Shrink a known-bad set by halving; QuickXplain only for a failure across the halves. |
-| [`independent_components`](#culpa.search.independent_components)(changes, files_of)          | Split changes into groups that cannot possibly interact via files.                   |
-| [`minimal_hitting_sets`](#culpa.search.minimal_hitting_sets)(conflicts, \*[, weight, ...]) | Yield minimal hitting sets of `conflicts`, cheapest total weight first.              |
-| [`ordered`](#culpa.search.ordered)(shrink, key)                               | `shrink` with its candidates sorted by `key` first: the order seam.                  |
-| [`quickxplain`](#culpa.search.quickxplain)(evaluate, candidates, \*[, ...])       | Shrink a known-bad set to one minimal conflict, in O(k log n) evaluations.           |
-| [`shrink_linear`](#culpa.search.shrink_linear)(evaluate, candidates, \*[, ...])     | One-at-a-time conflict shrinking: `n` evaluations, dead simple.                      |
+| [`combine_components`](#culpa.search.combine_components)(per_component)              | Cartesian-combine per-component maximal sets into global ones.                       |
+|-------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------|
+| [`confirm_conflict`](#culpa.search.confirm_conflict)(conflict, candidate, \*, ...) | `conflict` if it fails again when run for real, else what to record.                 |
+| [`find_maximal_good_sets`](#culpa.search.find_maximal_good_sets)(changes, evaluate, \*)  | Enumerate maximal good subsets of `changes`, cheapest-dropped first.                 |
+| [`halve_first`](#culpa.search.halve_first)(evaluate, candidates, \*[, ...])   | Shrink a known-bad set by halving; QuickXplain only for a failure across the halves. |
+| [`independent_components`](#culpa.search.independent_components)(changes, files_of)      | Split changes into groups that cannot possibly interact via files.                   |
+| [`ordered`](#culpa.search.ordered)(shrink, key)                           | `shrink` with its candidates sorted by `key` first: the order seam.                  |
+| [`quickxplain`](#culpa.search.quickxplain)(evaluate, candidates, \*[, ...])   | Shrink a known-bad set to one minimal conflict, in O(k log n) evaluations.           |
+| [`shrink_linear`](#culpa.search.shrink_linear)(evaluate, candidates, \*[, ...]) | One-at-a-time conflict shrinking: `n` evaluations, dead simple.                      |
 
 ### Classes
 
@@ -49,7 +48,7 @@ docstrings below still cite as the record of why each choice was made.
 
 The conflict-shrinking strategies, by the name a CLI or a config gives them.
 
-### *class* culpa.search.SearchState(conflicts=list(), maximal_good_sets=list(), evaluations=0, narrowed_evaluations=0, elapsed=0.0, exhausted=False, maximality_proven=True, stopped_because='', error='', suspected_flakes=list())
+### *class* culpa.search.SearchState(conflicts=list(), maximal_good_sets=list(), evaluations=0, narrowed_evaluations=0, elapsed=0.0, exhausted=False, maximality_proven=True, cheapest_proven=True, stopped_because='', error='', suspected_flakes=list())
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -61,6 +60,14 @@ Add `conflict`, keeping the list free of non-minimal members.
 
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+#### cheapest_proven *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= True*
+
+Whether no other good set can drop less than the cheapest one found. False when so
+many conflicts overlap that the ways to resolve them were no longer tried cheapest
+first (`max_checks`), or when prerequisites (`depends_on`) made the last set
+found drop more than its conflicts ask for. True once every way was tried
+(`exhausted`).
 
 #### error *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *= ''*
 
@@ -126,7 +133,7 @@ True
 * **Return type:**
   [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]
 
-### culpa.search.find_maximal_good_sets(changes, evaluate, \*, known_conflicts=(), depends_on=None, weight=None, max_evaluations=None, max_seconds=None, max_sets=None, shrink=<function quickxplain>, suspects=None, narrow=None, confirm=None, split=None, split_after=1, on_event=None)
+### culpa.search.find_maximal_good_sets(changes, evaluate, \*, known_conflicts=(), depends_on=None, weight=None, max_evaluations=None, max_seconds=None, max_sets=None, max_checks=5000000, shrink=<function quickxplain>, suspects=None, narrow=None, confirm=None, split=None, split_after=1, on_event=None)
 
 Enumerate maximal good subsets of `changes`, cheapest-dropped first.
 
@@ -142,11 +149,17 @@ Enumerate maximal good subsets of `changes`, cheapest-dropped first.
     drops everything stacked on it. See [`culpa.prereq`](culpa.prereq.html.md#module-culpa.prereq).
   * **weight** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`Hashable`](https://docs.python.org/3/library/typing.html#typing.Hashable)], [`float`](https://docs.python.org/3/builtins/functions.html#float)]]) – `id -> cost of dropping it`. Higher means “keep me”.
   * **max_evaluations** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`int`](https://docs.python.org/3/builtins/functions.html#int)]) – Budgets. Whichever trips first
-    stops the search; partial results are always returned.
+    stops the search; partial results are always returned. Seconds are also
+    looked at while choosing the next set to run, never during a run.
   * **max_seconds** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`float`](https://docs.python.org/3/builtins/functions.html#float)]) – Budgets. Whichever trips first
-    stops the search; partial results are always returned.
+    stops the search; partial results are always returned. Seconds are also
+    looked at while choosing the next set to run, never during a run.
   * **max_sets** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`int`](https://docs.python.org/3/builtins/functions.html#int)]) – Budgets. Whichever trips first
-    stops the search; partial results are always returned.
+    stops the search; partial results are always returned. Seconds are also
+    looked at while choosing the next set to run, never during a run.
+  * **max_checks** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`int`](https://docs.python.org/3/builtins/functions.html#int)]) – Work the whole search may spend on comparing ways to resolve the
+    conflicts, to try the cheapest first ([`culpa.hitting`](culpa.hitting.html.md#module-culpa.hitting)); past it, a cheap
+    one is tried and `cheapest_proven` is `False`. `None`: no limit.
   * **shrink** ([`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[`...`](https://docs.python.org/3/builtins/constants.html#Ellipsis), [`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]) – Conflict-minimization strategy ([`quickxplain()`](#culpa.search.quickxplain) by default).
   * **suspects** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`Outcome`](culpa.base.html.md#culpa.base.Outcome), [`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)], [`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]]) – `(failed evaluation, the set) -> the changes it implicates`.
     Lets the search shrink within the implicated changes instead of
@@ -260,23 +273,6 @@ turns one `2**n` search into several much smaller ones.
 
 * **Return type:**
   [`List`](https://docs.python.org/3/library/typing.html#typing.List)[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]
-
-### culpa.search.minimal_hitting_sets(conflicts, `*`, weight=None, limit=None)
-
-Yield minimal hitting sets of `conflicts`, cheapest total weight first.
-
-A hitting set touches every conflict; its complement is therefore a set with
-no known conflict inside it. Enumerating hitting sets cheapest-first means
-the solver proposes dropping the *least valuable* changes first.
-
-```pycon
->>> hs = minimal_hitting_sets([frozenset({'a', 'b'}), frozenset({'b', 'c'})])
->>> [sorted(h) for h in itertools.islice(hs, 3)]
-[['b'], ['a', 'c']]
-```
-
-* **Return type:**
-  [`Iterator`](https://docs.python.org/3/library/typing.html#typing.Iterator)[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]
 
 ### culpa.search.ordered(shrink, key)
 
