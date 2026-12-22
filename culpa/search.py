@@ -328,7 +328,8 @@ def find_maximal_good_sets(
         finish_shrink: Whether a failure being shrunk to a conflict when a budget runs
             out is shrunk to the end (default), which takes a few runs more: about
             ``2 log2(n)`` for each change in the conflict. ``False`` stops before the
-            next run, and that failure is in no conflict: a caller must then not take
+            next run (a set for which ``evaluate.remembers(set)`` is true, when it has
+            that attribute, takes none), and that failure is in no conflict: a caller must then not take
             the set it was seen in for a good one.
         max_checks: Work the whole search may spend on comparing ways to resolve the
             conflicts, to try the cheapest first (:mod:`culpa.hitting`); past it, a cheap
@@ -397,6 +398,7 @@ def find_maximal_good_sets(
         state.add_conflict(frozenset(c))
     started = time.time()
     emit = on_event or (lambda name, payload: None)
+    remembers = getattr(evaluate, "remembers", lambda subset: False)
 
     def run_budget_spent() -> Optional[str]:
         if max_evaluations is not None and state.evaluations >= max_evaluations:
@@ -421,8 +423,9 @@ def find_maximal_good_sets(
         # duplicates for exactly this reason.
         if parents:
             subset = close_down(subset, parents)
-        if not finish_shrink and (spent := run_budget_spent()) is not None:
-            raise _OutOfBudget(spent)
+        if not finish_shrink and not (oracle is evaluate and remembers(subset)):
+            if (spent := run_budget_spent()) is not None:
+                raise _OutOfBudget(spent)
         result = oracle(subset)
         state.evaluations += runs_of(result)  # only real runs cost anything
         if oracle is not evaluate and oracle is not confirm:
@@ -619,6 +622,7 @@ def find_maximal_good_sets(
             shrink=shrink_closed,
             out_of_budget=lambda: run_budget_spent() is not None,
             on_flake=lambda flaky: suspect_flake(flaky, candidate),
+            closed=lambda subset: close_down(subset, parents),
         )
 
     def record_conflict(conflict: ItemSet) -> None:
@@ -756,6 +760,7 @@ def confirm_conflict(
     shrink: Callable[..., ItemSet],
     out_of_budget: Callable[[], bool] = lambda: False,
     on_flake: Callable[[ItemSet], object] = lambda conflict: None,
+    closed: Callable[[ItemSet], ItemSet] = lambda subset: subset,
 ) -> Optional[ItemSet]:
     """``conflict`` if it fails again when run for real, else what to record.
 
@@ -772,6 +777,9 @@ def confirm_conflict(
     cannot be re-run, ``None`` would call an unrun set good, so the ``candidate`` itself
     (it failed once, and is a conflict, if not a minimal one) is returned.
 
+    ``closed`` says what ``run`` really runs for a set (with its prerequisites): the
+    ``candidate`` is not run again when that is what has just passed.
+
     >>> passes = lambda s: Outcome(s, Verdict.PASS)  # neither run reproduces a failure
     >>> run = passes
     >>> confirm_conflict(frozenset('a'), frozenset('ab'), run=run, shrink=None) is None
@@ -782,7 +790,7 @@ def confirm_conflict(
     if run(conflict).verdict is Verdict.FAIL:
         return conflict
     on_flake(conflict)
-    if conflict == candidate:
+    if closed(conflict) == closed(candidate):
         return None  # it has just passed, and is not asked again until it fails
     if out_of_budget():
         return candidate

@@ -846,7 +846,8 @@ def test_a_budget_of_runs_is_never_passed(strategy, p, pair_rate):
             )
             assert w.runs == found.runs <= max_runs
             assert w.culprits <= found.dropped | found.undecided
-            assert found.exhausted or f"max_runs ({max_runs})" in found.stopped_because
+            if "max_sets" not in found.stopped_because:
+                assert f"max_runs ({max_runs}) reached" in found.stopped_because
 
 
 def test_a_search_may_finish_the_shrink_it_is_in():
@@ -878,6 +879,15 @@ def test_seconds_are_looked_at_before_each_run(strategy, monkeypatch):
     found = localize(items, slow, strategy=strategy, max_seconds=3.0)
     assert found.runs == 3 and not found.exhausted and not found.conflicts
     assert found.stopped_because.endswith("max_seconds (3.0) reached")
+    assert localize(items, slow, strategy=strategy, max_seconds=0).runs == 0
+
+
+def test_an_answer_remembered_is_not_refused_for_want_of_budget():
+    """Four runs of the rounds and one of the search say it all."""
+    found = localize(
+        "abc", lambda s: not {"a", "b"} <= s, strategy="two-round", max_runs=5
+    )
+    assert found.runs == 5 and found.interactions == [frozenset("ab")]
 
 
 @pytest.mark.parametrize("strategy", STRATEGIES)
@@ -895,7 +905,7 @@ def test_no_answer_is_not_a_pass(strategy, verdict):
 
 @pytest.mark.parametrize("needed", [("a", "b"), ["a", "b"], {"a", "b"}])
 def test_several_prerequisites_are_refused(needed):
-    with pytest.raises(ValueError, match="several prerequisites"):
+    with pytest.raises(ValueError, match="needs one other"):
         localize("abc", lambda s: True, depends_on={"c": needed})
 
 
@@ -904,6 +914,9 @@ def test_a_prerequisite_may_be_a_tuple():
     needs = {items[1]: items[0], items[2]: ("m", 9)}  # the last one is not an item here
     found = localize(items, lambda s: items[0] not in s, depends_on=needs)
     assert found.kept == {items[2]}
+    # Neither names several items: a child, and a parent, that are not items here.
+    for needs in ({"z": ["a", "b"]}, {"b": ("a", 9)}):
+        assert localize("ab", lambda s: True, depends_on=needs).kept == frozenset("ab")
 
 
 @pytest.mark.parametrize("strategy", STRATEGIES)
@@ -911,6 +924,30 @@ def test_a_check_that_fails_on_nothing_blames_nobody(strategy):
     found = localize("abcd", lambda s: False, strategy=strategy)
     assert "no item at all" in found.error and not found.conflicts
     assert found.undecided == frozenset("abcd") and not found.exhausted
+
+
+def test_the_empty_set_is_run_again_before_it_clears_everyone():
+    """It failed once; ``a`` and ``b`` fail each time."""
+    seen = []
+
+    def flaky(subset):
+        seen.append(subset)
+        return not subset and seen.count(subset) > 1
+
+    found = localize("ab", flaky, confirm=flaky)
+    assert found.culprits == [frozenset("a"), frozenset("b")] and not found.error
+
+
+def test_a_set_that_has_just_passed_with_its_prerequisite_is_not_run_again():
+    again = iter([True, False, False])
+    found = localize(
+        "ab",
+        lambda s: "b" not in s,
+        depends_on={"b": "a"},
+        strategy="conflicts",
+        confirm=lambda s: next(again),
+    )
+    assert found.kept == frozenset("ab") and not found.conflicts
 
 
 def test_a_set_that_has_just_passed_is_not_run_until_it_fails():

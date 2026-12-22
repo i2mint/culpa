@@ -191,16 +191,22 @@ def _refuse_several_prerequisites(depends_on: Dependencies, items: ItemSet) -> N
     >>> _refuse_several_prerequisites({'c': ('a', 'b')}, frozenset('abc'))
     Traceback (most recent call last):
       ...
-    ValueError: depends_on gives 'c' several prerequisites, ('a', 'b'): it takes one item, which may need another in turn.
+    ValueError: depends_on gives 'c' a collection, ('a', 'b'): an item needs one other at most, which may need another in turn.
     """
+
+    def is_collection(needed) -> bool:
+        if isinstance(needed, (list, set)):
+            return True  # not hashable, so not an item
+        if not isinstance(needed, (tuple, frozenset)) or needed in items:
+            return False
+        return bool(needed) and items.issuperset(needed)  # else an item not here
+
     for item, needed in depends_on.items():
-        several = isinstance(needed, (list, set, tuple, frozenset))
-        if several and not (isinstance(needed, (tuple, frozenset)) and needed in items):
-            if isinstance(needed, (list, set)) or not items.isdisjoint(needed):
-                raise ValueError(
-                    f"depends_on gives {item!r} several prerequisites, {needed!r}: it "
-                    "takes one item, which may need another in turn."
-                )
+        if item in items and is_collection(needed):
+            raise ValueError(
+                f"depends_on gives {item!r} a collection, {needed!r}: an item needs one "
+                "other at most, which may need another in turn."
+            )
 
 
 def _percent(chance: float) -> str:
@@ -449,6 +455,7 @@ def localize(
         return run
 
     oracle = _single(prepared(one_by_one(evaluate)))
+    oracle.remembers = memo.__contains__  # empty without `use_cache`, but see `confirm`
     if evaluate_many is not None:
         evaluate_many = prepared(_accepting_bools_many(evaluate_many))
     if confirm is not None:
@@ -545,6 +552,8 @@ def localize(
         candidates = largest_closed_subset(universe.difference(*known), parents)
         if max_runs is not None and max_runs < 1:
             return unfinished(f"aborted: max_runs ({max_runs}) reached")
+        if max_seconds is not None and remaining_seconds() <= 0:
+            return unfinished(f"aborted: max_seconds ({max_seconds}) reached")
         first = oracle(candidates)
         split_runs += runs_of(first)
         split_rounds += runs_of(first)
@@ -600,6 +609,10 @@ def localize(
     )
     runs = split_runs + state.evaluations
     flakes += state.suspected_flakes
+    if not state.error and evidence.fails_empty() and confirm is not None:
+        spent = max_runs is not None and runs >= max_runs
+        if not spent and remaining_seconds() != 0:
+            runs += runs_of(confirm(frozenset()))
     if not state.error and evidence.fails_empty():
         why = "the check fails with no item at all, so it says nothing of any item"
         return unfinished(why, error=why, conflicts=(), runs=runs, flakes=flakes)
@@ -623,7 +636,7 @@ def localize(
         exhausted=True,
         cheapest_proven=state.cheapest_proven,
         conflicts_complete=all_conflicts and state.exhausted,
-        stopped_because=state.stopped_because,
+        stopped_because=callers_budget(state.stopped_because),
         suspected_flakes=flakes,
         confidence=confidence_in(conflicts),
     )
