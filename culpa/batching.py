@@ -1,10 +1,11 @@
 """How many changes to search together, given how often integration fails.
 
-Searching a large candidate set in one go is the cheapest while failures are rare: up to
-about 5% (integration failures were measured at 0.7%, i2mint/mergeset#70). As the failure
-rate *p* grows, most runs of a large set fail and have to be split, so smaller batches
-cost less: about ``1/sqrt(p)`` changes each (Dorfman pooling), and one at a time past the
-break-even (i2mint/mergeset#73).
+Searching a large candidate set in one go is cheap while failures are rare: up to about
+5%, the cheapest or close to it (integration failures were measured at 0.7%,
+i2mint/mergeset#70). As the failure rate *p* grows, most runs of a large set fail and have
+to be split, so smaller batches cost less: about ``1/sqrt(p)`` changes each (Dorfman
+pooling), and one at a time past the break-even (i2mint/mergeset#73). A set of a dozen or
+fewer is still best searched whole at about 7%, which this rule does not look at.
 
 That arithmetic counts runs, as if a failing run cost what a passing one does. With
 ``analyze(fail_first=True)`` a failing set usually stops in its first predicted tests,
@@ -22,8 +23,9 @@ from culpa.base import Item, ItemSet, set_key
 #: ``batch_size`` value asking for the size to be derived from the failure rate.
 AUTO = "auto"
 
-#: Below this failure rate the whole set at once costs no more than batches of any size
-#: (simulation of this package's own search, i2mint/mergeset#70).
+#: Below this failure rate the whole set at once costs less than batches of any size, or
+#: within about 15% of the best (simulation of this package's own search,
+#: i2mint/mergeset#70).
 WHOLE_SET_RATE = 0.05
 
 #: From this failure rate on, a batch of one is the cheapest (the same simulation).
