@@ -10,8 +10,7 @@ worst case. Three things keep it usable (i2mint/culpa#10):
   apart and the answers combined. Most real conflicts do not overlap.
 - **A bound.** Inside a component the partial sets are opened by what they cost plus the
   least that the conflicts they leave must still cost, so few of them are opened.
-- **A limit.** After ``max_checks`` of work on one component, the *order* is given
-  up, not the enumeration: a greedy hitting set comes first, then all the others depth
+- **A limit.** After ``max_checks`` of work, the *order* is given up, not the enumeration: a greedy hitting set comes first, then all the others depth
   first, which opens nothing it does not need. :attr:`HittingSets.in_order` turns
   ``False``.
 """
@@ -24,9 +23,14 @@ from typing import Callable, Dict, Iterable, Iterator, List, Optional, Sequence,
 
 from culpa.base import Item, ItemSet, set_key
 
-#: Work spent on one component before cheapest-first is given up, counted in conflicts
-#: checked against a partial set: about a second, and some tens of megabytes.
+#: Work spent before cheapest-first is given up, counted in conflicts checked against a
+#: partial set: seconds (more when thousands of conflicts hang together), and some tens of
+#: megabytes.
 MAX_CHECKS = 5_000_000
+
+#: The part of ``max_checks`` that is left to each component, and to each enumeration of a
+#: search, once the whole is spent: one over this. Small ones then keep their order.
+LEAST_SHARE = 100
 
 
 def minimal_hitting_sets(
@@ -46,8 +50,7 @@ def minimal_hitting_sets(
         conflicts: The sets to hit.
         weight: ``item -> cost of having it in the hitting set``, 0 or more (default 1).
         limit: Stop after this many.
-        max_checks: Work allowed per group of overlapping conflicts before the order is
-            given up. ``None`` (default) never gives it up, however long it takes: the
+        max_checks: Work allowed before the order is given up. ``None`` (default) never gives it up, however long it takes: the
             first answer is the cheapest. With a limit, use :class:`HittingSets`, which
             says whether the order still holds.
 
@@ -200,7 +203,10 @@ class HittingSets:
         # Ranked by the least it can end up costing, then the most items taken.
         heap = [((0.0, 0, next(counter)), 0.0, 0, 0, masks[0])]
         checks, found_any = 0, False
-        while heap and (self._max_checks is None or checks < self._max_checks):
+        limit = self._max_checks
+        while heap and (
+            limit is None or self.checks < limit or checks < limit // LEAST_SHARE
+        ):
             self._on_step()
             node = heapq.heappop(heap)
             if not node[-1]:  # nothing left to hit

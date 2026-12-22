@@ -169,6 +169,29 @@ def test_prerequisites_can_make_the_kept_set_drop_more_than_it_must():
     assert every.dropped == {"i3"} and every.cheapest_proven
 
 
+def test_a_cheaper_way_that_failed_proves_nothing_of_the_one_kept():
+    """The budget trips after a cheap candidate failed: the kept set is an earlier one."""
+    pairs = [frozenset(("i4", "i5")), frozenset(("i1", "i2", "i3"))]
+    world = World([f"i{k}" for k in range(7)], interactions=pairs)
+    needs = {"i1": "i0", "i3": "i0", "i4": "i1", "i5": "i4", "i6": "i1"}
+    asked = dict(depends_on=needs, all_conflicts=True, strategy="conflicts")
+    found = localize(world.items, world.oracle, max_runs=8, **asked)
+    assert len(found.dropped) == 4 and not found.cheapest_proven
+    found = localize(world.items, world.oracle, **asked)
+    assert found.dropped == {"i2", "i5"} and found.cheapest_proven
+
+
+def test_the_limit_is_for_all_the_groups_together():
+    groups = [
+        [frozenset((g, item) for item in conflict) for conflict in overlapping(g)]
+        for g in range(5)
+    ]
+    found = HittingSets(chain.from_iterable(groups), max_checks=100_000)
+    next(found)
+    assert not found.in_order
+    assert found.checks < 125_000  # the limit, a hundredth for each group, one step
+
+
 def test_trying_every_way_proves_the_cheapest_after_all():
     world = World(list("abcd"), interactions=[frozenset("ab"), frozenset("bc")])
     state = find_maximal_good_sets(world.items, world.oracle, max_checks=0)

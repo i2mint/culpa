@@ -46,7 +46,7 @@ from culpa.base import (
     runs_of,
     set_key,
 )
-from culpa.hitting import MAX_CHECKS, HittingSets
+from culpa.hitting import LEAST_SHARE, MAX_CHECKS, HittingSets
 from culpa.hitting import minimal_hitting_sets  # noqa: F401 (re-exported)
 from culpa.prereq import (
     Dependencies,
@@ -657,11 +657,10 @@ def find_maximal_good_sets(
             state.stopped_because = "search space exhausted"
             break
         tried.add(candidate)
-        # What comes later costs at least `dropped`: more proves nothing when
-        # prerequisites made this candidate drop more than that.
-        state.cheapest_proven = (
-            hitting_sets.in_order and candidate == all_changes - dropped
-        )
+        # What comes later costs at least `dropped`: if this candidate is good, none is
+        # cheaper, unless prerequisites made it drop more than that.
+        exact = hitting_sets.in_order and candidate == all_changes - dropped
+        n_good = len(state.maximal_good_sets)
         try:
             result = counted_evaluate(candidate)
             if result.verdict is Verdict.PASS:
@@ -679,6 +678,8 @@ def find_maximal_good_sets(
                     record_good(candidate)
                 else:
                     record_conflict(conflict)
+            if len(state.maximal_good_sets) > n_good:  # and once proven, it stays so
+                state.cheapest_proven = exact or (n_good > 0 and state.cheapest_proven)
         except _Aborted as stop:
             state.error = stop.why
             state.stopped_because = f"aborted: {stop.why}"
@@ -782,7 +783,7 @@ def _checks_left(total: Optional[int], spent: int) -> Optional[int]:
     >>> _checks_left(1000, 300), _checks_left(1000, 5000), _checks_left(None, 5000)
     (700, 10, None)
     """
-    return None if total is None else max(total - spent, total // 100)
+    return None if total is None else max(total - spent, total // LEAST_SHARE)
 
 
 def _grow_within_known(
