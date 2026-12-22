@@ -1,6 +1,7 @@
 """Splitting inside the conflict search, and splitting with prerequisites."""
 
 import random
+import time
 from dataclasses import dataclass
 from functools import partial
 from itertools import combinations
@@ -469,7 +470,8 @@ def test_a_split_gets_the_time_that_is_left():
         left.append(kwargs["max_seconds"])
         return split_culprits(items, evaluate, **kwargs)
 
-    ev = as_oracle(lambda s: "a" not in s)
+    # Longer than a tick of the coarsest clock (16 ms, on Windows).
+    ev = as_oracle(lambda s: time.sleep(0.05) or "a" not in s)
     find_maximal_good_sets("ab", ev, split=split, split_after=0, max_seconds=1000)
     assert 0 < left[0] < 1000
 
