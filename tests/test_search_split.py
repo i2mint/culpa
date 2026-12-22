@@ -11,8 +11,8 @@ import pytest
 from culpa import Outcome, Verdict, World, localize, split_culprits
 from culpa.base import as_oracle
 from culpa.localize import cached
-from culpa.prereq import close_down, descendants
-from culpa.search import find_maximal_good_sets, quickxplain
+from culpa.prereq import ancestors, close_down, descendants
+from culpa.search import SHRINKS, find_maximal_good_sets, quickxplain
 
 
 def _stacked(seed, n=8, p=0.3, pair_rate=0.05, share=0.5):
@@ -661,3 +661,172 @@ def test_an_error_the_full_check_meets_too_still_ends_the_search():
         "abcdefgh", broken, narrow=lambda outcome, subset: broken
     )
     assert state.error == "gone" and not state.conflicts and not state.exhausted
+
+
+# --- blame with prerequisites, items of mixed types ---------------------------------
+
+
+@pytest.mark.parametrize("risk", [None, {"c": 0.2}])
+@pytest.mark.parametrize("strategy", ["conflicts", "split", "two-round"])
+def test_an_item_is_not_blamed_for_the_one_it_needs(strategy, risk):
+    """i2mint/culpa#17: ``c`` is run with ``b``, which fails alone."""
+
+    def without_b(subset):
+        return "b" not in subset
+
+    needs = {"c": "b"}
+    asked = dict(depends_on=needs, strategy=strategy, risk=risk)
+    assert localize("abc", without_b, **asked).culprits == [frozenset("b")]
+    found = localize("abcd", without_b, known_conflicts=["ad"], **asked)
+    assert found.culprits == [frozenset("b")]
+
+
+@pytest.mark.parametrize("hinted", [False, True])
+@pytest.mark.parametrize("shrink", ["quickxplain", "halve", "linear"])
+def test_every_blamed_item_fails_where_its_prerequisites_pass(shrink, hinted):
+    rng = random.Random(4)
+    items = "abcdefgh"
+    for _ in range(150):
+        needs = {
+            item: rng.choice(items[:k])
+            for k, item in enumerate(items)
+            if k and rng.random() < 0.5
+        }
+        world = World(
+            items,
+            interactions=[
+                frozenset(rng.sample(items, rng.choice([1, 1, 2, 3]))) for _ in "123"
+            ],
+        )
+
+        def last_ones(outcome, subset):  # a clue that names no prerequisite
+            return frozenset(sorted(subset)[-3:])
+
+        state = find_maximal_good_sets(
+            items,
+            world.oracle,
+            depends_on=needs,
+            shrink=SHRINKS[shrink],
+            suspects=last_ones if hinted else None,
+        )
+        for conflict in state.conflicts:
+            for item in conflict:
+                rest = close_down(conflict - {item} | ancestors(item, needs), needs)
+                assert item in rest or not world.truly_fails(rest)
+
+
+@pytest.mark.parametrize("shrink", sorted(set(SHRINKS) - {"picire"}))
+def test_a_narrowed_check_does_not_blame_an_item_for_the_one_it_needs(shrink):
+    """The run stops at the test ``c`` adds, so the narrowed check runs only that one."""
+
+    def full(subset):
+        return Outcome(subset, _verdict("b" not in subset))
+
+    def only_the_test_of_c(subset):
+        return Outcome(subset, _verdict(not {"b", "c"} <= subset))
+
+    state = find_maximal_good_sets(
+        "abcd",
+        full,
+        depends_on={"c": "b"},
+        shrink=SHRINKS[shrink],
+        narrow=lambda *_: only_the_test_of_c,
+    )
+    assert state.conflicts == [frozenset("b")] and state.exhausted
+
+
+def test_a_shrink_by_risk_costs_nothing_more_with_prerequisites():
+    """It puts prerequisites first by itself: its answer is not shrunk again."""
+    items = [f"i{k:02}" for k in range(24)]
+    needs = dict(zip(items[1:], items))
+    seen = []
+
+    def without_the_last(subset):
+        seen.append(subset)
+        return items[-1] not in subset
+
+    asked = dict(depends_on=needs, strategy="conflicts", use_cache=False)
+    localize(items, without_the_last, **asked)
+    plain, seen[:] = len(seen), []
+    localize(items, without_the_last, risk={items[3]: 0.1}, **asked)
+    assert len(seen) == plain
+
+
+@pytest.mark.parametrize("bad", [{None, "c"}, {None}])
+def test_none_is_an_item_like_any_other(bad):
+    items = [None, "a", "b", "c"]
+    for strategy in ("conflicts", "split", "two-round"):
+        found = localize(
+            items,
+            lambda s: not bad <= s,
+            depends_on={"b": "a"},
+            strategy=strategy,
+        )
+        assert found.conflicts == [frozenset(bad)], strategy
+
+
+def test_items_of_mixed_types_are_searched():
+    """i2mint/culpa#15: the shrink sorted them as they are."""
+    items = [1, "a", 2, "b", (3, "c")]
+    bad = [frozenset({1, "a"}), frozenset({"b"})]
+
+    def verdict(subset):
+        return not any(conflict <= subset for conflict in bad)
+
+    for needs in (None, {"b": 2}):
+        found = localize(items, verdict, all_conflicts=True, depends_on=needs)
+        assert found.culprits == [frozenset("b")] and found.interactions == bad[:1]
+        assert found.conflicts_complete
+    everything = find_maximal_good_sets(
+        items, lambda s: Outcome(s, _verdict(verdict(s)))
+    )
+    assert len(everything.maximal_good_sets) == 2
+
+
+def test_a_narrowed_check_that_cannot_run_does_not_stop_the_split():
+    """i2mint/culpa#15: it counted as a clue at each failure."""
+    items = [f"i{k:02}" for k in range(30)]
+    bad = frozenset(items[::5] + items[1::5])
+
+    def full(subset):
+        return Outcome(subset, _verdict(not subset & bad))
+
+    def gone(subset):
+        return Outcome(subset, Verdict.ERROR, note="gone")
+
+    asked = dict(split=split_culprits, max_sets=1)
+    plain = find_maximal_good_sets(items, full, **asked)
+    state = find_maximal_good_sets(items, full, narrow=lambda *_: gone, **asked)
+    assert state.conflicts and set(state.conflicts) == set(plain.conflicts)
+    assert state.evaluations - state.narrowed_evaluations <= plain.evaluations + 2
+
+
+def test_a_narrowed_check_that_fails_to_run_once_is_tried_again():
+    """Splitting costs full runs: one broken narrowed run is no reason for it."""
+    items = [f"i{k:02}" for k in range(60)]
+    bad = frozenset(items[7::15])
+    calls = []
+
+    def full(subset):
+        return Outcome(subset, _verdict(not subset & bad))
+
+    def narrowed(subset):
+        calls.append(subset)
+        if len(calls) == 1:
+            return Outcome(subset, Verdict.ERROR, note="gone")
+        return full(subset)
+
+    def full_runs(**options):
+        state = find_maximal_good_sets(
+            items, full, narrow=lambda *_: narrowed, max_sets=1, **options
+        )
+        assert set(state.conflicts) == {frozenset({i}) for i in bad}
+        return state.evaluations - state.narrowed_evaluations
+
+    alone = full_runs()
+    calls.clear()
+    assert full_runs(split=split_culprits) == alone
+
+
+def _verdict(passed):
+    return Verdict.PASS if passed else Verdict.FAIL

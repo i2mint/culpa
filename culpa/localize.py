@@ -535,7 +535,9 @@ def localize(
                 )
     if risk is not None:
         shrink = ordered(
-            shrink, key=lambda item: (-float(risk.get(item, 0.0)), str(item))
+            shrink,
+            key=lambda item: (-float(risk.get(item, 0.0)), str(item)),
+            depends_on=parents,
         )
     state = find_maximal_good_sets(
         universe,

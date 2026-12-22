@@ -23,7 +23,7 @@ from __future__ import annotations
 
 from typing import Dict, Iterable, List, Mapping, Optional, Sequence, Set
 
-from culpa.base import Item, ItemSet, set_key
+from culpa.base import Item, ItemSet, sort_sets, set_key  # noqa: F401 (set_key: doctests)
 
 #: ``child -> parent``. A change absent from the mapping has no parent.
 Dependencies = Mapping[Item, Item]
@@ -96,6 +96,8 @@ def prerequisites_first(items: Iterable[Item], parents: Dependencies) -> List[It
 
     >>> prerequisites_first('dcab', {'c': 'b', 'b': 'a'})
     ['d', 'a', 'b', 'c']
+    >>> prerequisites_first([None, 'b', 'a'], {'b': 'a'})  # None is an item like any other
+    [None, 'a', 'b']
     """
     items = list(items)
     if not parents:
@@ -104,10 +106,12 @@ def prerequisites_first(items: Iterable[Item], parents: Dependencies) -> List[It
     for item in items:
         chain: List[Item] = []
         current: Optional[Item] = item
-        while current is not None and current not in placed:
+        while current not in placed:
             placed.add(current)
             chain.append(current)
-            current = parents.get(current)
+            if parents.get(current) is None:
+                break
+            current = parents[current]
         out.extend(i for i in reversed(chain) if i in here)
     return out
 
@@ -196,7 +200,7 @@ def stack_roots(parents: Dependencies, changes: Iterable[Item]) -> List[ItemSet]
         while parents.get(root) is not None:
             root = parents[root]
         groups.setdefault(root, set()).add(change)
-    return sorted((frozenset(g) for g in groups.values()), key=lambda s: set_key(s))
+    return sort_sets(frozenset(g) for g in groups.values())
 
 
 def count_closed_subsets(parents: Dependencies, changes: Iterable[Item]) -> int:

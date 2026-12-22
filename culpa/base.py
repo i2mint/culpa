@@ -23,7 +23,15 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from enum import Enum
-from typing import Callable, Hashable, Iterable, Optional, Protocol, runtime_checkable
+from typing import (
+    Callable,
+    Hashable,
+    Iterable,
+    List,
+    Optional,
+    Protocol,
+    runtime_checkable,
+)
 
 #: One thing that can be in or out of a tested set. Strings in practice: ids sort.
 Item = Hashable
@@ -56,6 +64,20 @@ def set_key(items: Iterable[Item]) -> tuple:
         return tuple(sorted(items))
     except TypeError:
         return tuple(sorted(items, key=lambda item: (str(item), type(item).__name__)))
+
+
+def sort_sets(sets: Iterable[ItemSet]) -> List[ItemSet]:
+    """``sets`` by their :func:`set_key`, or by its text when ids of mixed types do not
+    compare.
+
+    >>> [set_key(s) for s in sort_sets([frozenset('b'), frozenset('ab'), frozenset([1])])]
+    [(1,), ('a', 'b'), ('b',)]
+    """
+    sets = list(sets)
+    try:
+        return sorted(sets, key=set_key)
+    except TypeError:
+        return sorted(sets, key=lambda s: tuple(map(str, set_key(s))))
 
 
 class Verdict(str, Enum):
