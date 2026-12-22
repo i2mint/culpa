@@ -32,10 +32,12 @@ expensive tier only ever runs on sets the cheap ones passed.
 from __future__ import annotations
 
 import time
+from functools import partial
 from dataclasses import dataclass, field
 from typing import Callable, Dict, Iterable, List, Mapping, Optional, Sequence, Union
 
 from culpa.base import Item, ItemSet, Outcome, OutcomeLike, Verdict, set_key
+from culpa.clusters import cluster_groups, split_clusters
 from culpa.evidence import Evidence
 from culpa.pooling import PoolSize, as_pool_size
 from culpa.prereq import Dependencies, edges_within
@@ -250,6 +252,7 @@ def localize(
     p: Optional[float] = None,
     pool_size: Union[None, str, PoolSize] = None,
     risk: Optional[Mapping[Item, float]] = None,
+    clusters: Optional[Iterable[Iterable[Item]]] = None,
     shrink: Callable[..., ItemSet] = quickxplain,
     known_culprits: Iterable[Item] = (),
     known_conflicts: Iterable[Iterable[Item]] = (),
@@ -281,6 +284,11 @@ def localize(
             tries the riskiest first. A per-unit failure history fits as is; scores
             of another scale (a fault-localisation score, lines of code) must be
             calibrated first: :meth:`culpa.spectrum.Spectrum.as_risk`.
+        clusters: Groups of items that tend to break together (the modules of a package,
+            the flags of a feature): ``'split'`` looks for the failing groups first,
+            then inside each. Items in no group stand alone. Not used by the
+            ``'conflicts'`` search, nor with ``depends_on``. With loose groups leave
+            ``p`` out; see :mod:`culpa.clusters`.
         shrink: How a failing set is shrunk to one minimal failing set:
             :func:`culpa.search.quickxplain` (default), ``halve_first`` (generalised
             binary splitting, as merge queues bisect), ``shrink_linear`` (one at a time).
@@ -321,6 +329,10 @@ def localize(
         confirm = evidence.recording(confirm)
     known = [frozenset({c}) for c in known_culprits if c in universe]
     known += [k for k in (frozenset(c) & universe for c in known_conflicts) if k]
+    split = split_culprits
+    if clusters is not None:
+        groups = cluster_groups(universe, clusters)  # refuses overlaps before any run
+        split = partial(split_clusters, clusters=groups)
     split_runs = 0
     flakes: List[ItemSet] = []
     started = time.monotonic()
@@ -377,7 +389,7 @@ def localize(
             why = getattr(first, "note", "") or "an evaluation could not be performed"
             return unfinished(f"aborted: {why}", error=why, runs=split_runs)
         if first.verdict is Verdict.FAIL:
-            found = split_culprits(
+            found = split(
                 sorted(candidates, key=str),
                 oracle,
                 p=p,

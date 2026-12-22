@@ -56,7 +56,7 @@ So the tiers turn the answer from "one at a time" into "big bang": 25% fewer min
 - A Bayesian posterior over culprits with one-sided noise, and information gain per unit cost as the next-test rule (report 02 gives the closed forms; Google's finder is the model [11]).
 - The tests-versus-rounds menu for `M` parallel machines (report 01, §3).
 - A pool-size rule with the proven competitive bound (1.431 times the optimum for a known `d`, report 01, §1): `'zigzag'` is a simplification without one.
-- A clustered prior (beta-binomial, or latent shared causes along the dependency graph), and a measurement of how translation failures co-occur. No study reports one.
+- A learned clustered prior (beta-binomial, or latent shared causes along the dependency graph): `clusters=` takes groups the caller knows. And a measurement of how translation failures co-occur. No study reports one.
 - The first measured comparison of big bang against increments on a real migration. Record runs, costs, `p` and catch rates per wave, and the formulas above become fitted rather than assumed.
 
 ## REFERENCES
