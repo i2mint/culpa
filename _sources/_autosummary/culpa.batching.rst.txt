@@ -9,6 +9,7 @@ culpa.batching
    .. autosummary::
    
       AUTO
+      WHOLE_SET_RATE
       ONE_BY_ONE_RATE
       MIN_CHANGES_MEASURED
    
