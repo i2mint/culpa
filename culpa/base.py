@@ -28,8 +28,10 @@ from typing import (
     Hashable,
     Iterable,
     List,
+    Mapping,
     Optional,
     Protocol,
+    Sequence,
     runtime_checkable,
 )
 
@@ -121,8 +123,15 @@ def runs_of(outcome: OutcomeLike) -> int:
     >>> runs_of(Outcome('a', Verdict.PASS)), runs_of(Outcome('a', Verdict.PASS, cached=True))
     (1, 0)
     """
-    if getattr(outcome, "cached", False):
-        return 0
+    return 0 if getattr(outcome, "cached", False) else runs_taken(outcome)
+
+
+def runs_taken(outcome: OutcomeLike) -> int:
+    """How many real runs ``outcome`` took when it was run, though it may be free now.
+
+    >>> runs_taken(Outcome('a', Verdict.PASS, cached=True))
+    1
+    """
     runs = getattr(outcome, "runs", 1)
     is_count = isinstance(runs, int) and not isinstance(runs, bool) and runs >= 0
     return runs if is_count else 1
@@ -163,6 +172,9 @@ class Outcome:
 #: The oracle: a set in, an outcome out.
 Evaluate = Callable[[ItemSet], OutcomeLike]
 
+#: A batch oracle: the sets of one round in, their outcomes out, in the same order.
+EvaluateMany = Callable[[Sequence[ItemSet]], Iterable[OutcomeLike]]
+
 
 def as_oracle(predicate: Callable[[ItemSet], bool]) -> Evaluate:
     """Turn a plain ``set -> bool`` (True means good) into an oracle.
@@ -193,6 +205,28 @@ def accepting_bools(evaluate: Callable[[ItemSet], object]) -> Evaluate:
         return result
 
     return evaluate_any
+
+
+def ask_many(
+    evaluate_many: EvaluateMany, subsets: Sequence[ItemSet]
+) -> List[OutcomeLike]:
+    """The outcomes of ``subsets``, or a ``ValueError`` when some are missing.
+
+    >>> ask_many(lambda subsets: [], [frozenset('a')])
+    Traceback (most recent call last):
+    ...
+    ValueError: evaluate_many answered 0 outcomes for 1 sets: it owes one for each, in order.
+    """
+    answer = evaluate_many(subsets)
+    if isinstance(answer, Mapping):
+        raise TypeError("evaluate_many answers a list of outcomes, not a mapping.")
+    outcomes = list(answer)
+    if len(outcomes) != len(subsets):
+        raise ValueError(
+            f"evaluate_many answered {len(outcomes)} outcomes for {len(subsets)} sets: "
+            "it owes one for each, in order."
+        )
+    return outcomes
 
 
 class CulpaError(Exception):

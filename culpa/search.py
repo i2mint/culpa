@@ -23,6 +23,7 @@ docstrings below still cite as the record of why each choice was made.
 
 from __future__ import annotations
 
+import math
 import time
 from dataclasses import dataclass, field
 from typing import (
@@ -34,17 +35,22 @@ from typing import (
     Sequence,
     Set,
     Tuple,
+    TypeVar,
 )
 
+from culpa.ahead import AT_ONCE, ask_ahead
 from culpa.base import (
     Evaluate,
+    EvaluateMany,
     Item,
     ItemSet,
     Outcome,
     OutcomeLike,
     Verdict,
+    ask_many,
     sort_sets,
     runs_of,
+    runs_taken,
     set_key,
     why_unanswered,
 )
@@ -60,6 +66,8 @@ from culpa.prereq import (
     prerequisites_first,
 )
 from culpa.split import Split, implicated
+
+T = TypeVar("T")
 
 
 # --------------------------------------------------------------------------
@@ -224,7 +232,14 @@ def ordered(
     shrink_ordered.stops_at_prerequisites = (
         shrink is quickxplain and depends_on is not None
     )
+    shrink_ordered.asks_in_turn = getattr(shrink, "asks_in_turn", False)
     return shrink_ordered
+
+
+#: These ask for one set at a time and choose by the answers alone, so what they will ask
+#: can be worked out in advance (:mod:`culpa.ahead`). Another shrink says so itself.
+for _own in (quickxplain, halve_first, shrink_linear):
+    _own.asks_in_turn = True
 
 
 #: The conflict-shrinking strategies, by the name a CLI or a config gives them.
@@ -280,6 +295,9 @@ class SearchState:
     #: evidence of a flake, which a conflict recorded on a single failure would
     #: have hidden. Each is also in the log as a pass after a fail.
     suspected_flakes: List[ItemSet] = field(default_factory=list)
+    #: How many times the search waited for runs: the ``evaluations``, or fewer when
+    #: ``evaluate_many`` ran several of them together.
+    rounds: int = 0
 
     def add_conflict(self, conflict: ItemSet) -> None:
         """Add ``conflict``, keeping the list free of non-minimal members."""
@@ -293,6 +311,8 @@ def find_maximal_good_sets(
     changes: Iterable[Item],
     evaluate: Evaluate,
     *,
+    evaluate_many: Optional[EvaluateMany] = None,
+    at_once: Optional[int] = None,
     known_conflicts: Iterable[ItemSet] = (),
     depends_on: Optional[Dependencies] = None,
     weight: Optional[Callable[[Item], float]] = None,
@@ -314,6 +334,25 @@ def find_maximal_good_sets(
     Args:
         changes: The change ids in play.
         evaluate: The (cached, log-backed) oracle.
+        evaluate_many: The same oracle for a batch of sets, ``[set, ...] -> [outcome,
+            ...]``, for machines that are idle (``culpa.in_threads(evaluate,
+            workers=8)``). A failure is then shrunk with the sets it may need next run
+            together (:mod:`culpa.ahead`): the same conflict, for fewer waits
+            (``SearchState.rounds``) and more runs. Everything else goes through
+            ``evaluate``: the next set to try, a ``narrow`` check, ``confirm``. Every run
+            counts against the budgets. Under ``max_evaluations``, sets are guessed at
+            only with the runs left beyond what a pair may still take (``4 log2(n)``). The
+            answer can still be less than one set at a time finds: with 16 at once, it was
+            in 87 of 750 random searches with 5 to 90 runs (55 with 7 at once).
+            An oracle whose passes take more ``runs`` than its failures can also pass the
+            budget by most of a batch: what a pass costs is not known until the first one.
+            An ``ERROR`` for a set only guessed at ends nothing (an exception does). Not
+            used with a ``shrink`` that is not known to choose by the answers alone
+            (picire's): one of yours that does says ``shrink.asks_in_turn = True``.
+            Choosing a batch replays the shrink from its start, which is nothing beside a
+            run, but for :func:`shrink_linear` on many hundreds of changes: minutes in all.
+        at_once: The most sets in one batch. Default: what ``evaluate_many.at_once`` says
+            (``in_threads`` says its ``workers``), else :data:`culpa.ahead.AT_ONCE`.
         known_conflicts: Conflicts already known for free — e.g. textual
             ``git merge-tree`` conflicts and singletons whose own CI is red.
             These cost zero evaluations and prune enormously.
@@ -399,6 +438,20 @@ def find_maximal_good_sets(
     started = time.time()
     emit = on_event or (lambda name, payload: None)
     remembers = getattr(evaluate, "remembers", lambda subset: False)
+    if at_once is None:
+        at_once = getattr(evaluate_many, "at_once", AT_ONCE)
+    if at_once < 1:
+        raise ValueError(f"at_once is at least 1, not {at_once!r}.")
+    in_batches = (
+        evaluate_many is not None
+        and at_once > 1
+        and getattr(shrink, "asks_in_turn", False)
+        and not getattr(evaluate_many, "one_by_one", False)
+    )
+
+    #: The answers a shrink to a pair may take, whose runs guesses leave alone.
+    kept_for_a_pair = 4 * math.ceil(math.log2(max(2, len(all_changes))))
+    dearest = 1  # the most runs that one answer took
 
     def run_budget_spent() -> Optional[str]:
         if max_evaluations is not None and state.evaluations >= max_evaluations:
@@ -427,9 +480,15 @@ def find_maximal_good_sets(
             if (spent := run_budget_spent()) is not None:
                 raise _OutOfBudget(spent)
         result = oracle(subset)
-        state.evaluations += runs_of(result)  # only real runs cost anything
+        state.rounds += runs_of(result)
         if oracle is not evaluate and oracle is not confirm:
             state.narrowed_evaluations += runs_of(result)
+        return counted(subset, result)
+
+    def counted(subset: ItemSet, result: OutcomeLike) -> OutcomeLike:
+        nonlocal dearest
+        dearest = max(dearest, runs_taken(result))
+        state.evaluations += runs_of(result)  # only real runs cost anything
         emit(
             "evaluated",
             {
@@ -450,6 +509,47 @@ def find_maximal_good_sets(
             # that one only: the full check then decides).
             raise _Aborted(subset, why)
         return result
+
+    def run_batch(subsets: Sequence[ItemSet]) -> List[OutcomeLike]:
+        """The outcomes of ``subsets``, or of the first of them when the budget is short.
+        Only the first is certainly needed: another that could not be run says nothing.
+        """
+        spent = run_budget_spent()
+        if spent is not None and not finish_shrink:
+            raise _OutOfBudget(spent)
+        if spent is not None:  # finish the shrink, and guess at nothing more
+            subsets = subsets[:1]
+        elif max_evaluations is not None:
+            left = max_evaluations - state.evaluations - kept_for_a_pair * dearest
+            subsets = subsets[: max(1, left // dearest)]
+        outcomes = ask_many(evaluate_many, subsets)
+        runs = [runs_of(outcome) for outcome in outcomes]
+        state.rounds += max(runs)
+        first, *others = zip(subsets, outcomes)
+        for subset, outcome in others:
+            try:
+                counted(subset, outcome)
+            except _Aborted:
+                pass
+        counted(*first)
+        return outcomes
+
+    def from_log(subset: ItemSet) -> Optional[OutcomeLike]:
+        if not remembers(subset):
+            return None
+        outcome = evaluate(subset)
+        # A remembered ERROR is no answer: it ends the search if the set is needed.
+        return outcome if why_unanswered(outcome) is None else None
+
+    def fully_checked(ask: Callable[[Evaluate], T]) -> T:
+        """``ask(the full check)``, in batches when there is an ``evaluate_many``."""
+        if not in_batches:
+            return ask(counted_evaluate)
+
+        def ask_closed(oracle: Evaluate) -> T:
+            return ask(lambda subset: oracle(close_down(subset, parents)))
+
+        return ask_ahead(ask_closed, run_batch, at_once=at_once, known=from_log)
 
     def shrink_closed(oracle: Evaluate, candidate: Iterable[Item]) -> ItemSet:
         """``shrink``, blaming no item for a prerequisite that fails without it.
@@ -476,7 +576,7 @@ def find_maximal_good_sets(
             conflict = shrink_closed(oracle, candidate)
         return conflict
 
-    def is_minimal_conflict(conflict: ItemSet) -> bool:
+    def is_minimal_conflict(oracle: Evaluate, conflict: ItemSet) -> bool:
         """The full check fails on ``conflict`` and passes on every set one change smaller.
 
         One full run per change in the conflict (fewer when the log already
@@ -484,7 +584,7 @@ def find_maximal_good_sets(
         What the change needs stays: without it, a prerequisite that fails alone would
         not be seen. A change that another one of the conflict needs is one too many.
         """
-        if not _is_bad(counted_evaluate, conflict):
+        if not _is_bad(oracle, conflict):
             return False
         for change in conflict:
             smaller = conflict - {change}
@@ -492,7 +592,7 @@ def find_maximal_good_sets(
                 smaller = close_down(smaller | ancestors(change, parents), parents)
                 if change in smaller:
                     return False
-            if _is_bad(counted_evaluate, smaller):
+            if _is_bad(oracle, smaller):
                 return False
         return True
 
@@ -530,7 +630,7 @@ def find_maximal_good_sets(
             emit("narrowing_unreproduced", {"candidate": set_key(candidate)})
             return None
         found = explain(check, candidate, hint)
-        if found and is_minimal_conflict(found):
+        if found and fully_checked(lambda full: is_minimal_conflict(full, found)):
             emit("narrowed", {"subset": set_key(found)})
             return found
         emit(
@@ -538,7 +638,7 @@ def find_maximal_good_sets(
             {"subset": set_key(found), "candidate": set_key(candidate)},
         )
         if found and _is_bad(counted_evaluate, found):
-            return shrink_closed(counted_evaluate, found)
+            return fully_checked(lambda full: shrink_closed(full, found))
         return None
 
     def record_good(candidate: ItemSet) -> None:
@@ -601,7 +701,7 @@ def find_maximal_good_sets(
         if narrowed is not None:
             conflict, _ = _explain_narrowed(narrowed, candidate, hint)
         if conflict is None:
-            conflict = explain(counted_evaluate, candidate, hint)
+            conflict = fully_checked(lambda full: explain(full, candidate, hint))
         return confirmed(conflict, candidate)
 
     def suspect_flake(flaky: ItemSet, candidate: ItemSet) -> None:

@@ -34,10 +34,12 @@ from typing import Callable, Dict, Iterable, List, Mapping, Optional, Sequence
 
 from culpa.base import (
     Evaluate,
+    EvaluateMany,
     Item,
     ItemSet,
     OutcomeLike,
     Verdict,
+    ask_many,
     runs_of,
     set_key,
     why_unanswered,
@@ -50,9 +52,6 @@ from culpa.prereq import (
     prerequisites_first,
 )
 from culpa.split import ALONE_FROM, Split, _Stop, check_risk
-
-#: A batch oracle: the sets of one round in, their outcomes out, in the same order.
-EvaluateMany = Callable[[Sequence[ItemSet]], Iterable[OutcomeLike]]
 
 #: The rate of broken items the pools are sized for when nobody gives one.
 ASSUMED_RATE = 0.02
@@ -92,29 +91,8 @@ def in_threads(evaluate: Evaluate, *, workers: int) -> EvaluateMany:
         with ThreadPoolExecutor(max_workers=workers) as pool:
             return list(pool.map(evaluate, subsets))
 
+    evaluate_many.at_once = workers
     return evaluate_many
-
-
-def ask_many(
-    evaluate_many: EvaluateMany, subsets: Sequence[ItemSet]
-) -> List[OutcomeLike]:
-    """The outcomes of ``subsets``, or a ``ValueError`` when some are missing.
-
-    >>> ask_many(lambda subsets: [], [frozenset('a')])
-    Traceback (most recent call last):
-    ...
-    ValueError: evaluate_many answered 0 outcomes for 1 sets: it owes one for each, in order.
-    """
-    answer = evaluate_many(subsets)
-    if isinstance(answer, Mapping):
-        raise TypeError("evaluate_many answers a list of outcomes, not a mapping.")
-    outcomes = list(answer)
-    if len(outcomes) != len(subsets):
-        raise ValueError(
-            f"evaluate_many answered {len(outcomes)} outcomes for {len(subsets)} sets: "
-            "it owes one for each, in order."
-        )
-    return outcomes
 
 
 def shuffled_pools(

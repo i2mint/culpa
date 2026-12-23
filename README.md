@@ -86,7 +86,25 @@ found.runs, found.rounds
 | 0.1 | 113 | 180 | 13.9 | 5.9 |
 | 0.2 | 172 | 224 | 16.8 | 6.8 |
 
-Give `p=` when you know it: 121 runs instead of 180 at 0.1. With flaky tests, give `confirm=` too: with 3% false failures it cut the searches that blamed a healthy item from 238 to 10 of 1,500 (40 items, 6% broken, `p` given). `culpa.schedules(n, p, machines=16)` lists the choices with their runs and waits. Interactions are still searched one run at a time.
+Give `p=` when you know it: 121 runs instead of 180 at 0.1. With flaky tests, give `confirm=` too: with 3% false failures it cut the searches that blamed a healthy item from 238 to 10 of 1,500 (40 items, 6% broken, `p` given). `culpa.schedules(n, p, machines=16)` lists the choices with their runs and waits.
+
+**Items that only break together** are found with idle machines too. After each run the search knows which set it needs next if the answer is a pass, and which if it is a failure, so it runs both, and the ones after them. It finds the same conflict, for more runs and fewer waits; under `max_runs`, it guesses only with the runs a pair would not need, and may still find less than one run at a time. `localize` does it whenever it has an `evaluate_many` (also with `strategy="conflicts"`), and so does the search underneath:
+
+```python
+from culpa import find_maximal_good_sets
+
+state = find_maximal_good_sets(
+    items, evaluate, evaluate_many=in_threads(evaluate, workers=16)
+)
+state.evaluations, state.rounds  # runs, waits
+```
+
+The first search for a pair that only breaks together, until its largest working set is found (mean of 100 random pairs):
+
+| items | one at a time: runs = waits | 3 machines: runs, waits | 7 machines | 16 machines |
+|---|---|---|---|---|
+| 20 | 13 | 19, 8 | 29, 6 | 47, 5 |
+| 200 | 23 | 34, 13 | 52, 9 | 84, 7 |
 
 ## Big bang or increments?
 
