@@ -19,7 +19,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "culpa"
-version = "0.0.16"
+version = "0.0.17"
 description = "Find what broke with as few expensive test runs as possible: cost-aware group testing and conflict search over an expensive oracle."
 readme = "README.md"
 requires-python = ">=3.10"
