@@ -5,10 +5,11 @@ import time
 from dataclasses import dataclass
 from functools import partial
 from itertools import combinations
+from pathlib import Path
 
 import pytest
 
-from culpa import Outcome, Verdict, World, localize, split_culprits
+from culpa import Outcome, Verdict, World, in_threads, localize, split_culprits
 from culpa.base import as_oracle
 from culpa.localize import cached
 from culpa.prereq import ancestors, close_down, descendants
@@ -830,3 +831,95 @@ def test_a_narrowed_check_that_fails_to_run_once_is_tried_again():
 
 def _verdict(passed):
     return Verdict.PASS if passed else Verdict.FAIL
+
+
+def test_the_search_takes_true_and_false_for_answers():
+    """As ``localize`` does, for every oracle it is given: the README's example."""
+    w = World(items=list("abcdef"), interactions=[frozenset("ac"), frozenset("bef")])
+    asked = {}
+
+    def says(name):
+        def answer(s):
+            asked[name] = asked.get(name, 0) + 1
+            return not w.truly_fails(s)
+
+        return answer
+
+    given = {
+        "evaluate_many": lambda sets: [says("many")(s) for s in sets],
+        "at_once": 3,
+        "confirm": says("confirm"),
+        "split": split_culprits,
+        "split_after": 0,
+    }
+    state = find_maximal_good_sets(w.items, says("one"), **given)
+    assert state.exhausted and set(asked) == {"one", "many", "confirm"}
+    assert set(state.maximal_good_sets) == _maximal_closed_good_sets(w, {})
+    narrowed = find_maximal_good_sets(
+        w.items, says("one"), narrow=lambda result, candidate: says("narrow")
+    )
+    assert asked["narrow"] and narrowed.maximal_good_sets == state.maximal_good_sets
+
+    readme = (Path(__file__).parent.parent / "README.md").read_text(encoding="utf-8")
+    (example,) = (
+        block.split("```")[0]
+        for block in readme.split("```python\n")[1:]
+        if "import find_maximal_good_sets" in block
+    )
+    names = {"items": w.items, "evaluate": says("one"), "in_threads": in_threads}
+    exec(example, names)
+    assert set(names["state"].maximal_good_sets) == set(state.maximal_good_sets)
+
+
+def test_a_search_cut_while_it_grows_a_good_set_does_not_call_it_the_cheapest():
+    """Dropping "a" drops "x" too, which costs more than the conflicts asked for."""
+    w = World(items=list("aqsx"), interactions=[*map(frozenset, ["aq", "sx", "qs"])])
+    cost = {"a": 1, "s": 1, "q": 3, "x": 5}
+    search = partial(
+        find_maximal_good_sets,
+        w.items,
+        w.oracle,
+        depends_on={"x": "a"},
+        weight=cost.get,
+        known_conflicts=w.interactions[:2],
+        finish_shrink=False,
+    )
+    whole = search()
+    assert whole.exhausted and frozenset("ax") in whole.maximal_good_sets  # drops 4
+    proven = {}
+    for stop in range(1, whole.evaluations + 1):
+        cut = search(max_evaluations=stop)
+        if cut.maximal_good_sets:
+            proven[stop] = cut.cheapest_proven
+            found = frozenset("ax") in cut.maximal_good_sets
+            assert found or not cut.cheapest_proven, stop
+    assert proven[2] is False  # {"q"} passed, {"q", "s"} failed, and no run was left
+
+
+def test_an_oracle_handed_back_by_narrow_is_not_counted_as_a_cheaper_one():
+    w = World(items=list("abcdefgh"), interactions=[frozenset("ag")])
+
+    def evaluate(s):
+        return not w.truly_fails(s)
+
+    def confirm(s):
+        return not w.truly_fails(s)
+
+    search = partial(find_maximal_good_sets, w.items, evaluate, confirm=confirm)
+    for oracle, is_cheaper in [(evaluate, 0), (confirm, 0), (lambda s: evaluate(s), 1)]:
+        state = search(narrow=lambda result, candidate: oracle)
+        assert state.exhausted and bool(state.narrowed_evaluations) == is_cheaper
+
+
+def test_the_cheapest_stays_proven_when_a_dearer_set_is_found_after_it():
+    w = World(items=list("aqsx"), interactions=[*map(frozenset, ["aq", "sx", "qs"])])
+    state = find_maximal_good_sets(
+        w.items,
+        w.oracle,
+        depends_on={"x": "a"},  # dropping "a" and "s" drops "x" too
+        weight={"a": 2, "s": 1, "q": 1, "x": 5}.get,
+        known_conflicts=w.interactions,
+        max_evaluations=2,
+    )
+    assert state.maximal_good_sets == [frozenset("ax"), frozenset("q")]
+    assert state.cheapest_proven and not state.exhausted
