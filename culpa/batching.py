@@ -30,8 +30,8 @@ AUTO = "auto"
 WHOLE_SET_RATE = 0.05
 
 #: While no more changes of a set than this are expected to fail, the whole set at once
-#: costs the least, and batches up to 75% more (4 to 30 changes at 5% to 25%, simulated
-#: with this package's own search).
+#: costs the least, and the batches the rate alone would give up to 1.6 times as much (2 to
+#: 30 changes at 5% to 60%, simulated with this package's own search).
 WHOLE_SET_FAILURES = 1
 
 #: From this failure rate on, a batch of one is the cheapest (the same simulation).
@@ -47,12 +47,15 @@ BatchSize = Union[None, int, str]
 def batch_size_for(failure_rate: float, *, n: Optional[int] = None) -> Optional[int]:
     """The batch size for a failure rate; ``None`` means do not split.
 
-    ``n`` is how many changes there are to split. Left out, there are taken to be many.
+    ``n`` is the size of the one group to be cut: of a component, when each is cut on its
+    own, not of all of them together. Left out, the group is taken to be large.
 
     >>> [batch_size_for(p) for p in (0, 0.01, 0.05, 0.1, 0.2, 0.3, 0.9)]
     [None, None, 4, 3, 2, 1, 1]
     >>> [batch_size_for(0.1, n=n) for n in (3, 10, 11, 30)]
     [None, None, 3, 3]
+    >>> batch_size_for(0.4, n=2), batch_size_for(0.4, n=3)
+    (None, 1)
     """
     if n is not None and n < 1:
         raise ValueError(f"n is a number of changes, at least 1, not {n!r}.")
