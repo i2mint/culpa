@@ -869,3 +869,28 @@ def test_the_search_takes_true_and_false_for_answers():
     names = {"items": w.items, "evaluate": says("one"), "in_threads": in_threads}
     exec(example, names)
     assert set(names["state"].maximal_good_sets) == set(state.maximal_good_sets)
+
+
+def test_a_search_cut_while_it_grows_a_good_set_does_not_call_it_the_cheapest():
+    """Dropping "a" drops "x" too, which costs more than the conflicts asked for."""
+    w = World(items=list("aqsx"), interactions=[*map(frozenset, ["aq", "sx", "qs"])])
+    cost = {"a": 1, "s": 1, "q": 3, "x": 5}
+    search = partial(
+        find_maximal_good_sets,
+        w.items,
+        w.oracle,
+        depends_on={"x": "a"},
+        weight=cost.get,
+        known_conflicts=w.interactions[:2],
+        finish_shrink=False,
+    )
+    whole = search()
+    assert whole.exhausted and frozenset("ax") in whole.maximal_good_sets  # drops 4
+    proven = {}
+    for stop in range(1, whole.evaluations + 1):
+        cut = search(max_evaluations=stop)
+        if cut.maximal_good_sets:
+            proven[stop] = cut.cheapest_proven
+            found = frozenset("ax") in cut.maximal_good_sets
+            assert found or not cut.cheapest_proven, stop
+    assert proven[2] is False  # {"q"} passed, {"q", "s"} failed, and no run was left
