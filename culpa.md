@@ -1,4 +1,4 @@
-> built 2026-12-23 03:06 UTC from ec9d2d5 (main) · culpa 0.0.15. Details: build_info.json
+> built 2026-12-23 08:44 UTC from 21dc7c0 (main) · culpa 0.0.16. Details: build_info.json
 
 # index.html.md
 
@@ -314,17 +314,19 @@ is one):
 
 ### Functions
 
-| [`accepting_bools`](_autosummary/culpa.base.html.md#culpa.base.accepting_bools)(evaluate)        | `evaluate`, with a plain `True`/`False` answer read as PASS/FAIL.                                                                  |
-|-----------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------|
-| [`as_oracle`](_autosummary/culpa.base.html.md#culpa.base.as_oracle)(predicate)             | Turn a plain `set -> bool` (True means good) into an oracle.                                                                       |
-| [`ask_many`](_autosummary/culpa.base.html.md#culpa.base.ask_many)(evaluate_many, subsets) | The outcomes of `subsets`, or a `ValueError` when some are missing.                                                                |
-| [`confidence_of`](_autosummary/culpa.base.html.md#culpa.base.confidence_of)(outcome)           | The probability that a failure is real, when `outcome` gives one: `confidence`.                                                    |
-| [`item_set`](_autosummary/culpa.base.html.md#culpa.base.item_set)(items)                  | Normalize any iterable of items into a `frozenset`.                                                                                |
-| [`runs_of`](_autosummary/culpa.base.html.md#culpa.base.runs_of)(outcome)                 | How many real runs `outcome` cost: none from a log, and one unless it says more.                                                   |
-| [`runs_taken`](_autosummary/culpa.base.html.md#culpa.base.runs_taken)(outcome)              | How many real runs `outcome` took when it was run, though it may be free now.                                                      |
-| [`set_key`](_autosummary/culpa.base.html.md#culpa.base.set_key)(items)                   | A stable, hashable, JSON-friendly key for a set.                                                                                   |
-| [`sort_sets`](_autosummary/culpa.base.html.md#culpa.base.sort_sets)(sets)                  | `sets` by their [`set_key()`](_autosummary/culpa.base.html.md#culpa.base.set_key), or by its text when ids of mixed types do not compare. |
-| [`why_unanswered`](_autosummary/culpa.base.html.md#culpa.base.why_unanswered)(outcome)          | Why `outcome` says nothing of its set, `None` when it does.                                                                        |
+| [`accepting_bools`](_autosummary/culpa.base.html.md#culpa.base.accepting_bools)(evaluate)           | `evaluate`, with a plain `True`/`False` answer read as PASS/FAIL.                                                                  |
+|--------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------|
+| [`accepting_bools_many`](_autosummary/culpa.base.html.md#culpa.base.accepting_bools_many)(evaluate_many) | [`accepting_bools()`](_autosummary/culpa.base.html.md#culpa.base.accepting_bools), for a batch.                                                   |
+| [`as_oracle`](_autosummary/culpa.base.html.md#culpa.base.as_oracle)(predicate)                | Turn a plain `set -> bool` (True means good) into an oracle.                                                                       |
+| [`ask_many`](_autosummary/culpa.base.html.md#culpa.base.ask_many)(evaluate_many, subsets)    | The outcomes of `subsets`, or a `ValueError` when some are missing.                                                                |
+| [`confidence_of`](_autosummary/culpa.base.html.md#culpa.base.confidence_of)(outcome)              | The probability that a failure is real, when `outcome` gives one: `confidence`.                                                    |
+| [`item_set`](_autosummary/culpa.base.html.md#culpa.base.item_set)(items)                     | Normalize any iterable of items into a `frozenset`.                                                                                |
+| [`like_batch`](_autosummary/culpa.base.html.md#culpa.base.like_batch)(many, wrapper)           | `wrapper`, saying of itself what `many` says: how many sets it runs at once.                                                       |
+| [`runs_of`](_autosummary/culpa.base.html.md#culpa.base.runs_of)(outcome)                    | How many real runs `outcome` cost: none from a log, and one unless it says more.                                                   |
+| [`runs_taken`](_autosummary/culpa.base.html.md#culpa.base.runs_taken)(outcome)                 | How many real runs `outcome` took when it was run, though it may be free now.                                                      |
+| [`set_key`](_autosummary/culpa.base.html.md#culpa.base.set_key)(items)                      | A stable, hashable, JSON-friendly key for a set.                                                                                   |
+| [`sort_sets`](_autosummary/culpa.base.html.md#culpa.base.sort_sets)(sets)                     | `sets` by their [`set_key()`](_autosummary/culpa.base.html.md#culpa.base.set_key), or by its text when ids of mixed types do not compare. |
+| [`why_unanswered`](_autosummary/culpa.base.html.md#culpa.base.why_unanswered)(outcome)             | Why `outcome` says nothing of its set, `None` when it does.                                                                        |
 
 ### Classes
 
@@ -414,6 +416,13 @@ Outcome of evaluating a set.
 * **Return type:**
   [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)], [`OutcomeLike`](_autosummary/culpa.base.html.md#culpa.base.OutcomeLike)]
 
+### culpa.base.accepting_bools_many(evaluate_many)
+
+[`accepting_bools()`](_autosummary/culpa.base.html.md#culpa.base.accepting_bools), for a batch.
+
+* **Return type:**
+  [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`Sequence`](https://docs.python.org/3/library/typing.html#typing.Sequence)[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]], [`Iterable`](https://docs.python.org/3/library/typing.html#typing.Iterable)[[`OutcomeLike`](_autosummary/culpa.base.html.md#culpa.base.OutcomeLike)]]
+
 ### culpa.base.as_oracle(predicate)
 
 Turn a plain `set -> bool` (True means good) into an oracle.
@@ -464,6 +473,13 @@ True
 
 * **Return type:**
   [`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)
+
+### culpa.base.like_batch(many, wrapper)
+
+`wrapper`, saying of itself what `many` says: how many sets it runs at once.
+
+* **Return type:**
+  [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`Sequence`](https://docs.python.org/3/library/typing.html#typing.Sequence)[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]], [`Iterable`](https://docs.python.org/3/library/typing.html#typing.Iterable)[[`OutcomeLike`](_autosummary/culpa.base.html.md#culpa.base.OutcomeLike)]]
 
 ### culpa.base.runs_of(outcome)
 
@@ -2620,7 +2636,8 @@ Enumerate maximal good subsets of `changes`, cheapest-dropped first.
 
 * **Parameters:**
   * **changes** ([`Iterable`](https://docs.python.org/3/library/typing.html#typing.Iterable)[[`Hashable`](https://docs.python.org/3/library/typing.html#typing.Hashable)]) – The change ids in play.
-  * **evaluate** ([`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)], [`OutcomeLike`](_autosummary/culpa.base.html.md#culpa.base.OutcomeLike)]) – The (cached, log-backed) oracle.
+  * **evaluate** ([`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)], [`OutcomeLike`](_autosummary/culpa.base.html.md#culpa.base.OutcomeLike)]) – The (cached, log-backed) oracle: a set in, an outcome or a plain
+    `True`/`False` out.
   * **evaluate_many** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`Sequence`](https://docs.python.org/3/library/typing.html#typing.Sequence)[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]], [`Iterable`](https://docs.python.org/3/library/typing.html#typing.Iterable)[[`OutcomeLike`](_autosummary/culpa.base.html.md#culpa.base.OutcomeLike)]]]) – The same oracle for a batch of sets, `[set, ...] -> [outcome,
     ...]`, for machines that are idle (`culpa.in_threads(evaluate,
     workers=8)`). A failure is then shrunk with the sets it may need next run
@@ -3280,7 +3297,7 @@ An item that needs a culprit is not run:
 
 # About this build
 
-This documentation was built on **2026-12-23 03:06 UTC** from commit ec9d2d5 on branch main, for **culpa 0.0.15** (from pyproject.toml).
+This documentation was built on **2026-12-23 08:44 UTC** from commit 21dc7c0 on branch main, for **culpa 0.0.16** (from pyproject.toml).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -3289,7 +3306,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | ec9d2d56202e811f9d7a940a15994ead783315d2 |
+| Commit              | 21dc7c0e90c2ca25771caac9334fd9688623cbeb |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -3300,9 +3317,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | i2mint/culpa                                                                  |
-| Run          | 51234124075                                                                   |
+| Run          | 51289129599                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | ec9d2d56202e811f9d7a940a15994ead783315d2 (in the history of the built commit) |
+| Event commit | 21dc7c0e90c2ca25771caac9334fd9688623cbeb (in the history of the built commit) |
 
 ## Tools
 
@@ -3327,13 +3344,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.0.15, the same as the documented version.
+Latest release: 0.0.16, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/culpa && cd culpa
-git checkout ec9d2d56202e811f9d7a940a15994ead783315d2
+git checkout 21dc7c0e90c2ca25771caac9334fd9688623cbeb
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

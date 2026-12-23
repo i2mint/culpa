@@ -18,10 +18,12 @@ culpa.base
    .. autosummary::
    
       accepting_bools
+      accepting_bools_many
       as_oracle
       ask_many
       confidence_of
       item_set
+      like_batch
       runs_of
       runs_taken
       set_key

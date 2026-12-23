@@ -30,17 +30,19 @@ is one):
 
 ### Functions
 
-| [`accepting_bools`](#culpa.base.accepting_bools)(evaluate)        | `evaluate`, with a plain `True`/`False` answer read as PASS/FAIL.                                                                  |
-|-----------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------|
-| [`as_oracle`](#culpa.base.as_oracle)(predicate)             | Turn a plain `set -> bool` (True means good) into an oracle.                                                                       |
-| [`ask_many`](#culpa.base.ask_many)(evaluate_many, subsets) | The outcomes of `subsets`, or a `ValueError` when some are missing.                                                                |
-| [`confidence_of`](#culpa.base.confidence_of)(outcome)           | The probability that a failure is real, when `outcome` gives one: `confidence`.                                                    |
-| [`item_set`](#culpa.base.item_set)(items)                  | Normalize any iterable of items into a `frozenset`.                                                                                |
-| [`runs_of`](#culpa.base.runs_of)(outcome)                 | How many real runs `outcome` cost: none from a log, and one unless it says more.                                                   |
-| [`runs_taken`](#culpa.base.runs_taken)(outcome)              | How many real runs `outcome` took when it was run, though it may be free now.                                                      |
-| [`set_key`](#culpa.base.set_key)(items)                   | A stable, hashable, JSON-friendly key for a set.                                                                                   |
-| [`sort_sets`](#culpa.base.sort_sets)(sets)                  | `sets` by their [`set_key()`](#culpa.base.set_key), or by its text when ids of mixed types do not compare. |
-| [`why_unanswered`](#culpa.base.why_unanswered)(outcome)          | Why `outcome` says nothing of its set, `None` when it does.                                                                        |
+| [`accepting_bools`](#culpa.base.accepting_bools)(evaluate)           | `evaluate`, with a plain `True`/`False` answer read as PASS/FAIL.                                                                  |
+|--------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------|
+| [`accepting_bools_many`](#culpa.base.accepting_bools_many)(evaluate_many) | [`accepting_bools()`](#culpa.base.accepting_bools), for a batch.                                                   |
+| [`as_oracle`](#culpa.base.as_oracle)(predicate)                | Turn a plain `set -> bool` (True means good) into an oracle.                                                                       |
+| [`ask_many`](#culpa.base.ask_many)(evaluate_many, subsets)    | The outcomes of `subsets`, or a `ValueError` when some are missing.                                                                |
+| [`confidence_of`](#culpa.base.confidence_of)(outcome)              | The probability that a failure is real, when `outcome` gives one: `confidence`.                                                    |
+| [`item_set`](#culpa.base.item_set)(items)                     | Normalize any iterable of items into a `frozenset`.                                                                                |
+| [`like_batch`](#culpa.base.like_batch)(many, wrapper)           | `wrapper`, saying of itself what `many` says: how many sets it runs at once.                                                       |
+| [`runs_of`](#culpa.base.runs_of)(outcome)                    | How many real runs `outcome` cost: none from a log, and one unless it says more.                                                   |
+| [`runs_taken`](#culpa.base.runs_taken)(outcome)                 | How many real runs `outcome` took when it was run, though it may be free now.                                                      |
+| [`set_key`](#culpa.base.set_key)(items)                      | A stable, hashable, JSON-friendly key for a set.                                                                                   |
+| [`sort_sets`](#culpa.base.sort_sets)(sets)                     | `sets` by their [`set_key()`](#culpa.base.set_key), or by its text when ids of mixed types do not compare. |
+| [`why_unanswered`](#culpa.base.why_unanswered)(outcome)             | Why `outcome` says nothing of its set, `None` when it does.                                                                        |
 
 ### Classes
 
@@ -130,6 +132,13 @@ Outcome of evaluating a set.
 * **Return type:**
   [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)], [`OutcomeLike`](#culpa.base.OutcomeLike)]
 
+### culpa.base.accepting_bools_many(evaluate_many)
+
+[`accepting_bools()`](#culpa.base.accepting_bools), for a batch.
+
+* **Return type:**
+  [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`Sequence`](https://docs.python.org/3/library/typing.html#typing.Sequence)[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]], [`Iterable`](https://docs.python.org/3/library/typing.html#typing.Iterable)[[`OutcomeLike`](#culpa.base.OutcomeLike)]]
+
 ### culpa.base.as_oracle(predicate)
 
 Turn a plain `set -> bool` (True means good) into an oracle.
@@ -180,6 +189,13 @@ True
 
 * **Return type:**
   [`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)
+
+### culpa.base.like_batch(many, wrapper)
+
+`wrapper`, saying of itself what `many` says: how many sets it runs at once.
+
+* **Return type:**
+  [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`Sequence`](https://docs.python.org/3/library/typing.html#typing.Sequence)[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]], [`Iterable`](https://docs.python.org/3/library/typing.html#typing.Iterable)[[`OutcomeLike`](#culpa.base.OutcomeLike)]]
 
 ### culpa.base.runs_of(outcome)
 

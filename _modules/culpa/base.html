@@ -448,10 +448,34 @@
 
 </span><span id="line-230">
 </span><span id="line-231">
+<div class="viewcode-block" id="accepting_bools_many">
+<a class="viewcode-back" href="../../_autosummary/culpa.base.html#culpa.base.accepting_bools_many">[docs]</a>
+</span><span id="line-232"><span class="k">def</span><span class="w"> </span><span class="nf">accepting_bools_many</span><span class="p">(</span><span class="n">evaluate_many</span><span class="p">:</span> <span class="n">EvaluateMany</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">EvaluateMany</span><span class="p">:</span>
+</span><span id="line-233"><span class="w">    </span><span class="sd">""":func:`accepting_bools`, for a batch."""</span>
+</span><span id="line-234">
+</span><span id="line-235">    <span class="k">def</span><span class="w"> </span><span class="nf">evaluate_any</span><span class="p">(</span><span class="n">subsets</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">ItemSet</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">List</span><span class="p">[</span><span class="n">OutcomeLike</span><span class="p">]:</span>
+</span><span id="line-236">        <span class="n">answers</span> <span class="o">=</span> <span class="n">ask_many</span><span class="p">(</span><span class="n">evaluate_many</span><span class="p">,</span> <span class="n">subsets</span><span class="p">)</span>
+</span><span id="line-237">        <span class="k">return</span> <span class="p">[</span><span class="n">accepting_bools</span><span class="p">(</span><span class="k">lambda</span> <span class="n">_</span><span class="p">:</span> <span class="n">a</span><span class="p">)(</span><span class="n">s</span><span class="p">)</span> <span class="k">for</span> <span class="n">s</span><span class="p">,</span> <span class="n">a</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">subsets</span><span class="p">,</span> <span class="n">answers</span><span class="p">)]</span>
+</span><span id="line-238">
+</span><span id="line-239">    <span class="k">return</span> <span class="n">like_batch</span><span class="p">(</span><span class="n">evaluate_many</span><span class="p">,</span> <span class="n">evaluate_any</span><span class="p">)</span></div>
+
+</span><span id="line-240">
+</span><span id="line-241">
+<div class="viewcode-block" id="like_batch">
+<a class="viewcode-back" href="../../_autosummary/culpa.base.html#culpa.base.like_batch">[docs]</a>
+</span><span id="line-242"><span class="k">def</span><span class="w"> </span><span class="nf">like_batch</span><span class="p">(</span><span class="n">many</span><span class="p">:</span> <span class="n">EvaluateMany</span><span class="p">,</span> <span class="n">wrapper</span><span class="p">:</span> <span class="n">EvaluateMany</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">EvaluateMany</span><span class="p">:</span>
+</span><span id="line-243"><span class="w">    </span><span class="sd">"""``wrapper``, saying of itself what ``many`` says: how many sets it runs at once."""</span>
+</span><span id="line-244">    <span class="k">for</span> <span class="n">says</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"one_by_one"</span><span class="p">,</span> <span class="s2">"at_once"</span><span class="p">):</span>
+</span><span id="line-245">        <span class="k">if</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">many</span><span class="p">,</span> <span class="n">says</span><span class="p">):</span>
+</span><span id="line-246">            <span class="nb">setattr</span><span class="p">(</span><span class="n">wrapper</span><span class="p">,</span> <span class="n">says</span><span class="p">,</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">many</span><span class="p">,</span> <span class="n">says</span><span class="p">))</span>
+</span><span id="line-247">    <span class="k">return</span> <span class="n">wrapper</span></div>
+
+</span><span id="line-248">
+</span><span id="line-249">
 <div class="viewcode-block" id="CulpaError">
 <a class="viewcode-back" href="../../_autosummary/culpa.base.html#culpa.base.CulpaError">[docs]</a>
-</span><span id="line-232"><span class="k">class</span><span class="w"> </span><span class="nc">CulpaError</span><span class="p">(</span><span class="ne">Exception</span><span class="p">):</span>
-</span><span id="line-233"><span class="w">    </span><span class="sd">"""Base class for errors this package raises deliberately."""</span></div>
+</span><span id="line-250"><span class="k">class</span><span class="w"> </span><span class="nc">CulpaError</span><span class="p">(</span><span class="ne">Exception</span><span class="p">):</span>
+</span><span id="line-251"><span class="w">    </span><span class="sd">"""Base class for errors this package raises deliberately."""</span></div>
 
 </span></code></pre></div>
     </div></div>
@@ -466,7 +490,7 @@
 </footer>
     </div>
     
-    <script src="../../_static/documentation_options.js?v=f0357c94"></script>
+    <script src="../../_static/documentation_options.js?v=c7cdf6fe"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
