@@ -6,8 +6,9 @@ Searching a large candidate set in one go is cheap while failures are rare: up t
 5%, the cheapest or close to it (integration failures were measured at 0.7%,
 i2mint/mergeset#70). As the failure rate *p* grows, most runs of a large set fail and have
 to be split, so smaller batches cost less: about `1/sqrt(p)` changes each (Dorfman
-pooling), and one at a time past the break-even (i2mint/mergeset#73). A set of a dozen or
-fewer is still best searched whole at about 7%, which this rule does not look at.
+pooling), and one at a time past the break-even (i2mint/mergeset#73). A small set is
+best searched whole for longer: while at most one of its changes is expected to fail
+(6 changes at 15%, 12 at 7%), the whole set costs the least.
 
 That arithmetic counts runs, as if a failing run cost what a passing one does. With
 `analyze(fail_first=True)` a failing set usually stops in its first predicted tests,
@@ -17,15 +18,16 @@ failing runs still cost about as much as passing ones.
 
 ### Module Attributes
 
-| [`AUTO`](#culpa.batching.AUTO)                 | `batch_size` value asking for the size to be derived from the failure rate.                                                                                                       |
-|-----------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| [`WHOLE_SET_RATE`](#culpa.batching.WHOLE_SET_RATE)       | Below this failure rate the whole set at once costs less than batches of any size, or within about 15% of the best (simulation of this package's own search, i2mint/mergeset#70). |
-| [`ONE_BY_ONE_RATE`](#culpa.batching.ONE_BY_ONE_RATE)      | From this failure rate on, a batch of one is the cheapest (the same simulation).                                                                                                  |
-| [`MIN_CHANGES_MEASURED`](#culpa.batching.MIN_CHANGES_MEASURED) | a few rows give any rate at all, and a high one means the costliest batch size.                                                                                                   |
+| [`AUTO`](#culpa.batching.AUTO)                 | `batch_size` value asking for the size to be derived from the failure rate.                                                                                                                                                                       |
+|-----------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`WHOLE_SET_RATE`](#culpa.batching.WHOLE_SET_RATE)       | Below this failure rate the whole set at once costs less than batches of any size, or within about 15% of the best (simulation of this package's own search, i2mint/mergeset#70).                                                                 |
+| [`WHOLE_SET_FAILURES`](#culpa.batching.WHOLE_SET_FAILURES)   | While no more changes of a set than this are expected to fail, the whole set at once costs the least, and the batches the rate alone would give up to 1.6 times as much (2 to 30 changes at 5% to 60%, simulated with this package's own search). |
+| [`ONE_BY_ONE_RATE`](#culpa.batching.ONE_BY_ONE_RATE)      | From this failure rate on, a batch of one is the cheapest (the same simulation).                                                                                                                                                                  |
+| [`MIN_CHANGES_MEASURED`](#culpa.batching.MIN_CHANGES_MEASURED) | a few rows give any rate at all, and a high one means the costliest batch size.                                                                                                                                                                   |
 
 ### Functions
 
-| [`batch_size_for`](#culpa.batching.batch_size_for)(failure_rate)                       | The batch size for a failure rate; `None` means do not split.     |
+| [`batch_size_for`](#culpa.batching.batch_size_for)(failure_rate, \*[, n])              | The batch size for a failure rate; `None` means do not split.     |
 |-----------------------------------------------------------------------------------------------------|-------------------------------------------------------------------|
 | [`check_batch_size`](#culpa.batching.check_batch_size)(batch_size, \*[, failure_rate])   | Refuse a bad `batch_size` or `failure_rate` before anything runs. |
 | [`split_into_batches`](#culpa.batching.split_into_batches)(groups, size, \*[, depends_on]) | Cut each group into batches of at most `size` changes.            |
@@ -46,19 +48,32 @@ rows give any rate at all, and a high one means the costliest batch size.
 
 From this failure rate on, a batch of one is the cheapest (the same simulation).
 
+### culpa.batching.WHOLE_SET_FAILURES *= 1*
+
+While no more changes of a set than this are expected to fail, the whole set at once
+costs the least, and the batches the rate alone would give up to 1.6 times as much (2 to
+30 changes at 5% to 60%, simulated with this package’s own search).
+
 ### culpa.batching.WHOLE_SET_RATE *= 0.05*
 
 Below this failure rate the whole set at once costs less than batches of any size, or
 within about 15% of the best (simulation of this package’s own search,
 i2mint/mergeset#70).
 
-### culpa.batching.batch_size_for(failure_rate)
+### culpa.batching.batch_size_for(failure_rate, `*`, n=None)
 
 The batch size for a failure rate; `None` means do not split.
+
+`n` is the size of the one group to be cut: of a component, when each is cut on its
+own, not of all of them together. Left out, the group is taken to be large.
 
 ```pycon
 >>> [batch_size_for(p) for p in (0, 0.01, 0.05, 0.1, 0.2, 0.3, 0.9)]
 [None, None, 4, 3, 2, 1, 1]
+>>> [batch_size_for(0.1, n=n) for n in (3, 10, 11, 30)]
+[None, None, 3, 3]
+>>> batch_size_for(0.4, n=2), batch_size_for(0.4, n=3)
+(None, 1)
 ```
 
 * **Return type:**

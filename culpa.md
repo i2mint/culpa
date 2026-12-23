@@ -1,4 +1,4 @@
-> built 2026-12-22 16:38 UTC from 828eddc (main) · culpa 0.0.13. Details: build_info.json
+> built 2026-12-23 00:59 UTC from 7081b01 (main) · culpa 0.0.14. Details: build_info.json
 
 # index.html.md
 
@@ -428,8 +428,9 @@ Searching a large candidate set in one go is cheap while failures are rare: up t
 5%, the cheapest or close to it (integration failures were measured at 0.7%,
 i2mint/mergeset#70). As the failure rate *p* grows, most runs of a large set fail and have
 to be split, so smaller batches cost less: about `1/sqrt(p)` changes each (Dorfman
-pooling), and one at a time past the break-even (i2mint/mergeset#73). A set of a dozen or
-fewer is still best searched whole at about 7%, which this rule does not look at.
+pooling), and one at a time past the break-even (i2mint/mergeset#73). A small set is
+best searched whole for longer: while at most one of its changes is expected to fail
+(6 changes at 15%, 12 at 7%), the whole set costs the least.
 
 That arithmetic counts runs, as if a failing run cost what a passing one does. With
 `analyze(fail_first=True)` a failing set usually stops in its first predicted tests,
@@ -439,15 +440,16 @@ failing runs still cost about as much as passing ones.
 
 ### Module Attributes
 
-| [`AUTO`](_autosummary/culpa.batching.html.md#culpa.batching.AUTO)                 | `batch_size` value asking for the size to be derived from the failure rate.                                                                                                       |
-|-----------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| [`WHOLE_SET_RATE`](_autosummary/culpa.batching.html.md#culpa.batching.WHOLE_SET_RATE)       | Below this failure rate the whole set at once costs less than batches of any size, or within about 15% of the best (simulation of this package's own search, i2mint/mergeset#70). |
-| [`ONE_BY_ONE_RATE`](_autosummary/culpa.batching.html.md#culpa.batching.ONE_BY_ONE_RATE)      | From this failure rate on, a batch of one is the cheapest (the same simulation).                                                                                                  |
-| [`MIN_CHANGES_MEASURED`](_autosummary/culpa.batching.html.md#culpa.batching.MIN_CHANGES_MEASURED) | a few rows give any rate at all, and a high one means the costliest batch size.                                                                                                   |
+| [`AUTO`](_autosummary/culpa.batching.html.md#culpa.batching.AUTO)                 | `batch_size` value asking for the size to be derived from the failure rate.                                                                                                                                                                       |
+|-----------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`WHOLE_SET_RATE`](_autosummary/culpa.batching.html.md#culpa.batching.WHOLE_SET_RATE)       | Below this failure rate the whole set at once costs less than batches of any size, or within about 15% of the best (simulation of this package's own search, i2mint/mergeset#70).                                                                 |
+| [`WHOLE_SET_FAILURES`](_autosummary/culpa.batching.html.md#culpa.batching.WHOLE_SET_FAILURES)   | While no more changes of a set than this are expected to fail, the whole set at once costs the least, and the batches the rate alone would give up to 1.6 times as much (2 to 30 changes at 5% to 60%, simulated with this package's own search). |
+| [`ONE_BY_ONE_RATE`](_autosummary/culpa.batching.html.md#culpa.batching.ONE_BY_ONE_RATE)      | From this failure rate on, a batch of one is the cheapest (the same simulation).                                                                                                                                                                  |
+| [`MIN_CHANGES_MEASURED`](_autosummary/culpa.batching.html.md#culpa.batching.MIN_CHANGES_MEASURED) | a few rows give any rate at all, and a high one means the costliest batch size.                                                                                                                                                                   |
 
 ### Functions
 
-| [`batch_size_for`](_autosummary/culpa.batching.html.md#culpa.batching.batch_size_for)(failure_rate)                       | The batch size for a failure rate; `None` means do not split.     |
+| [`batch_size_for`](_autosummary/culpa.batching.html.md#culpa.batching.batch_size_for)(failure_rate, \*[, n])              | The batch size for a failure rate; `None` means do not split.     |
 |-----------------------------------------------------------------------------------------------------|-------------------------------------------------------------------|
 | [`check_batch_size`](_autosummary/culpa.batching.html.md#culpa.batching.check_batch_size)(batch_size, \*[, failure_rate])   | Refuse a bad `batch_size` or `failure_rate` before anything runs. |
 | [`split_into_batches`](_autosummary/culpa.batching.html.md#culpa.batching.split_into_batches)(groups, size, \*[, depends_on]) | Cut each group into batches of at most `size` changes.            |
@@ -468,19 +470,32 @@ rows give any rate at all, and a high one means the costliest batch size.
 
 From this failure rate on, a batch of one is the cheapest (the same simulation).
 
+### culpa.batching.WHOLE_SET_FAILURES *= 1*
+
+While no more changes of a set than this are expected to fail, the whole set at once
+costs the least, and the batches the rate alone would give up to 1.6 times as much (2 to
+30 changes at 5% to 60%, simulated with this package’s own search).
+
 ### culpa.batching.WHOLE_SET_RATE *= 0.05*
 
 Below this failure rate the whole set at once costs less than batches of any size, or
 within about 15% of the best (simulation of this package’s own search,
 i2mint/mergeset#70).
 
-### culpa.batching.batch_size_for(failure_rate)
+### culpa.batching.batch_size_for(failure_rate, `*`, n=None)
 
 The batch size for a failure rate; `None` means do not split.
+
+`n` is the size of the one group to be cut: of a component, when each is cut on its
+own, not of all of them together. Left out, the group is taken to be large.
 
 ```pycon
 >>> [batch_size_for(p) for p in (0, 0.01, 0.05, 0.1, 0.2, 0.3, 0.9)]
 [None, None, 4, 3, 2, 1, 1]
+>>> [batch_size_for(0.1, n=n) for n in (3, 10, 11, 30)]
+[None, None, 3, 3]
+>>> batch_size_for(0.4, n=2), batch_size_for(0.4, n=3)
+(None, 1)
 ```
 
 * **Return type:**
@@ -3137,18 +3152,16 @@ An item that needs a culprit is not run:
 
 # About this build
 
-This documentation was built on **2026-12-22 16:38 UTC** from commit 828eddc on branch main, for **culpa 0.0.13** (from pyproject.toml).
+This documentation was built on **2026-12-23 00:59 UTC** from commit 7081b01 on branch main, for **culpa 0.0.14** (from pyproject.toml).
 
-#### WARNING
-The documentation and the package may be misaligned:
-
-- The documented version (0.0.13) is behind the latest release on PyPI (0.0.14): `pip install culpa` gives newer code than these docs describe.
+#### NOTE
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 828eddc8985599ef7f719c1f2340fdfefbe307e5 |
+| Commit              | 7081b019de9804d644ceca9111b547704e71d255 |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -3159,9 +3172,9 @@ The documentation and the package may be misaligned:
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | i2mint/culpa                                                                  |
-| Run          | 51111520917                                                                   |
+| Run          | 51213348301                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | 828eddc8985599ef7f719c1f2340fdfefbe307e5 (in the history of the built commit) |
+| Event commit | 7081b019de9804d644ceca9111b547704e71d255 (in the history of the built commit) |
 
 ## Tools
 
@@ -3186,13 +3199,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: 0.0.14, newer than the documented version (0.0.13).
+Latest release: 0.0.14, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/culpa && cd culpa
-git checkout 828eddc8985599ef7f719c1f2340fdfefbe307e5
+git checkout 7081b019de9804d644ceca9111b547704e71d255
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
