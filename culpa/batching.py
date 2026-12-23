@@ -4,8 +4,9 @@ Searching a large candidate set in one go is cheap while failures are rare: up t
 5%, the cheapest or close to it (integration failures were measured at 0.7%,
 i2mint/mergeset#70). As the failure rate *p* grows, most runs of a large set fail and have
 to be split, so smaller batches cost less: about ``1/sqrt(p)`` changes each (Dorfman
-pooling), and one at a time past the break-even (i2mint/mergeset#73). A set of a dozen or
-fewer is still best searched whole at about 7%, which this rule does not look at.
+pooling), and one at a time past the break-even (i2mint/mergeset#73). A small set is
+best searched whole for longer: while at most one of its changes is expected to fail
+(6 changes at 15%, 12 at 7%), the whole set costs the least.
 
 That arithmetic counts runs, as if a failing run cost what a passing one does. With
 ``analyze(fail_first=True)`` a failing set usually stops in its first predicted tests,
@@ -28,6 +29,11 @@ AUTO = "auto"
 #: i2mint/mergeset#70).
 WHOLE_SET_RATE = 0.05
 
+#: While no more changes of a set than this are expected to fail, the whole set at once
+#: costs the least, and the batches the rate alone would give up to 1.6 times as much (2 to
+#: 30 changes at 5% to 60%, simulated with this package's own search).
+WHOLE_SET_FAILURES = 1
+
 #: From this failure rate on, a batch of one is the cheapest (the same simulation).
 ONE_BY_ONE_RATE = 0.3
 
@@ -38,15 +44,26 @@ MIN_CHANGES_MEASURED = 20
 BatchSize = Union[None, int, str]
 
 
-def batch_size_for(failure_rate: float) -> Optional[int]:
+def batch_size_for(failure_rate: float, *, n: Optional[int] = None) -> Optional[int]:
     """The batch size for a failure rate; ``None`` means do not split.
+
+    ``n`` is the size of the one group to be cut: of a component, when each is cut on its
+    own, not of all of them together. Left out, the group is taken to be large.
 
     >>> [batch_size_for(p) for p in (0, 0.01, 0.05, 0.1, 0.2, 0.3, 0.9)]
     [None, None, 4, 3, 2, 1, 1]
+    >>> [batch_size_for(0.1, n=n) for n in (3, 10, 11, 30)]
+    [None, None, 3, 3]
+    >>> batch_size_for(0.4, n=2), batch_size_for(0.4, n=3)
+    (None, 1)
     """
+    if n is not None and n < 1:
+        raise ValueError(f"n is a number of changes, at least 1, not {n!r}.")
     if not 0 <= failure_rate <= 1:
         raise ValueError(f"A failure rate is between 0 and 1, not {failure_rate!r}.")
     if failure_rate < WHOLE_SET_RATE:
+        return None
+    if n is not None and n * failure_rate <= WHOLE_SET_FAILURES:
         return None
     if failure_rate >= ONE_BY_ONE_RATE:
         return 1
