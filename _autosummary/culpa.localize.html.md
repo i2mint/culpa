@@ -10,12 +10,14 @@ Test all `items` together; when that fails, find the culprits and interactions.
     good). Compose tiers with `tiered()`.
   * **strategy** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – `'split'` (default), `'conflicts'` or `'two-round'`; see the
     module docstring.
-  * **evaluate_many** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`Sequence`](https://docs.python.org/3/library/typing.html#typing.Sequence)[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]], [`Iterable`](https://docs.python.org/3/library/typing.html#typing.Iterable)[[`OutcomeLike`](culpa.base.html.md#culpa.base.OutcomeLike)]]]) – For `'two-round'`: the oracle for a batch of sets,
-    `[set, ...] -> [outcome, ...]`, such as
+  * **evaluate_many** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`Sequence`](https://docs.python.org/3/library/typing.html#typing.Sequence)[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]], [`Iterable`](https://docs.python.org/3/library/typing.html#typing.Iterable)[[`OutcomeLike`](culpa.base.html.md#culpa.base.OutcomeLike)]]]) – For `'two-round'` and `'conflicts'`: the oracle for a batch of
+    sets, `[set, ...] -> [outcome, ...]`, such as
     `culpa.in_threads(evaluate, workers=8)`. Default: `evaluate`, one set
-    after the other. The runs outside the two rounds (everything together,
-    interactions, the kept set) still go through `evaluate`, and `confirm`
-    reruns the culprits one after the other.
+    after the other. The two rounds use it, and the search for interactions
+    (see [`culpa.search.find_maximal_good_sets()`](culpa.search.html.md#culpa.search.find_maximal_good_sets), also for what a budget
+    does to it). A run nothing can be
+    batched with (everything together, the kept set) goes through `evaluate`,
+    and `confirm` reruns the culprits one after the other.
   * **p** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`float`](https://docs.python.org/3/builtins/functions.html#float)]) – Prior probability that an item is broken (`'split'` sizes its pools from
     it); estimated from the culprits found when `None`. `'two-round'` cannot
     estimate it, and assumes [`culpa.rounds.ASSUMED_RATE`](culpa.rounds.html.md#culpa.rounds.ASSUMED_RATE).

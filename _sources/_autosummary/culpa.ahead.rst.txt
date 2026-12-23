@@ -1,0 +1,18 @@
+culpa.ahead
+===========
+
+.. automodule:: culpa.ahead
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      AT_ONCE
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      ask_ahead
+   

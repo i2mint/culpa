@@ -29,8 +29,9 @@ splitting, near the information bound) followed by conflict shrinking
 
 ### Modules
 
-| [`base`](culpa.base.html.md#module-culpa.base)                                        | The vocabulary: items, sets of items, verdicts, and what an oracle returns.                          |
+| [`ahead`](culpa.ahead.html.md#module-culpa.ahead)                                      | Ask a search's next questions before it asks them, when machines are idle.                           |
 |----------------------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------|
+| [`base`](culpa.base.html.md#module-culpa.base)                                        | The vocabulary: items, sets of items, verdicts, and what an oracle returns.                          |
 | [`batching`](culpa.batching.html.md#module-culpa.batching)                                | How many changes to search together, given how often integration fails.                              |
 | [`clusters`](culpa.clusters.html.md#module-culpa.clusters)                                | Items that break together: find the broken clusters first, then look inside them.                    |
 | [`confidence`](culpa.confidence.html.md#module-culpa.confidence)                            | How sure a failure is: run a set again until flakes are an unlikely explanation.                     |

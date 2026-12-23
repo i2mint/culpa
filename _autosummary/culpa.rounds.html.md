@@ -30,15 +30,13 @@ another.
 
 ### Module Attributes
 
-| [`EvaluateMany`](#culpa.rounds.EvaluateMany)   | the sets of one round in, their outcomes out, in the same order.        |
-|-----------------------------------------------------------------|-------------------------------------------------------------------------|
-| [`ASSUMED_RATE`](#culpa.rounds.ASSUMED_RATE)   | The rate of broken items the pools are sized for when nobody gives one. |
+| [`ASSUMED_RATE`](#culpa.rounds.ASSUMED_RATE)   | The rate of broken items the pools are sized for when nobody gives one.   |
+|-----------------------------------------------------------------|---------------------------------------------------------------------------|
 
 ### Functions
 
-| [`ask_many`](#culpa.rounds.ask_many)(evaluate_many, subsets)                | The outcomes of `subsets`, or a `ValueError` when some are missing.              |
-|--------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------|
 | [`in_threads`](#culpa.rounds.in_threads)(evaluate, \*, workers)               | `evaluate` as a batch oracle that runs up to `workers` sets at the same time.    |
+|--------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------|
 | [`one_by_one`](#culpa.rounds.one_by_one)(evaluate)                            | `evaluate` as a batch oracle that runs the sets in turn: the default, no faster. |
 | [`shuffled_pools`](#culpa.rounds.shuffled_pools)(items, \*, size, copies[, seed]) | Pools of at most `size`, with every item in `copies` of them.                    |
 | [`split_in_two_rounds`](#culpa.rounds.split_in_two_rounds)(items, evaluate_many, \*)   | Find the items of `items` that fail on their own, in two rounds of runs.         |
@@ -46,29 +44,6 @@ another.
 ### culpa.rounds.ASSUMED_RATE *= 0.02*
 
 The rate of broken items the pools are sized for when nobody gives one.
-
-### culpa.rounds.EvaluateMany
-
-the sets of one round in, their outcomes out, in the same order.
-
-* **Type:**
-  A batch oracle
-
-alias of `Callable`[[[`Sequence`](https://docs.python.org/3/library/typing.html#typing.Sequence)[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]], [`Iterable`](https://docs.python.org/3/library/typing.html#typing.Iterable)[[`OutcomeLike`](culpa.base.html.md#culpa.base.OutcomeLike)]]
-
-### culpa.rounds.ask_many(evaluate_many, subsets)
-
-The outcomes of `subsets`, or a `ValueError` when some are missing.
-
-```pycon
->>> ask_many(lambda subsets: [], [frozenset('a')])
-Traceback (most recent call last):
-...
-ValueError: evaluate_many answered 0 outcomes for 1 sets: it owes one for each, in order.
-```
-
-* **Return type:**
-  [`List`](https://docs.python.org/3/library/typing.html#typing.List)[[`OutcomeLike`](culpa.base.html.md#culpa.base.OutcomeLike)]
 
 ### culpa.rounds.in_threads(evaluate, `*`, workers)
 

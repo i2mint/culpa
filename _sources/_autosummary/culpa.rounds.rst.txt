@@ -8,14 +8,12 @@ culpa.rounds
 
    .. autosummary::
    
-      EvaluateMany
       ASSUMED_RATE
    
    .. rubric:: Functions
 
    .. autosummary::
    
-      ask_many
       in_threads
       one_by_one
       shuffled_pools

@@ -10,6 +10,7 @@
    :toctree:
    :recursive:
 
+   ahead
    base
    batching
    clusters

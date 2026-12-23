@@ -7,6 +7,7 @@
 - [culpa](index.html.md): Find what broke, with as few expensive test runs as possible.
 - [API reference](api.html.md): | culpa | culpa: find what broke, with as few expensive test runs as possible. |
 - [culpa](_autosummary/culpa.html.md): culpa: find what broke, with as few expensive test runs as possible.
+- [culpa.ahead](_autosummary/culpa.ahead.html.md): Ask a search’s next questions before it asks them, when machines are idle.
 - [culpa.base](_autosummary/culpa.base.html.md): The vocabulary: items, sets of items, verdicts, and what an oracle returns.
 - [culpa.batching](_autosummary/culpa.batching.html.md): How many changes to search together, given how often integration fails.
 - [culpa.clusters](_autosummary/culpa.clusters.html.md): Items that break together: find the broken clusters first, then look inside them.
@@ -24,7 +25,7 @@
 - [culpa.sim](_autosummary/culpa.sim.html.md): Simulated worlds: known culprits, interactions and flakes, to measure a strategy.
 - [culpa.spectrum](_autosummary/culpa.spectrum.html.md): Read one big run of many scenarios as many tests at once.
 - [culpa.split](_autosummary/culpa.split.html.md): Generalised binary splitting: find the items that fail on their own, near the bound.
-- [About this build](about-this-build.html.md): This documentation was built on 2026-12-23 00:59 UTC from commit 7081b01 on branch main, for culpa 0...
+- [About this build](about-this-build.html.md): This documentation was built on 2026-12-23 03:06 UTC from commit ec9d2d5 on branch main, for culpa 0...
 
 ## Optional
 

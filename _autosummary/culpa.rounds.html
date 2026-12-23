@@ -84,6 +84,7 @@
 <ul class="current">
 <li class="toctree-l1 current" x-data="{ expanded: $el.classList.contains('current') ? true : false }"><a :class="{ 'expanded' : expanded }" @click="expanded = !expanded" class="reference internal expandable" href="../api.html">API reference<button @click.prevent.stop="expanded = !expanded" type="button" x-cloak=""><span class="sr-only"></span><svg fill="currentColor" height="18px" stroke="none" viewbox="0 0 24 24" width="18px" xmlns="http://www.w3.org/2000/svg"><path d="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"></path></svg></button></a><ul class="current" x-show="expanded">
 <li class="toctree-l2 current" x-data="{ expanded: $el.classList.contains('current') ? true : false }"><a :class="{ 'expanded' : expanded }" @click="expanded = !expanded" class="reference internal expandable" href="culpa.html">culpa<button @click.prevent.stop="expanded = !expanded" type="button" x-cloak=""><span class="sr-only"></span><svg fill="currentColor" height="18px" stroke="none" viewbox="0 0 24 24" width="18px" xmlns="http://www.w3.org/2000/svg"><path d="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"></path></svg></button></a><ul class="current" x-show="expanded">
+<li class="toctree-l3"><a class="reference internal" href="culpa.ahead.html">culpa.ahead</a></li>
 <li class="toctree-l3"><a class="reference internal" href="culpa.base.html">culpa.base</a></li>
 <li class="toctree-l3"><a class="reference internal" href="culpa.batching.html">culpa.batching</a></li>
 <li class="toctree-l3"><a class="reference internal" href="culpa.clusters.html">culpa.clusters</a></li>
@@ -158,10 +159,7 @@ another.</p>
 <p class="rubric">Module Attributes</p>
 <table class="autosummary longtable docutils align-default">
 <tbody>
-<tr class="row-odd"><td><p><a class="reference internal" href="#culpa.rounds.EvaluateMany" title="culpa.rounds.EvaluateMany"><code class="xref py py-obj docutils literal notranslate"><span class="pre">EvaluateMany</span></code></a></p></td>
-<td><p>the sets of one round in, their outcomes out, in the same order.</p></td>
-</tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#culpa.rounds.ASSUMED_RATE" title="culpa.rounds.ASSUMED_RATE"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ASSUMED_RATE</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#culpa.rounds.ASSUMED_RATE" title="culpa.rounds.ASSUMED_RATE"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ASSUMED_RATE</span></code></a></p></td>
 <td><p>The rate of broken items the pools are sized for when nobody gives one.</p></td>
 </tr>
 </tbody>
@@ -169,19 +167,16 @@ another.</p>
 <p class="rubric">Functions</p>
 <table class="autosummary longtable docutils align-default">
 <tbody>
-<tr class="row-odd"><td><p><a class="reference internal" href="#culpa.rounds.ask_many" title="culpa.rounds.ask_many"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ask_many</span></code></a>(evaluate_many, subsets)</p></td>
-<td><p>The outcomes of <code class="docutils literal notranslate"><span class="pre">subsets</span></code>, or a <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> when some are missing.</p></td>
-</tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#culpa.rounds.in_threads" title="culpa.rounds.in_threads"><code class="xref py py-obj docutils literal notranslate"><span class="pre">in_threads</span></code></a>(evaluate, *, workers)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#culpa.rounds.in_threads" title="culpa.rounds.in_threads"><code class="xref py py-obj docutils literal notranslate"><span class="pre">in_threads</span></code></a>(evaluate, *, workers)</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">evaluate</span></code> as a batch oracle that runs up to <code class="docutils literal notranslate"><span class="pre">workers</span></code> sets at the same time.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#culpa.rounds.one_by_one" title="culpa.rounds.one_by_one"><code class="xref py py-obj docutils literal notranslate"><span class="pre">one_by_one</span></code></a>(evaluate)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#culpa.rounds.one_by_one" title="culpa.rounds.one_by_one"><code class="xref py py-obj docutils literal notranslate"><span class="pre">one_by_one</span></code></a>(evaluate)</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">evaluate</span></code> as a batch oracle that runs the sets in turn: the default, no faster.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#culpa.rounds.shuffled_pools" title="culpa.rounds.shuffled_pools"><code class="xref py py-obj docutils literal notranslate"><span class="pre">shuffled_pools</span></code></a>(items, *, size, copies[, seed])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#culpa.rounds.shuffled_pools" title="culpa.rounds.shuffled_pools"><code class="xref py py-obj docutils literal notranslate"><span class="pre">shuffled_pools</span></code></a>(items, *, size, copies[, seed])</p></td>
 <td><p>Pools of at most <code class="docutils literal notranslate"><span class="pre">size</span></code>, with every item in <code class="docutils literal notranslate"><span class="pre">copies</span></code> of them.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#culpa.rounds.split_in_two_rounds" title="culpa.rounds.split_in_two_rounds"><code class="xref py py-obj docutils literal notranslate"><span class="pre">split_in_two_rounds</span></code></a>(items, evaluate_many, *)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#culpa.rounds.split_in_two_rounds" title="culpa.rounds.split_in_two_rounds"><code class="xref py py-obj docutils literal notranslate"><span class="pre">split_in_two_rounds</span></code></a>(items, evaluate_many, *)</p></td>
 <td><p>Find the items of <code class="docutils literal notranslate"><span class="pre">items</span></code> that fail on their own, in two rounds of runs.</p></td>
 </tr>
 </tbody>
@@ -190,33 +185,6 @@ another.</p>
 <dt class="sig sig-object py" id="culpa.rounds.ASSUMED_RATE">
 <span class="sig-prename descclassname"><span class="pre">culpa.rounds.</span></span><span class="sig-name descname"><span class="pre">ASSUMED_RATE</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">0.02</span></span><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#culpa.rounds.ASSUMED_RATE" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#culpa.rounds.ASSUMED_RATE'">¶</a></dt>
 <dd><p>The rate of broken items the pools are sized for when nobody gives one.</p>
-</dd></dl>
-<dl class="py data">
-<dt class="sig sig-object py" id="culpa.rounds.EvaluateMany">
-<span class="sig-prename descclassname"><span class="pre">culpa.rounds.</span></span><span class="sig-name descname"><span class="pre">EvaluateMany</span></span><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#culpa.rounds.EvaluateMany" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#culpa.rounds.EvaluateMany'">¶</a></dt>
-<dd><p>the sets of one round in, their outcomes out, in the same order.</p>
-<dl class="field-list simple">
-<dt class="field-odd">Type<span class="colon">:</span></dt>
-<dd class="field-odd"><p>A batch oracle</p>
-</dd>
-</dl>
-<p>alias of <code class="xref py py-class docutils literal notranslate"><span class="pre">Callable</span></code>[[<a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Sequence" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Sequence</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#frozenset" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">frozenset</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a>]], <a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Iterable" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Iterable</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a>[<a class="reference internal" href="culpa.base.html#culpa.base.OutcomeLike" title="culpa.base.OutcomeLike"><code class="xref py py-class docutils literal notranslate"><span class="pre">OutcomeLike</span></code></a>]]</p>
-</dd></dl>
-<dl class="py function">
-<dt class="sig sig-object py" id="culpa.rounds.ask_many">
-<span class="sig-prename descclassname"><span class="pre">culpa.rounds.</span></span><span class="sig-name descname"><span class="pre">ask_many</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">evaluate_many</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">subsets</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/culpa/rounds.html#ask_many"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#culpa.rounds.ask_many" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#culpa.rounds.ask_many'">¶</a></dt>
-<dd><p>The outcomes of <code class="docutils literal notranslate"><span class="pre">subsets</span></code>, or a <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> when some are missing.</p>
-<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><code><span id="line-1"><span class="gp">&gt;&gt;&gt; </span><span class="n">ask_many</span><span class="p">(</span><span class="k">lambda</span> <span class="n">subsets</span><span class="p">:</span> <span class="p">[],</span> <span class="p">[</span><span class="nb">frozenset</span><span class="p">(</span><span class="s1">'a'</span><span class="p">)])</span>
-</span><span id="line-2"><span class="gt">Traceback (most recent call last):</span>
-</span><span id="line-3"><span class="c">...</span>
-</span><span id="line-4"><span class="gr">ValueError</span>: <span class="n">evaluate_many answered 0 outcomes for 1 sets: it owes one for each, in order.</span>
-</span></code></pre></div>
-</div>
-<dl class="field-list simple">
-<dt class="field-odd">Return type<span class="colon">:</span></dt>
-<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.List" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">List</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a>[<a class="reference internal" href="culpa.base.html#culpa.base.OutcomeLike" title="culpa.base.OutcomeLike"><code class="xref py py-class docutils literal notranslate"><span class="pre">OutcomeLike</span></code></a>]</span></p>
-</dd>
-</dl>
 </dd></dl>
 <dl class="py function">
 <dt class="sig sig-object py" id="culpa.rounds.in_threads">
@@ -315,8 +283,6 @@ single item explains is in <code class="docutils literal notranslate"><span clas
 <div class="sticky top-16 -mt-10 max-h-[calc(100vh-5rem)] h-full overflow-y-auto pt-6 space-y-2"><p class="font-medium">On this page</p>
 <ul>
 <li><a :data-current="activeSection === '#culpa.rounds.ASSUMED_RATE'" class="reference internal" href="#culpa.rounds.ASSUMED_RATE"><code class="docutils literal notranslate"><span class="pre">ASSUMED_RATE</span></code></a></li>
-<li><a :data-current="activeSection === '#culpa.rounds.EvaluateMany'" class="reference internal" href="#culpa.rounds.EvaluateMany"><code class="docutils literal notranslate"><span class="pre">EvaluateMany</span></code></a></li>
-<li><a :data-current="activeSection === '#culpa.rounds.ask_many'" class="reference internal" href="#culpa.rounds.ask_many"><code class="docutils literal notranslate"><span class="pre">ask_many()</span></code></a></li>
 <li><a :data-current="activeSection === '#culpa.rounds.in_threads'" class="reference internal" href="#culpa.rounds.in_threads"><code class="docutils literal notranslate"><span class="pre">in_threads()</span></code></a></li>
 <li><a :data-current="activeSection === '#culpa.rounds.one_by_one'" class="reference internal" href="#culpa.rounds.one_by_one"><code class="docutils literal notranslate"><span class="pre">one_by_one()</span></code></a></li>
 <li><a :data-current="activeSection === '#culpa.rounds.shuffled_pools'" class="reference internal" href="#culpa.rounds.shuffled_pools"><code class="docutils literal notranslate"><span class="pre">shuffled_pools()</span></code></a></li>
@@ -334,7 +300,7 @@ single item explains is in <code class="docutils literal notranslate"><span clas
 </div>
 </footer>
 </div>
-<script src="../_static/documentation_options.js?v=544df88d"></script>
+<script src="../_static/documentation_options.js?v=f0357c94"></script>
 <script src="../_static/doctools.js?v=fd6eb6e6"></script>
 <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

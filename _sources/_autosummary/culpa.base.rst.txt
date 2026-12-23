@@ -11,6 +11,7 @@ culpa.base
       Item
       ItemSet
       Evaluate
+      EvaluateMany
    
    .. rubric:: Functions
 
@@ -18,9 +19,11 @@ culpa.base
    
       accepting_bools
       as_oracle
+      ask_many
       confidence_of
       item_set
       runs_of
+      runs_taken
       set_key
       sort_sets
       why_unanswered

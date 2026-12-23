@@ -1,4 +1,4 @@
-> built 2026-12-23 00:59 UTC from 7081b01 (main) · culpa 0.0.14. Details: build_info.json
+> built 2026-12-23 03:06 UTC from ec9d2d5 (main) · culpa 0.0.15. Details: build_info.json
 
 # index.html.md
 
@@ -90,7 +90,25 @@ found.runs, found.rounds
 | 0.1   |                            113 |                180 |                 13.9 |                  5.9 |
 | 0.2   |                            172 |                224 |                 16.8 |                  6.8 |
 
-Give `p=` when you know it: 121 runs instead of 180 at 0.1. With flaky tests, give `confirm=` too: with 3% false failures it cut the searches that blamed a healthy item from 238 to 10 of 1,500 (40 items, 6% broken, `p` given). `culpa.schedules(n, p, machines=16)` lists the choices with their runs and waits. Interactions are still searched one run at a time.
+Give `p=` when you know it: 121 runs instead of 180 at 0.1. With flaky tests, give `confirm=` too: with 3% false failures it cut the searches that blamed a healthy item from 238 to 10 of 1,500 (40 items, 6% broken, `p` given). `culpa.schedules(n, p, machines=16)` lists the choices with their runs and waits.
+
+**Items that only break together** are found with idle machines too. After each run the search knows which set it needs next if the answer is a pass, and which if it is a failure, so it runs both, and the ones after them. It finds the same conflict, for more runs and fewer waits; under `max_runs`, it guesses only with the runs a pair would not need, and may still find less than one run at a time. `localize` does it whenever it has an `evaluate_many` (also with `strategy="conflicts"`), and so does the search underneath:
+
+```python
+from culpa import find_maximal_good_sets
+
+state = find_maximal_good_sets(
+    items, evaluate, evaluate_many=in_threads(evaluate, workers=16)
+)
+state.evaluations, state.rounds  # runs, waits
+```
+
+The first search for a pair that only breaks together, until its largest working set is found (mean of 100 random pairs):
+
+|   items |   one at a time: runs = waits | 3 machines: runs, waits   | 7 machines   | 16 machines   |
+|---------|-------------------------------|---------------------------|--------------|---------------|
+|      20 |                            13 | 19, 8                     | 29, 6        | 47, 5         |
+|     200 |                            23 | 34, 13                    | 52, 9        | 84, 7         |
 
 ## Big bang or increments?
 
@@ -174,8 +192,9 @@ splitting, near the information bound) followed by conflict shrinking
 
 ### Modules
 
-| [`base`](_autosummary/culpa.base.html.md#module-culpa.base)                                        | The vocabulary: items, sets of items, verdicts, and what an oracle returns.                          |
+| [`ahead`](_autosummary/culpa.ahead.html.md#module-culpa.ahead)                                      | Ask a search's next questions before it asks them, when machines are idle.                           |
 |----------------------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------|
+| [`base`](_autosummary/culpa.base.html.md#module-culpa.base)                                        | The vocabulary: items, sets of items, verdicts, and what an oracle returns.                          |
 | [`batching`](_autosummary/culpa.batching.html.md#module-culpa.batching)                                | How many changes to search together, given how often integration fails.                              |
 | [`clusters`](_autosummary/culpa.clusters.html.md#module-culpa.clusters)                                | Items that break together: find the broken clusters first, then look inside them.                    |
 | [`confidence`](_autosummary/culpa.confidence.html.md#module-culpa.confidence)                            | How sure a failure is: run a set again until flakes are an unlikely explanation.                     |
@@ -192,6 +211,73 @@ splitting, near the information bound) followed by conflict shrinking
 | [`sim`](_autosummary/culpa.sim.html.md#module-culpa.sim)                                          | Simulated worlds: known culprits, interactions and flakes, to measure a strategy.                    |
 | [`spectrum`](_autosummary/culpa.spectrum.html.md#module-culpa.spectrum)                                | Read one big run of many scenarios as many tests at once.                                            |
 | [`split`](_autosummary/culpa.split.html.md#module-culpa.split)                                      | Generalised binary splitting: find the items that fail on their own, near the bound.                 |
+
+
+# _autosummary/culpa.ahead.html.md
+
+# culpa.ahead
+
+Ask a search’s next questions before it asks them, when machines are idle.
+
+A shrink ([`culpa.search.quickxplain()`](_autosummary/culpa.search.html.md#culpa.search.quickxplain)) runs one set, waits, and chooses the next one
+from the answer. With several machines the wait matters more than the count, and the next
+questions are not many: after this set, one set if it passes and another if it fails.
+[`ask_ahead()`](_autosummary/culpa.ahead.html.md#culpa.ahead.ask_ahead) runs them together, in one batch, and then walks to the end of what is
+answered. Three answers ahead are at most 7 sets, so 7 machines make a shrink wait about
+a third as often. The rest of the batch is the price: runs of the branch not taken.
+
+It works on any function that asks its oracle in turn and is deterministic (given the
+same answers, it asks the same questions), and gives back exactly what that function
+would have given one set at a time: the choice of what to ask is still the function’s.
+
+```pycon
+>>> from culpa.base import as_oracle
+>>> from culpa.rounds import one_by_one
+>>> from culpa.search import quickxplain
+>>> batches = []
+>>> run = one_by_one(as_oracle(lambda s: not {'c03', 'c12'} <= s))
+>>> many = lambda sets: batches.append(len(sets)) or run(sets)
+>>> items = [f'c{i:02d}' for i in range(16)]
+>>> find = lambda evaluate: quickxplain(evaluate, items)
+>>> sorted(ask_ahead(find, many, at_once=1)), len(batches), sum(batches)
+(['c03', 'c12'], 11, 11)
+>>> batches.clear()
+>>> sorted(ask_ahead(find, many, at_once=7)), len(batches), sum(batches)
+(['c03', 'c12'], 4, 28)
+```
+
+### Module Attributes
+
+| [`AT_ONCE`](_autosummary/culpa.ahead.html.md#culpa.ahead.AT_ONCE)   | three answers ahead.   |
+|------------------------------------------------------------|------------------------|
+
+### Functions
+
+| [`ask_ahead`](_autosummary/culpa.ahead.html.md#culpa.ahead.ask_ahead)(ask, run_many, \*[, at_once, known])   | `ask(evaluate)`, with the sets it may ask for next run together.   |
+|---------------------------------------------------------------------------------------------------|--------------------------------------------------------------------|
+
+### culpa.ahead.AT_ONCE *= 7*
+
+three
+answers ahead.
+
+* **Type:**
+  How many sets to run at once when neither the caller nor `evaluate_many` says
+
+### culpa.ahead.ask_ahead(ask, run_many, `*`, at_once=7, known=None)
+
+`ask(evaluate)`, with the sets it may ask for next run together.
+
+* **Parameters:**
+  * **ask** ([`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)], [`OutcomeLike`](_autosummary/culpa.base.html.md#culpa.base.OutcomeLike)]], `T`]) – Any deterministic function of an oracle.
+  * **run_many** ([`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`Sequence`](https://docs.python.org/3/library/typing.html#typing.Sequence)[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]], [`Sequence`](https://docs.python.org/3/library/typing.html#typing.Sequence)[[`OutcomeLike`](_autosummary/culpa.base.html.md#culpa.base.OutcomeLike)]]) – Runs the sets of one batch, at most `at_once`, and answers in order.
+    The first set is certainly needed, the others only perhaps: it may answer
+    fewer, from the first on, when a budget is short, and one that could not be
+    run is asked again if it turns out to be needed.
+  * **at_once** ([`int`](https://docs.python.org/3/builtins/functions.html#int)) – The most sets in one batch.
+  * **known** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)], [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`OutcomeLike`](_autosummary/culpa.base.html.md#culpa.base.OutcomeLike)]]]) – `set -> its outcome` when that costs no run (a log has it), else `None`.
+* **Return type:**
+  `T`
 
 
 # _autosummary/culpa.base.html.md
@@ -220,22 +306,25 @@ is one):
 
 ### Module Attributes
 
-| [`Item`](_autosummary/culpa.base.html.md#culpa.base.Item)     | ids sort.                 |
-|-----------------------------------------------------------|---------------------------|
-| [`ItemSet`](_autosummary/culpa.base.html.md#culpa.base.ItemSet)  | A set of items.           |
-| [`Evaluate`](_autosummary/culpa.base.html.md#culpa.base.Evaluate) | a set in, an outcome out. |
+| [`Item`](_autosummary/culpa.base.html.md#culpa.base.Item)         | ids sort.                                                        |
+|---------------------------------------------------------------|------------------------------------------------------------------|
+| [`ItemSet`](_autosummary/culpa.base.html.md#culpa.base.ItemSet)      | A set of items.                                                  |
+| [`Evaluate`](_autosummary/culpa.base.html.md#culpa.base.Evaluate)     | a set in, an outcome out.                                        |
+| [`EvaluateMany`](_autosummary/culpa.base.html.md#culpa.base.EvaluateMany) | the sets of one round in, their outcomes out, in the same order. |
 
 ### Functions
 
-| [`accepting_bools`](_autosummary/culpa.base.html.md#culpa.base.accepting_bools)(evaluate)   | `evaluate`, with a plain `True`/`False` answer read as PASS/FAIL.                                                                  |
-|------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------|
-| [`as_oracle`](_autosummary/culpa.base.html.md#culpa.base.as_oracle)(predicate)        | Turn a plain `set -> bool` (True means good) into an oracle.                                                                       |
-| [`confidence_of`](_autosummary/culpa.base.html.md#culpa.base.confidence_of)(outcome)      | The probability that a failure is real, when `outcome` gives one: `confidence`.                                                    |
-| [`item_set`](_autosummary/culpa.base.html.md#culpa.base.item_set)(items)             | Normalize any iterable of items into a `frozenset`.                                                                                |
-| [`runs_of`](_autosummary/culpa.base.html.md#culpa.base.runs_of)(outcome)            | How many real runs `outcome` cost: none from a log, and one unless it says more.                                                   |
-| [`set_key`](_autosummary/culpa.base.html.md#culpa.base.set_key)(items)              | A stable, hashable, JSON-friendly key for a set.                                                                                   |
-| [`sort_sets`](_autosummary/culpa.base.html.md#culpa.base.sort_sets)(sets)             | `sets` by their [`set_key()`](_autosummary/culpa.base.html.md#culpa.base.set_key), or by its text when ids of mixed types do not compare. |
-| [`why_unanswered`](_autosummary/culpa.base.html.md#culpa.base.why_unanswered)(outcome)     | Why `outcome` says nothing of its set, `None` when it does.                                                                        |
+| [`accepting_bools`](_autosummary/culpa.base.html.md#culpa.base.accepting_bools)(evaluate)        | `evaluate`, with a plain `True`/`False` answer read as PASS/FAIL.                                                                  |
+|-----------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------|
+| [`as_oracle`](_autosummary/culpa.base.html.md#culpa.base.as_oracle)(predicate)             | Turn a plain `set -> bool` (True means good) into an oracle.                                                                       |
+| [`ask_many`](_autosummary/culpa.base.html.md#culpa.base.ask_many)(evaluate_many, subsets) | The outcomes of `subsets`, or a `ValueError` when some are missing.                                                                |
+| [`confidence_of`](_autosummary/culpa.base.html.md#culpa.base.confidence_of)(outcome)           | The probability that a failure is real, when `outcome` gives one: `confidence`.                                                    |
+| [`item_set`](_autosummary/culpa.base.html.md#culpa.base.item_set)(items)                  | Normalize any iterable of items into a `frozenset`.                                                                                |
+| [`runs_of`](_autosummary/culpa.base.html.md#culpa.base.runs_of)(outcome)                 | How many real runs `outcome` cost: none from a log, and one unless it says more.                                                   |
+| [`runs_taken`](_autosummary/culpa.base.html.md#culpa.base.runs_taken)(outcome)              | How many real runs `outcome` took when it was run, though it may be free now.                                                      |
+| [`set_key`](_autosummary/culpa.base.html.md#culpa.base.set_key)(items)                   | A stable, hashable, JSON-friendly key for a set.                                                                                   |
+| [`sort_sets`](_autosummary/culpa.base.html.md#culpa.base.sort_sets)(sets)                  | `sets` by their [`set_key()`](_autosummary/culpa.base.html.md#culpa.base.set_key), or by its text when ids of mixed types do not compare. |
+| [`why_unanswered`](_autosummary/culpa.base.html.md#culpa.base.why_unanswered)(outcome)          | Why `outcome` says nothing of its set, `None` when it does.                                                                        |
 
 ### Classes
 
@@ -263,6 +352,15 @@ a set in, an outcome out.
   The oracle
 
 alias of `Callable`[[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)], [`OutcomeLike`](_autosummary/culpa.base.html.md#culpa.base.OutcomeLike)]
+
+### culpa.base.EvaluateMany
+
+the sets of one round in, their outcomes out, in the same order.
+
+* **Type:**
+  A batch oracle
+
+alias of `Callable`[[[`Sequence`](https://docs.python.org/3/library/typing.html#typing.Sequence)[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]], [`Iterable`](https://docs.python.org/3/library/typing.html#typing.Iterable)[[`OutcomeLike`](_autosummary/culpa.base.html.md#culpa.base.OutcomeLike)]]
 
 ### culpa.base.Item
 
@@ -329,6 +427,20 @@ Turn a plain `set -> bool` (True means good) into an oracle.
 * **Return type:**
   [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)], [`OutcomeLike`](_autosummary/culpa.base.html.md#culpa.base.OutcomeLike)]
 
+### culpa.base.ask_many(evaluate_many, subsets)
+
+The outcomes of `subsets`, or a `ValueError` when some are missing.
+
+```pycon
+>>> ask_many(lambda subsets: [], [frozenset('a')])
+Traceback (most recent call last):
+...
+ValueError: evaluate_many answered 0 outcomes for 1 sets: it owes one for each, in order.
+```
+
+* **Return type:**
+  [`List`](https://docs.python.org/3/library/typing.html#typing.List)[[`OutcomeLike`](_autosummary/culpa.base.html.md#culpa.base.OutcomeLike)]
+
 ### culpa.base.confidence_of(outcome)
 
 The probability that a failure is real, when `outcome` gives one: `confidence`.
@@ -363,6 +475,18 @@ number; anything else by that name is the caller’s own, and is not read.
 ```pycon
 >>> runs_of(Outcome('a', Verdict.PASS)), runs_of(Outcome('a', Verdict.PASS, cached=True))
 (1, 0)
+```
+
+* **Return type:**
+  [`int`](https://docs.python.org/3/builtins/functions.html#int)
+
+### culpa.base.runs_taken(outcome)
+
+How many real runs `outcome` took when it was run, though it may be free now.
+
+```pycon
+>>> runs_taken(Outcome('a', Verdict.PASS, cached=True))
+1
 ```
 
 * **Return type:**
@@ -1390,12 +1514,14 @@ Test all `items` together; when that fails, find the culprits and interactions.
     good). Compose tiers with `tiered()`.
   * **strategy** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str)) – `'split'` (default), `'conflicts'` or `'two-round'`; see the
     module docstring.
-  * **evaluate_many** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`Sequence`](https://docs.python.org/3/library/typing.html#typing.Sequence)[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]], [`Iterable`](https://docs.python.org/3/library/typing.html#typing.Iterable)[[`OutcomeLike`](_autosummary/culpa.base.html.md#culpa.base.OutcomeLike)]]]) – For `'two-round'`: the oracle for a batch of sets,
-    `[set, ...] -> [outcome, ...]`, such as
+  * **evaluate_many** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`Sequence`](https://docs.python.org/3/library/typing.html#typing.Sequence)[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]], [`Iterable`](https://docs.python.org/3/library/typing.html#typing.Iterable)[[`OutcomeLike`](_autosummary/culpa.base.html.md#culpa.base.OutcomeLike)]]]) – For `'two-round'` and `'conflicts'`: the oracle for a batch of
+    sets, `[set, ...] -> [outcome, ...]`, such as
     `culpa.in_threads(evaluate, workers=8)`. Default: `evaluate`, one set
-    after the other. The runs outside the two rounds (everything together,
-    interactions, the kept set) still go through `evaluate`, and `confirm`
-    reruns the culprits one after the other.
+    after the other. The two rounds use it, and the search for interactions
+    (see [`culpa.search.find_maximal_good_sets()`](_autosummary/culpa.search.html.md#culpa.search.find_maximal_good_sets), also for what a budget
+    does to it). A run nothing can be
+    batched with (everything together, the kept set) goes through `evaluate`,
+    and `confirm` reruns the culprits one after the other.
   * **p** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`float`](https://docs.python.org/3/builtins/functions.html#float)]) – Prior probability that an item is broken (`'split'` sizes its pools from
     it); estimated from the culprits found when `None`. `'two-round'` cannot
     estimate it, and assumes [`culpa.rounds.ASSUMED_RATE`](_autosummary/culpa.rounds.html.md#culpa.rounds.ASSUMED_RATE).
@@ -2242,15 +2368,13 @@ another.
 
 ### Module Attributes
 
-| [`EvaluateMany`](_autosummary/culpa.rounds.html.md#culpa.rounds.EvaluateMany)   | the sets of one round in, their outcomes out, in the same order.        |
-|-----------------------------------------------------------------|-------------------------------------------------------------------------|
-| [`ASSUMED_RATE`](_autosummary/culpa.rounds.html.md#culpa.rounds.ASSUMED_RATE)   | The rate of broken items the pools are sized for when nobody gives one. |
+| [`ASSUMED_RATE`](_autosummary/culpa.rounds.html.md#culpa.rounds.ASSUMED_RATE)   | The rate of broken items the pools are sized for when nobody gives one.   |
+|-----------------------------------------------------------------|---------------------------------------------------------------------------|
 
 ### Functions
 
-| [`ask_many`](_autosummary/culpa.rounds.html.md#culpa.rounds.ask_many)(evaluate_many, subsets)                | The outcomes of `subsets`, or a `ValueError` when some are missing.              |
-|--------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------|
 | [`in_threads`](_autosummary/culpa.rounds.html.md#culpa.rounds.in_threads)(evaluate, \*, workers)               | `evaluate` as a batch oracle that runs up to `workers` sets at the same time.    |
+|--------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------|
 | [`one_by_one`](_autosummary/culpa.rounds.html.md#culpa.rounds.one_by_one)(evaluate)                            | `evaluate` as a batch oracle that runs the sets in turn: the default, no faster. |
 | [`shuffled_pools`](_autosummary/culpa.rounds.html.md#culpa.rounds.shuffled_pools)(items, \*, size, copies[, seed]) | Pools of at most `size`, with every item in `copies` of them.                    |
 | [`split_in_two_rounds`](_autosummary/culpa.rounds.html.md#culpa.rounds.split_in_two_rounds)(items, evaluate_many, \*)   | Find the items of `items` that fail on their own, in two rounds of runs.         |
@@ -2258,29 +2382,6 @@ another.
 ### culpa.rounds.ASSUMED_RATE *= 0.02*
 
 The rate of broken items the pools are sized for when nobody gives one.
-
-### culpa.rounds.EvaluateMany
-
-the sets of one round in, their outcomes out, in the same order.
-
-* **Type:**
-  A batch oracle
-
-alias of `Callable`[[[`Sequence`](https://docs.python.org/3/library/typing.html#typing.Sequence)[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]], [`Iterable`](https://docs.python.org/3/library/typing.html#typing.Iterable)[[`OutcomeLike`](_autosummary/culpa.base.html.md#culpa.base.OutcomeLike)]]
-
-### culpa.rounds.ask_many(evaluate_many, subsets)
-
-The outcomes of `subsets`, or a `ValueError` when some are missing.
-
-```pycon
->>> ask_many(lambda subsets: [], [frozenset('a')])
-Traceback (most recent call last):
-...
-ValueError: evaluate_many answered 0 outcomes for 1 sets: it owes one for each, in order.
-```
-
-* **Return type:**
-  [`List`](https://docs.python.org/3/library/typing.html#typing.List)[[`OutcomeLike`](_autosummary/culpa.base.html.md#culpa.base.OutcomeLike)]
 
 ### culpa.rounds.in_threads(evaluate, `*`, workers)
 
@@ -2417,7 +2518,7 @@ docstrings below still cite as the record of why each choice was made.
 
 The conflict-shrinking strategies, by the name a CLI or a config gives them.
 
-### *class* culpa.search.SearchState(conflicts=list(), maximal_good_sets=list(), evaluations=0, narrowed_evaluations=0, elapsed=0.0, exhausted=False, maximality_proven=True, cheapest_proven=True, stopped_because='', error='', suspected_flakes=list())
+### *class* culpa.search.SearchState(conflicts=list(), maximal_good_sets=list(), evaluations=0, narrowed_evaluations=0, elapsed=0.0, exhausted=False, maximality_proven=True, cheapest_proven=True, stopped_because='', error='', suspected_flakes=list(), rounds=0)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -2453,6 +2554,14 @@ still grow (possible with `depends_on` only).
 
 Of `evaluations`, how many ran a narrowed check (only the failing
 tests, #72) rather than the full validation.
+
+#### rounds *: [int](https://docs.python.org/3/builtins/functions.html#int)* *= 0*
+
+the `evaluations`, or fewer when
+`evaluate_many` ran several of them together.
+
+* **Type:**
+  How many times the search waited for runs
 
 #### suspected_flakes *: [List](https://docs.python.org/3/library/typing.html#typing.List)[[frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]*
 
@@ -2505,13 +2614,32 @@ True
 * **Return type:**
   [`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]
 
-### culpa.search.find_maximal_good_sets(changes, evaluate, \*, known_conflicts=(), depends_on=None, weight=None, max_evaluations=None, max_seconds=None, max_sets=None, finish_shrink=True, max_checks=5000000, shrink=<function quickxplain>, suspects=None, narrow=None, confirm=None, split=None, split_after=1, on_event=None)
+### culpa.search.find_maximal_good_sets(changes, evaluate, \*, evaluate_many=None, at_once=None, known_conflicts=(), depends_on=None, weight=None, max_evaluations=None, max_seconds=None, max_sets=None, finish_shrink=True, max_checks=5000000, shrink=<function quickxplain>, suspects=None, narrow=None, confirm=None, split=None, split_after=1, on_event=None)
 
 Enumerate maximal good subsets of `changes`, cheapest-dropped first.
 
 * **Parameters:**
   * **changes** ([`Iterable`](https://docs.python.org/3/library/typing.html#typing.Iterable)[[`Hashable`](https://docs.python.org/3/library/typing.html#typing.Hashable)]) – The change ids in play.
   * **evaluate** ([`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)], [`OutcomeLike`](_autosummary/culpa.base.html.md#culpa.base.OutcomeLike)]) – The (cached, log-backed) oracle.
+  * **evaluate_many** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`Sequence`](https://docs.python.org/3/library/typing.html#typing.Sequence)[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]], [`Iterable`](https://docs.python.org/3/library/typing.html#typing.Iterable)[[`OutcomeLike`](_autosummary/culpa.base.html.md#culpa.base.OutcomeLike)]]]) – The same oracle for a batch of sets, `[set, ...] -> [outcome,
+    ...]`, for machines that are idle (`culpa.in_threads(evaluate,
+    workers=8)`). A failure is then shrunk with the sets it may need next run
+    together ([`culpa.ahead`](_autosummary/culpa.ahead.html.md#module-culpa.ahead)): the same conflict, for fewer waits
+    (`SearchState.rounds`) and more runs. Everything else goes through
+    `evaluate`: the next set to try, a `narrow` check, `confirm`. Every run
+    counts against the budgets. Under `max_evaluations`, sets are guessed at
+    only with the runs left beyond what a pair may still take (`4 log2(n)`). The
+    answer can still be less than one set at a time finds: with 16 at once, it was
+    in 87 of 750 random searches with 5 to 90 runs (55 with 7 at once).
+    An oracle whose passes take more `runs` than its failures can also pass the
+    budget by most of a batch: what a pass costs is not known until the first one.
+    An `ERROR` for a set only guessed at ends nothing (an exception does). Not
+    used with a `shrink` that is not known to choose by the answers alone
+    (picire’s): one of yours that does says `shrink.asks_in_turn = True`.
+    Choosing a batch replays the shrink from its start, which is nothing beside a
+    run, but for [`shrink_linear()`](_autosummary/culpa.search.html.md#culpa.search.shrink_linear) on many hundreds of changes: minutes in all.
+  * **at_once** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`int`](https://docs.python.org/3/builtins/functions.html#int)]) – The most sets in one batch. Default: what `evaluate_many.at_once` says
+    (`in_threads` says its `workers`), else [`culpa.ahead.AT_ONCE`](_autosummary/culpa.ahead.html.md#culpa.ahead.AT_ONCE).
   * **known_conflicts** ([`Iterable`](https://docs.python.org/3/library/typing.html#typing.Iterable)[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]) – Conflicts already known for free — e.g. textual
     `git merge-tree` conflicts and singletons whose own CI is red.
     These cost zero evaluations and prune enormously.
@@ -3152,7 +3280,7 @@ An item that needs a culprit is not run:
 
 # About this build
 
-This documentation was built on **2026-12-23 00:59 UTC** from commit 7081b01 on branch main, for **culpa 0.0.14** (from pyproject.toml).
+This documentation was built on **2026-12-23 03:06 UTC** from commit ec9d2d5 on branch main, for **culpa 0.0.15** (from pyproject.toml).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -3161,7 +3289,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 7081b019de9804d644ceca9111b547704e71d255 |
+| Commit              | ec9d2d56202e811f9d7a940a15994ead783315d2 |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -3172,9 +3300,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | i2mint/culpa                                                                  |
-| Run          | 51213348301                                                                   |
+| Run          | 51234124075                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | 7081b019de9804d644ceca9111b547704e71d255 (in the history of the built commit) |
+| Event commit | ec9d2d56202e811f9d7a940a15994ead783315d2 (in the history of the built commit) |
 
 ## Tools
 
@@ -3199,13 +3327,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.0.14, the same as the documented version.
+Latest release: 0.0.15, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/culpa && cd culpa
-git checkout 7081b019de9804d644ceca9111b547704e71d255
+git checkout ec9d2d56202e811f9d7a940a15994ead783315d2
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

@@ -5,6 +5,7 @@
 ## Pages in this subsection
 
 - [culpa](culpa.html.md): culpa: find what broke, with as few expensive test runs as possible.
+- [culpa.ahead](culpa.ahead.html.md): Ask a search’s next questions before it asks them, when machines are idle.
 - [culpa.base](culpa.base.html.md): The vocabulary: items, sets of items, verdicts, and what an oracle returns.
 - [culpa.batching](culpa.batching.html.md): How many changes to search together, given how often integration fails.
 - [culpa.clusters](culpa.clusters.html.md): Items that break together: find the broken clusters first, then look inside them.

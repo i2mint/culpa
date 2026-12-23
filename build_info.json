@@ -1,32 +1,32 @@
 {
   "schema_version": 1,
-  "built_at": "2026-12-23T00:59:13Z",
+  "built_at": "2026-12-23T03:06:45Z",
   "package": {
     "name": "culpa",
-    "version": "0.0.14",
+    "version": "0.0.15",
     "display_name": "culpa",
     "source": "pyproject.toml"
   },
   "git": {
     "available": true,
-    "commit": "7081b019de9804d644ceca9111b547704e71d255",
-    "short_commit": "7081b01",
+    "commit": "ec9d2d56202e811f9d7a940a15994ead783315d2",
+    "short_commit": "ec9d2d5",
     "branch": "main",
     "tags": [],
     "dirty": false,
     "remote_url": "https://github.com/i2mint/culpa",
-    "commit_url": "https://github.com/i2mint/culpa/commit/7081b019de9804d644ceca9111b547704e71d255",
+    "commit_url": "https://github.com/i2mint/culpa/commit/ec9d2d56202e811f9d7a940a15994ead783315d2",
     "error": null
   },
   "ci": {
     "provider": "github",
     "repository": "i2mint/culpa",
-    "sha": "7081b019de9804d644ceca9111b547704e71d255",
+    "sha": "ec9d2d56202e811f9d7a940a15994ead783315d2",
     "sha_in_history": true,
     "ref": "refs/heads/main",
     "ref_name": "main",
-    "run_id": "51213348301",
-    "run_url": "https://github.com/i2mint/culpa/actions/runs/51213348301",
+    "run_id": "51234124075",
+    "run_url": "https://github.com/i2mint/culpa/actions/runs/51234124075",
     "server_url": "https://github.com"
   },
   "tools": {
@@ -55,16 +55,16 @@
     "docs_dir": "docsrc"
   },
   "site": {
-    "modules_documented": 18,
-    "objects_documented": 177
+    "modules_documented": 19,
+    "objects_documented": 181
   },
   "pypi": {
     "checked": true,
-    "latest": "0.0.14",
+    "latest": "0.0.15",
     "relation": "same",
     "error": null
   },
-  "reproduce": "git clone https://github.com/i2mint/culpa && cd culpa\ngit checkout 7081b019de9804d644ceca9111b547704e71d255\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
+  "reproduce": "git clone https://github.com/i2mint/culpa && cd culpa\ngit checkout ec9d2d56202e811f9d7a940a15994ead783315d2\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
   "warnings": [],
   "alignment": {
     "aligned": true,

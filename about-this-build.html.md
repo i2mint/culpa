@@ -1,6 +1,6 @@
 # About this build
 
-This documentation was built on **2026-12-23 00:59 UTC** from commit 7081b01 on branch main, for **culpa 0.0.14** (from pyproject.toml).
+This documentation was built on **2026-12-23 03:06 UTC** from commit ec9d2d5 on branch main, for **culpa 0.0.15** (from pyproject.toml).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -9,7 +9,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 7081b019de9804d644ceca9111b547704e71d255 |
+| Commit              | ec9d2d56202e811f9d7a940a15994ead783315d2 |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -20,9 +20,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | i2mint/culpa                                                                  |
-| Run          | 51213348301                                                                   |
+| Run          | 51234124075                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | 7081b019de9804d644ceca9111b547704e71d255 (in the history of the built commit) |
+| Event commit | ec9d2d56202e811f9d7a940a15994ead783315d2 (in the history of the built commit) |
 
 ## Tools
 
@@ -47,13 +47,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.0.14, the same as the documented version.
+Latest release: 0.0.15, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/culpa && cd culpa
-git checkout 7081b019de9804d644ceca9111b547704e71d255
+git checkout ec9d2d56202e811f9d7a940a15994ead783315d2
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
