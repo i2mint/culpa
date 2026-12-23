@@ -344,6 +344,8 @@ def find_maximal_good_sets(
             only with the runs left beyond what a pair may still take (``4 log2(n)``). The
             answer can still be less than one set at a time finds: with 16 at once, it was
             in 87 of 750 random searches with 5 to 90 runs (55 with 7 at once).
+            An oracle whose passes take more ``runs`` than its failures can also pass the
+            budget by most of a batch: what a pass costs is not known until the first one.
             An ``ERROR`` for a set only guessed at ends nothing (an exception does). Not
             used with a ``shrink`` that is not known to choose by the answers alone
             (picire's): one of yours that does says ``shrink.asks_in_turn = True``.
