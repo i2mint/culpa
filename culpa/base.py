@@ -123,8 +123,15 @@ def runs_of(outcome: OutcomeLike) -> int:
     >>> runs_of(Outcome('a', Verdict.PASS)), runs_of(Outcome('a', Verdict.PASS, cached=True))
     (1, 0)
     """
-    if getattr(outcome, "cached", False):
-        return 0
+    return 0 if getattr(outcome, "cached", False) else runs_taken(outcome)
+
+
+def runs_taken(outcome: OutcomeLike) -> int:
+    """How many real runs ``outcome`` took when it was run, though it may be free now.
+
+    >>> runs_taken(Outcome('a', Verdict.PASS, cached=True))
+    1
+    """
     runs = getattr(outcome, "runs", 1)
     is_count = isinstance(runs, int) and not isinstance(runs, bool) and runs >= 0
     return runs if is_count else 1

@@ -120,8 +120,37 @@ def test_guesses_leave_the_runs_that_a_pair_needs():
     assert min(waits) < enough.rounds == max(waits)
 
 
+@pytest.mark.parametrize("strategy", ["two-round", "conflicts"])
+@pytest.mark.parametrize("passing, failing", [(3, 3), (1, 10)])
+@pytest.mark.parametrize("at_once", [7, 64])
+def test_dear_answers_overrun_a_budget_no_more_in_batches(
+    strategy, passing, failing, at_once
+):
+    """An answer may take several runs, as when a failure is run again until it is sure.
+    The first failure of the search may come from the memory of the rounds before it.
+    """
+    machines = Machines(["c03", "c17"])
+
+    def dear(subset):
+        verdict = machines.evaluate(subset).verdict
+        runs = failing if verdict is Verdict.FAIL else passing
+        return SimpleNamespace(verdict=verdict, runs=runs)
+
+    def many(subsets):
+        return [dear(subset) for subset in subsets]
+
+    for budget in range(20, 160, 7):
+        found = {}
+        for many.at_once in (1, at_once):
+            found[many.at_once] = localize(
+                ITEMS, dear, strategy=strategy, evaluate_many=many, max_runs=budget
+            )
+        alone, batches = found[1], found[at_once]
+        assert batches.runs <= max(alone.runs, budget + failing - 1)
+        assert batches.exhausted or not alone.exhausted
+
+
 def test_a_batch_of_dear_answers_keeps_to_the_budget():
-    """Each answer takes three runs, as when a failure is run again until it is sure."""
     machines = Machines(["c03", "c17"])
 
     def dear(subset):

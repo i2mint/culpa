@@ -50,6 +50,7 @@ from culpa.base import (
     ask_many,
     sort_sets,
     runs_of,
+    runs_taken,
     set_key,
     why_unanswered,
 )
@@ -341,8 +342,8 @@ def find_maximal_good_sets(
             ``evaluate``: the next set to try, a ``narrow`` check, ``confirm``. Every run
             counts against the budgets. Under ``max_evaluations``, sets are guessed at
             only with the runs left beyond what a pair may still take (``4 log2(n)``). The
-            answer can still be less than one set at a time finds: it was in 18 of 750
-            random searches with 5 to 90 runs.
+            answer can still be less than one set at a time finds: with 16 at once, it was
+            in 87 of 750 random searches with 5 to 90 runs (55 with 7 at once).
             An ``ERROR`` for a set only guessed at ends nothing (an exception does). Not
             used with a ``shrink`` that is not known to choose by the answers alone
             (picire's): one of yours that does says ``shrink.asks_in_turn = True``.
@@ -446,7 +447,7 @@ def find_maximal_good_sets(
         and not getattr(evaluate_many, "one_by_one", False)
     )
 
-    #: The runs a shrink to a pair may take, which guesses leave alone.
+    #: The answers a shrink to a pair may take, whose runs guesses leave alone.
     kept_for_a_pair = 4 * math.ceil(math.log2(max(2, len(all_changes))))
     dearest = 1  # the most runs that one answer took
 
@@ -484,7 +485,7 @@ def find_maximal_good_sets(
 
     def counted(subset: ItemSet, result: OutcomeLike) -> OutcomeLike:
         nonlocal dearest
-        dearest = max(dearest, runs_of(result))
+        dearest = max(dearest, runs_taken(result))
         state.evaluations += runs_of(result)  # only real runs cost anything
         emit(
             "evaluated",
@@ -517,7 +518,7 @@ def find_maximal_good_sets(
         if spent is not None:  # finish the shrink, and guess at nothing more
             subsets = subsets[:1]
         elif max_evaluations is not None:
-            left = max_evaluations - state.evaluations - kept_for_a_pair
+            left = max_evaluations - state.evaluations - kept_for_a_pair * dearest
             subsets = subsets[: max(1, left // dearest)]
         outcomes = ask_many(evaluate_many, subsets)
         runs = [runs_of(outcome) for outcome in outcomes]
