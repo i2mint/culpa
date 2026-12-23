@@ -894,3 +894,32 @@ def test_a_search_cut_while_it_grows_a_good_set_does_not_call_it_the_cheapest():
             found = frozenset("ax") in cut.maximal_good_sets
             assert found or not cut.cheapest_proven, stop
     assert proven[2] is False  # {"q"} passed, {"q", "s"} failed, and no run was left
+
+
+def test_an_oracle_handed_back_by_narrow_is_not_counted_as_a_cheaper_one():
+    w = World(items=list("abcdefgh"), interactions=[frozenset("ag")])
+
+    def evaluate(s):
+        return not w.truly_fails(s)
+
+    def confirm(s):
+        return not w.truly_fails(s)
+
+    search = partial(find_maximal_good_sets, w.items, evaluate, confirm=confirm)
+    for oracle, is_cheaper in [(evaluate, 0), (confirm, 0), (lambda s: evaluate(s), 1)]:
+        state = search(narrow=lambda result, candidate: oracle)
+        assert state.exhausted and bool(state.narrowed_evaluations) == is_cheaper
+
+
+def test_the_cheapest_stays_proven_when_a_dearer_set_is_found_after_it():
+    w = World(items=list("aqsx"), interactions=[*map(frozenset, ["aq", "sx", "qs"])])
+    state = find_maximal_good_sets(
+        w.items,
+        w.oracle,
+        depends_on={"x": "a"},  # dropping "a" and "s" drops "x" too
+        weight={"a": 2, "s": 1, "q": 1, "x": 5}.get,
+        known_conflicts=w.interactions,
+        max_evaluations=2,
+    )
+    assert state.maximal_good_sets == [frozenset("ax"), frozenset("q")]
+    assert state.cheapest_proven and not state.exhausted

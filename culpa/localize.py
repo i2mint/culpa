@@ -457,9 +457,10 @@ def localize(
         def confirm(subset: ItemSet) -> OutcomeLike:
             """A set that passes when run again is no longer remembered as failing."""
             # It runs even inside a set that passed before. Answering PASS there would trust
-            # one lucky pass of a broken set: over 400 simulated searches (40 items, 5%
-            # broken, 5% false passes) the kept set was broken 38 times instead of 32, for
-            # 23.2 runs instead of 20.8, and with no false pass it changed nothing.
+            # one lucky pass of a broken set. In 6,000 simulated searches each (40 items, 5%
+            # broken): with 5% false passes the kept set was broken 515 times, not 414, for
+            # 24.8 runs, not 21.7. It would pay where items interact and tests only ever fail
+            # falsely: with 15% false failures, 4,951 false conflicts, not 7,575.
             outcome = run_again(subset)
             if outcome.verdict is Verdict.PASS:
                 memo[frozenset(subset)] = outcome

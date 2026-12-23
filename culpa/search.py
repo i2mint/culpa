@@ -441,10 +441,21 @@ def find_maximal_good_sets(
     started = time.time()
     emit = on_event or (lambda name, payload: None)
     remembers = getattr(evaluate, "remembers", lambda subset: False)
-    one_oracle = confirm is evaluate  # and it stays one
-    evaluate = accepting_bools(evaluate)
+    accepted: List[Tuple[Evaluate, Evaluate]] = []
+
+    def taking_bools(oracle: Evaluate) -> Evaluate:
+        """:func:`accepting_bools`; ``evaluate`` and ``confirm`` stay themselves."""
+        for given, wrapped in accepted:
+            if given is oracle:
+                return wrapped
+        return accepting_bools(oracle)
+
+    for given in (evaluate, confirm):
+        if given is not None:
+            accepted.append((given, taking_bools(given)))
+    evaluate = taking_bools(evaluate)
     if confirm is not None:
-        confirm = evaluate if one_oracle else accepting_bools(confirm)
+        confirm = taking_bools(confirm)
     if evaluate_many is not None:
         evaluate_many = accepting_bools_many(evaluate_many)
     if at_once is None:
@@ -694,7 +705,7 @@ def find_maximal_good_sets(
         cheaper = narrow(result, candidate) if narrow and len(candidate) > 2 else None
         return (
             implicated(result, candidate, suspects),
-            None if cheaper is None else accepting_bools(cheaper),
+            None if cheaper is None else taking_bools(cheaper),
         )
 
     def explain_failure(
