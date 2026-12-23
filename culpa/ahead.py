@@ -62,6 +62,8 @@ def ask_ahead(
         at_once: The most sets in one batch.
         known: ``set -> its outcome`` when that costs no run (a log has it), else ``None``.
     """
+    if at_once < 1:
+        raise ValueError(f"at_once is at least 1, not {at_once!r}.")
     answers: Dict[ItemSet, OutcomeLike] = {}
 
     def answered(subset: ItemSet) -> Optional[OutcomeLike]:
@@ -75,7 +77,12 @@ def ask_ahead(
         batch = _next_questions(ask, answered, at_once=at_once)
         if not batch:
             return ask(lambda subset: answered(frozenset(subset)))
-        for index, (subset, outcome) in enumerate(zip(batch, run_many(batch))):
+        outcomes = list(run_many(batch))
+        if not outcomes:
+            raise ValueError(
+                "run_many answered nothing: it owes the first set at least."
+            )
+        for index, (subset, outcome) in enumerate(zip(batch, outcomes)):
             if index == 0 or outcome.verdict in (Verdict.PASS, Verdict.FAIL):
                 answers[subset] = outcome
 

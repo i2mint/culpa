@@ -1,12 +1,14 @@
 """A failure shrunk in batches: the same answer as one run at a time, for fewer waits."""
 
 import random
+from types import SimpleNamespace
 
 import pytest
 
 from culpa import find_maximal_good_sets, in_threads, localize
 from culpa.ahead import ask_ahead
 from culpa.base import Outcome, Verdict, as_oracle
+from culpa.rounds import one_by_one
 from culpa.search import halve_first, ordered, quickxplain, shrink_linear
 
 
@@ -26,6 +28,7 @@ class Machines:
         return Outcome(subset, Verdict.FAIL if bad else Verdict.PASS)
 
     def many(self, subsets):
+        assert len(set(subsets)) == len(subsets)
         self.batches.append(len(subsets))
         return [self.evaluate(subset) for subset in subsets]
 
@@ -98,6 +101,61 @@ def test_a_batch_never_takes_more_than_the_budget_leaves(budget, finish_shrink):
         assert state.conflicts == [frozenset(["c03", "c17"])]
 
 
+def test_guesses_leave_the_runs_that_a_pair_needs():
+    pair = ["c03", "c17"]
+    enough = find_maximal_good_sets(ITEMS, Machines(pair).evaluate, max_sets=1)
+    waits = set()
+    for budget in range(enough.evaluations, 60):
+        machines = Machines(pair)
+        state = find_maximal_good_sets(
+            ITEMS,
+            machines.evaluate,
+            evaluate_many=machines.many,
+            max_evaluations=budget,
+            max_sets=1,
+            finish_shrink=False,
+        )
+        assert state.maximal_good_sets == enough.maximal_good_sets
+        waits.add(state.rounds)
+    assert min(waits) < enough.rounds == max(waits)
+
+
+def test_a_batch_of_dear_answers_keeps_to_the_budget():
+    """Each answer takes three runs, as when a failure is run again until it is sure."""
+    machines = Machines(["c03", "c17"])
+
+    def dear(subset):
+        return SimpleNamespace(verdict=machines.evaluate(subset).verdict, runs=3)
+
+    for budget in (10, 30, 60, 90):
+        state = find_maximal_good_sets(
+            ITEMS,
+            dear,
+            evaluate_many=lambda subsets: [dear(s) for s in subsets],
+            max_evaluations=budget,
+            finish_shrink=False,
+        )
+        assert state.evaluations < budget + 3  # as one at a time: the last may pass it
+
+
+def test_an_error_the_log_remembers_is_no_answer():
+    plain = Machines("ah")
+    alone = find_maximal_good_sets("abcdefgh", plain.evaluate)
+    for subset in alone.conflicts + plain.ran[1:]:
+        machines = Machines("ah", broken=[subset])
+        states = []
+        for options in ({}, dict(evaluate_many=machines.many)):
+
+            def evaluate(s):
+                return machines.evaluate(s)
+
+            evaluate.remembers = lambda s: s == subset
+            states.append(find_maximal_good_sets("abcdefgh", evaluate, **options))
+        one, several = states
+        assert several.conflicts == one.conflicts
+        assert several.exhausted == one.exhausted is False
+
+
 def test_a_guess_that_cannot_be_run_ends_nothing_and_a_needed_one_does():
     plain = Machines("ah")
     find_maximal_good_sets("abcdefgh", plain.evaluate)
@@ -110,12 +168,14 @@ def test_a_guess_that_cannot_be_run_ends_nothing_and_a_needed_one_does():
         "abcdefgh", broken.evaluate, evaluate_many=broken.many
     )
     assert state.conflicts == [frozenset("ah")] and state.exhausted
-    needed = Machines("ah", broken=[plain.ran[1]])
-    state = find_maximal_good_sets(
-        "abcdefgh", needed.evaluate, evaluate_many=needed.many
-    )
-    assert not state.exhausted and not state.conflicts
-    assert "no machine" in state.stopped_because
+    for needed in plain.ran[1:]:  # whether first in its batch or guessed at before
+        broken, alone = Machines("ah", broken=[needed]), Machines("ah", broken=[needed])
+        state = find_maximal_good_sets(
+            "abcdefgh", broken.evaluate, evaluate_many=broken.many
+        )
+        one = find_maximal_good_sets("abcdefgh", alone.evaluate)
+        assert not state.exhausted and state.conflicts == one.conflicts
+        assert "no machine" in state.stopped_because
 
 
 def test_what_the_log_remembers_costs_nothing():
@@ -179,6 +239,34 @@ def test_localize_batches_the_search_for_interactions(strategy):
     assert found.conflicts == alone.conflicts == [frozenset(["c03", "c17"])]
     assert found.kept == alone.kept and found.exhausted
     assert found.runs == len(several.ran) and found.rounds < alone.rounds
+
+
+def test_localize_runs_as_many_at_once_as_the_batch_oracle_says():
+    machines = Machines(["c03", "c17"])
+    options = dict(strategy="conflicts", evaluate_many=machines.many)
+    Machines.many.at_once = 2
+    try:
+        localize(ITEMS, machines.evaluate, **options)
+    finally:
+        del Machines.many.at_once
+    assert max(machines.batches) == 2
+
+
+def test_an_oracle_that_runs_one_by_one_is_guessed_nothing():
+    plain, machines = Machines("ah"), Machines("ah")
+    alone = find_maximal_good_sets("abcdefgh", plain.evaluate)
+    state = find_maximal_good_sets(
+        "abcdefgh", machines.evaluate, evaluate_many=one_by_one(machines.evaluate)
+    )
+    assert state.evaluations == alone.evaluations and machines.ran == plain.ran
+
+
+def test_ask_ahead_refuses_what_would_never_end():
+    ask = lambda evaluate: evaluate("a")  # noqa: E731
+    with pytest.raises(ValueError, match="answered nothing"):
+        ask_ahead(ask, lambda sets: [])
+    with pytest.raises(ValueError, match="at_once"):
+        ask_ahead(ask, lambda sets: sets, at_once=0)
 
 
 def test_a_function_that_asks_nothing_runs_nothing():

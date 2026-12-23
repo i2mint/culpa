@@ -23,6 +23,7 @@ docstrings below still cite as the record of why each choice was made.
 
 from __future__ import annotations
 
+import math
 import time
 from dataclasses import dataclass, field
 from typing import (
@@ -270,9 +271,6 @@ class SearchState:
     conflicts: List[ItemSet] = field(default_factory=list)
     maximal_good_sets: List[ItemSet] = field(default_factory=list)
     evaluations: int = 0
-    #: How many times the search waited for runs: the ``evaluations``, or fewer when
-    #: ``evaluate_many`` ran several of them together.
-    rounds: int = 0
     #: Of ``evaluations``, how many ran a narrowed check (only the failing
     #: tests, #72) rather than the full validation.
     narrowed_evaluations: int = 0
@@ -296,6 +294,9 @@ class SearchState:
     #: evidence of a flake, which a conflict recorded on a single failure would
     #: have hidden. Each is also in the log as a pass after a fail.
     suspected_flakes: List[ItemSet] = field(default_factory=list)
+    #: How many times the search waited for runs: the ``evaluations``, or fewer when
+    #: ``evaluate_many`` ran several of them together.
+    rounds: int = 0
 
     def add_conflict(self, conflict: ItemSet) -> None:
         """Add ``conflict``, keeping the list free of non-minimal members."""
@@ -338,10 +339,15 @@ def find_maximal_good_sets(
             together (:mod:`culpa.ahead`): the same conflict, for fewer waits
             (``SearchState.rounds``) and more runs. Everything else goes through
             ``evaluate``: the next set to try, a ``narrow`` check, ``confirm``. Every run
-            counts against the budgets, and a batch never takes more than what is left.
-            A set only guessed at that cannot be run ends nothing. Not used with a
-            ``shrink`` that is not known to choose by the answers alone (picire's):
-            one of yours that does says ``shrink.asks_in_turn = True``.
+            counts against the budgets. Under ``max_evaluations``, sets are guessed at
+            only with the runs left beyond what a pair may still take (``4 log2(n)``). The
+            answer can still be less than one set at a time finds: it was in 18 of 750
+            random searches with 5 to 90 runs.
+            An ``ERROR`` for a set only guessed at ends nothing (an exception does). Not
+            used with a ``shrink`` that is not known to choose by the answers alone
+            (picire's): one of yours that does says ``shrink.asks_in_turn = True``.
+            Choosing a batch replays the shrink from its start, which is nothing beside a
+            run, but for :func:`shrink_linear` on many hundreds of changes: minutes in all.
         at_once: The most sets in one batch. Default: what ``evaluate_many.at_once`` says
             (``in_threads`` says its ``workers``), else :data:`culpa.ahead.AT_ONCE`.
         known_conflicts: Conflicts already known for free — e.g. textual
@@ -440,6 +446,10 @@ def find_maximal_good_sets(
         and not getattr(evaluate_many, "one_by_one", False)
     )
 
+    #: The runs a shrink to a pair may take, which guesses leave alone.
+    kept_for_a_pair = 4 * math.ceil(math.log2(max(2, len(all_changes))))
+    dearest = 1  # the most runs that one answer took
+
     def run_budget_spent() -> Optional[str]:
         if max_evaluations is not None and state.evaluations >= max_evaluations:
             return f"max_evaluations ({max_evaluations}) reached"
@@ -473,6 +483,8 @@ def find_maximal_good_sets(
         return counted(subset, result)
 
     def counted(subset: ItemSet, result: OutcomeLike) -> OutcomeLike:
+        nonlocal dearest
+        dearest = max(dearest, runs_of(result))
         state.evaluations += runs_of(result)  # only real runs cost anything
         emit(
             "evaluated",
@@ -505,7 +517,8 @@ def find_maximal_good_sets(
         if spent is not None:  # finish the shrink, and guess at nothing more
             subsets = subsets[:1]
         elif max_evaluations is not None:
-            subsets = subsets[: max_evaluations - state.evaluations]
+            left = max_evaluations - state.evaluations - kept_for_a_pair
+            subsets = subsets[: max(1, left // dearest)]
         outcomes = ask_many(evaluate_many, subsets)
         runs = [runs_of(outcome) for outcome in outcomes]
         state.rounds += max(runs)
@@ -519,7 +532,11 @@ def find_maximal_good_sets(
         return outcomes
 
     def from_log(subset: ItemSet) -> Optional[OutcomeLike]:
-        return evaluate(subset) if remembers(subset) else None
+        if not remembers(subset):
+            return None
+        outcome = evaluate(subset)
+        # A remembered ERROR is no answer: it ends the search if the set is needed.
+        return outcome if why_unanswered(outcome) is None else None
 
     def fully_checked(ask: Callable[[Evaluate], T]) -> T:
         """``ask(the full check)``, in batches when there is an ``evaluate_many``."""

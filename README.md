@@ -88,7 +88,7 @@ found.runs, found.rounds
 
 Give `p=` when you know it: 121 runs instead of 180 at 0.1. With flaky tests, give `confirm=` too: with 3% false failures it cut the searches that blamed a healthy item from 238 to 10 of 1,500 (40 items, 6% broken, `p` given). `culpa.schedules(n, p, machines=16)` lists the choices with their runs and waits.
 
-**Items that only break together** are found with idle machines too. After each run the search knows which set it needs next if the answer is a pass, and which if it is a failure, so it runs both, and the ones after them. It finds the same conflict, for more runs and fewer waits. `localize` does it whenever it has an `evaluate_many` (also with `strategy="conflicts"`), and so does the search underneath:
+**Items that only break together** are found with idle machines too. After each run the search knows which set it needs next if the answer is a pass, and which if it is a failure, so it runs both, and the ones after them. It finds the same conflict, for more runs and fewer waits; under `max_runs`, it guesses only with the runs a pair would not need, and may still find less than one run at a time. `localize` does it whenever it has an `evaluate_many` (also with `strategy="conflicts"`), and so does the search underneath:
 
 ```python
 from culpa import find_maximal_good_sets

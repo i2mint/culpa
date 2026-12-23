@@ -373,7 +373,8 @@ def localize(
             sets, ``[set, ...] -> [outcome, ...]``, such as
             ``culpa.in_threads(evaluate, workers=8)``. Default: ``evaluate``, one set
             after the other. The two rounds use it, and the search for interactions
-            (see :func:`culpa.search.find_maximal_good_sets`). A run nothing can be
+            (see :func:`culpa.search.find_maximal_good_sets`, also for what a budget
+            does to it). A run nothing can be
             batched with (everything together, the kept set) goes through ``evaluate``,
             and ``confirm`` reruns the culprits one after the other.
         p: Prior probability that an item is broken (``'split'`` sizes its pools from
