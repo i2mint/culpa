@@ -229,5 +229,23 @@ def ask_many(
     return outcomes
 
 
+def accepting_bools_many(evaluate_many: EvaluateMany) -> EvaluateMany:
+    """:func:`accepting_bools`, for a batch."""
+
+    def evaluate_any(subsets: Sequence[ItemSet]) -> List[OutcomeLike]:
+        answers = ask_many(evaluate_many, subsets)
+        return [accepting_bools(lambda _: a)(s) for s, a in zip(subsets, answers)]
+
+    return like_batch(evaluate_many, evaluate_any)
+
+
+def like_batch(many: EvaluateMany, wrapper: EvaluateMany) -> EvaluateMany:
+    """``wrapper``, saying of itself what ``many`` says: how many sets it runs at once."""
+    for says in ("one_by_one", "at_once"):
+        if hasattr(many, says):
+            setattr(wrapper, says, getattr(many, says))
+    return wrapper
+
+
 class CulpaError(Exception):
     """Base class for errors this package raises deliberately."""

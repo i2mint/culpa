@@ -45,6 +45,8 @@ from culpa.base import (
     OutcomeLike,
     Verdict,
     accepting_bools,
+    accepting_bools_many,
+    like_batch,
     runs_of,
     set_key,
     why_unanswered,
@@ -232,24 +234,6 @@ class _Cached:
 
     def __getattr__(self, name):
         return getattr(self._outcome, name)
-
-
-def _accepting_bools_many(evaluate_many: EvaluateMany) -> EvaluateMany:
-    """:func:`accepting_bools`, for a batch."""
-
-    def evaluate_any(subsets: Sequence[ItemSet]) -> List[OutcomeLike]:
-        answers = ask_many(evaluate_many, subsets)
-        return [accepting_bools(lambda _: a)(s) for s, a in zip(subsets, answers)]
-
-    return _like(evaluate_many, evaluate_any)
-
-
-def _like(many: EvaluateMany, wrapper: EvaluateMany) -> EvaluateMany:
-    """``wrapper``, saying of itself what ``many`` says: how many sets it runs at once."""
-    for says in ("one_by_one", "at_once"):
-        if hasattr(many, says):
-            setattr(wrapper, says, getattr(many, says))
-    return wrapper
 
 
 def cached(evaluate: Evaluate) -> Evaluate:
@@ -461,12 +445,12 @@ def localize(
     def prepared(many: EvaluateMany) -> EvaluateMany:
         """A batch oracle on the one memory and the one evidence of this search."""
         run = evidence.recording_many(_cached_many(many, memo) if use_cache else many)
-        return _like(many, run)
+        return like_batch(many, run)
 
     oracle = _single(prepared(one_by_one(evaluate)))
     oracle.remembers = memo.__contains__  # empty without `use_cache`, but see `confirm`
     if evaluate_many is not None:
-        evaluate_many = prepared(_accepting_bools_many(evaluate_many))
+        evaluate_many = prepared(accepting_bools_many(evaluate_many))
     if confirm is not None:
         run_again = evidence.recording(confirm, confirming=True)
 

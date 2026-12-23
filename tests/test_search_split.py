@@ -5,10 +5,11 @@ import time
 from dataclasses import dataclass
 from functools import partial
 from itertools import combinations
+from pathlib import Path
 
 import pytest
 
-from culpa import Outcome, Verdict, World, localize, split_culprits
+from culpa import Outcome, Verdict, World, in_threads, localize, split_culprits
 from culpa.base import as_oracle
 from culpa.localize import cached
 from culpa.prereq import ancestors, close_down, descendants
@@ -830,3 +831,41 @@ def test_a_narrowed_check_that_fails_to_run_once_is_tried_again():
 
 def _verdict(passed):
     return Verdict.PASS if passed else Verdict.FAIL
+
+
+def test_the_search_takes_true_and_false_for_answers():
+    """As ``localize`` does, for every oracle it is given: the README's example."""
+    w = World(items=list("abcdef"), interactions=[frozenset("ac"), frozenset("bef")])
+    asked = {}
+
+    def says(name):
+        def answer(s):
+            asked[name] = asked.get(name, 0) + 1
+            return not w.truly_fails(s)
+
+        return answer
+
+    given = {
+        "evaluate_many": lambda sets: [says("many")(s) for s in sets],
+        "at_once": 3,
+        "confirm": says("confirm"),
+        "split": split_culprits,
+        "split_after": 0,
+    }
+    state = find_maximal_good_sets(w.items, says("one"), **given)
+    assert state.exhausted and set(asked) == {"one", "many", "confirm"}
+    assert set(state.maximal_good_sets) == _maximal_closed_good_sets(w, {})
+    narrowed = find_maximal_good_sets(
+        w.items, says("one"), narrow=lambda result, candidate: says("narrow")
+    )
+    assert asked["narrow"] and narrowed.maximal_good_sets == state.maximal_good_sets
+
+    readme = (Path(__file__).parent.parent / "README.md").read_text(encoding="utf-8")
+    (example,) = (
+        block.split("```")[0]
+        for block in readme.split("```python\n")[1:]
+        if "import find_maximal_good_sets" in block
+    )
+    names = {"items": w.items, "evaluate": says("one"), "in_threads": in_threads}
+    exec(example, names)
+    assert set(names["state"].maximal_good_sets) == set(state.maximal_good_sets)

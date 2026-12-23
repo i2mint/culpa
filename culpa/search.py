@@ -47,6 +47,8 @@ from culpa.base import (
     Outcome,
     OutcomeLike,
     Verdict,
+    accepting_bools,
+    accepting_bools_many,
     ask_many,
     sort_sets,
     runs_of,
@@ -333,7 +335,8 @@ def find_maximal_good_sets(
 
     Args:
         changes: The change ids in play.
-        evaluate: The (cached, log-backed) oracle.
+        evaluate: The (cached, log-backed) oracle: a set in, an outcome or a plain
+            ``True``/``False`` out.
         evaluate_many: The same oracle for a batch of sets, ``[set, ...] -> [outcome,
             ...]``, for machines that are idle (``culpa.in_threads(evaluate,
             workers=8)``). A failure is then shrunk with the sets it may need next run
@@ -438,6 +441,12 @@ def find_maximal_good_sets(
     started = time.time()
     emit = on_event or (lambda name, payload: None)
     remembers = getattr(evaluate, "remembers", lambda subset: False)
+    one_oracle = confirm is evaluate  # and it stays one
+    evaluate = accepting_bools(evaluate)
+    if confirm is not None:
+        confirm = evaluate if one_oracle else accepting_bools(confirm)
+    if evaluate_many is not None:
+        evaluate_many = accepting_bools_many(evaluate_many)
     if at_once is None:
         at_once = getattr(evaluate_many, "at_once", AT_ONCE)
     if at_once < 1:
@@ -682,9 +691,10 @@ def find_maximal_good_sets(
 
     def clues(result: OutcomeLike, candidate: ItemSet) -> tuple:
         """What the failure itself says: the items it implicates, a cheaper check."""
+        cheaper = narrow(result, candidate) if narrow and len(candidate) > 2 else None
         return (
             implicated(result, candidate, suspects),
-            narrow(result, candidate) if narrow and len(candidate) > 2 else None,
+            None if cheaper is None else accepting_bools(cheaper),
         )
 
     def explain_failure(
@@ -836,8 +846,6 @@ def find_maximal_good_sets(
                     record_good(candidate)
                 else:
                     record_conflict(conflict)
-            if len(state.maximal_good_sets) > n_good:  # and once proven, it stays so
-                state.cheapest_proven = exact or (n_good > 0 and state.cheapest_proven)
         except _OutOfBudget as stop:
             state.stopped_because = str(stop)
             break
@@ -846,6 +854,9 @@ def find_maximal_good_sets(
             state.stopped_because = f"aborted: {stop.why}"
             emit("aborted", {"subset": set_key(stop.subset), "error": stop.why})
             break
+        finally:  # a good set is kept, too, when the search ended while it was grown
+            if len(state.maximal_good_sets) > n_good:  # and once proven, it stays so
+                state.cheapest_proven = exact or (n_good > 0 and state.cheapest_proven)
 
     state.elapsed = time.time() - started
     state.maximal_good_sets = _keep_maximal(state.maximal_good_sets)
