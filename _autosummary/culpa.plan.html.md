@@ -72,7 +72,7 @@ assumptions (independent items, one culprit per failing pool) are in doubt.
 |------------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------|
 | [`Plan`](#culpa.plan.Plan)(n, p, residual_p, options)                     | The options compared, cheapest first, and why.                        |
 | [`Schedule`](#culpa.plan.Schedule)(name, strategy, runs, rounds, waits)       | One way to localise everything: what it costs, and how long it takes. |
-| [`Tier`](#culpa.plan.Tier)(name, cost, catch)                             | A per-item check run before the expensive oracle.                     |
+| [`Tier`](#culpa.plan.Tier)(name, cost, catch[, false_failures])           | A per-item check run before the expensive oracle.                     |
 
 ### culpa.plan.DORFMAN_BREAK_EVEN *= 0.30663872564936523*
 
@@ -137,7 +137,7 @@ a round of more runs than machines takes several.
 * **Type:**
   Wall-clock time, in runs
 
-### *class* culpa.plan.Tier(name, cost, catch)
+### *class* culpa.plan.Tier(name, cost, catch, false_failures=0.0)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -145,6 +145,11 @@ A per-item check run before the expensive oracle.
 
 `cost`: one item’s check, in the same unit as the oracle’s run cost.
 `catch`: the fraction of broken items it detects (its sensitivity).
+`false_failures`: the fraction of good items it fails all the same (a check
+stricter than the oracle). 0, the default, is a sound check: what it fails is
+broken, and costs no run. Otherwise [`funnel()`](#culpa.plan.funnel) prices one more search, with
+the oracle, of what this tier failed (and every sound tier passed), so that the
+good items among it are kept.
 
 ### culpa.plan.best_increment(p, `*`, n=None, scheme='dorfman')
 
@@ -214,11 +219,34 @@ Three options, after the tiers have lowered `p` to its residual:
   time, and it is what to do when a run cannot be made of an arbitrary subset;
 - **one at a time**: `n` runs.
 
+A tier with `false_failures` adds runs to the big bang and to the increments:
+what such a tier failed and every sound tier passed is searched again with the
+oracle, apart from the rest, so that the good items among it are kept. The big
+bang searches it adaptively (`localize(failed, evaluate, p=their_share)`),
+the increments by Dorfman pooling, each one at a time when that is cheaper.
+Any rate above 0 costs at least one run more for each broken item the tier
+catches, since those are run again too, and more as the good items it fails
+pile up. Such a tier is still worth having
+while its `n` checks, plus `run_cost` for each run of the second search,
+cost less than `run_cost` for each run it saves; compare the plans with and
+without it:
+
+```pycon
+>>> lint = Tier('lint', cost=0.5, catch=0.9, false_failures=0.05)
+>>> with_lint = funnel(200, 0.05, run_cost=60, tiers=[lint])
+>>> round(with_lint.best.oracle_runs), round(with_lint.best.cost)
+(29, 1848)
+>>> without = funnel(200, 0.05, run_cost=60)
+>>> round(without.best.oracle_runs), round(without.best.cost)
+(64, 3857)
+```
+
 * **Parameters:**
   * **n** ([`int`](https://docs.python.org/3/builtins/functions.html#int)) – Items to validate (modules, changes).
   * **p** ([`float`](https://docs.python.org/3/builtins/functions.html#float)) – Probability that an item is broken before any check.
   * **run_cost** ([`float`](https://docs.python.org/3/builtins/functions.html#float)) – Cost of one run of the expensive oracle (minutes, euros: any unit).
   * **tiers** ([`Sequence`](https://docs.python.org/3/library/typing.html#typing.Sequence)[[`Tier`](#culpa.plan.Tier)]) – Cheap per-item checks run first, each lowering the residual `p`.
+    What a tier fails costs no run unless it has `false_failures`.
   * **interactions** ([`float`](https://docs.python.org/3/builtins/functions.html#float)) – Expected number of pairs that fail only together.
 * **Return type:**
   [`Plan`](#culpa.plan.Plan)

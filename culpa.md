@@ -1,4 +1,4 @@
-> built 2026-12-24 18:40 UTC from 1c2efa0 (main) · culpa 0.0.20. Details: build_info.json
+> built 2026-12-24 18:45 UTC from 085e2cd (main) · culpa 0.0.21. Details: build_info.json
 
 # index.html.md
 
@@ -68,7 +68,7 @@ A tier that is not sound is of two kinds. One that passes a set a later tier fai
 
 ```python
 found = localize(modules, tiered(lint, end_to_end), confirm=end_to_end)
-found.tiers_disagree    # the smallest sets seen that lint failed and end_to_end passed
+found.tiers_disagree  # the smallest sets seen that lint failed and end_to_end passed
 found.suspected_flakes  # the sets end_to_end itself failed once, then passed
 ```
 
@@ -179,6 +179,15 @@ plan = funnel(
 print(plan.table())
 plan.best.name  # 'big bang, then localise'
 ```
+
+A per-item check may also fail good items (a linter stricter than the tests): give that rate as `Tier(..., false_failures=0.05)`. What such a check fails cannot simply be dropped, so `funnel` then prices one more search with the oracle of what it failed (and every sound check passed), apart from the rest (`localize(failed, evaluate, p=their_share)`), which keeps the good items. Any rate above 0 costs at least one run more for each broken item the check catches, since those are run again too, and more as the good items it fails pile up. The check is still worth having while its own cost, plus `run_cost` for each run of the second search, stays below `run_cost` for each run it saves. Mean runs to localise 200 items, 5% broken, after a check that catches 90% of them (100 simulated worlds each; `python tests/test_tier_false_failures.py`):
+
+| good items the check fails   |   none (sound) |   1% |   5% |   20% |   no check at all |
+|------------------------------|----------------|------|------|-------|-------------------|
+| runs, measured               |             14 |   25 |   33 |    52 |                68 |
+| runs, `funnel`’s estimate    |             11 |   22 |   29 |    50 |                64 |
+
+Searching what the check failed in the same search as the rest, with `risk=`, costs more: 63 runs against 52 at 20%.
 
 With an adaptive search the pool size barely matters below the ceiling, so the big bang costs about the fewest runs. Increments win when a failing increment can only be localised by testing each member alone, when runs happen in parallel and wall-clock time matters more than run count, or when the blast radius of a failure in production is the real cost. `culpa.sim.World` and `culpa.sim.measure` price any strategy on simulated worlds before you spend real runs.
 
@@ -1996,7 +2005,7 @@ assumptions (independent items, one culprit per failing pool) are in doubt.
 |------------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------|
 | [`Plan`](_autosummary/culpa.plan.html.md#culpa.plan.Plan)(n, p, residual_p, options)                     | The options compared, cheapest first, and why.                        |
 | [`Schedule`](_autosummary/culpa.plan.html.md#culpa.plan.Schedule)(name, strategy, runs, rounds, waits)       | One way to localise everything: what it costs, and how long it takes. |
-| [`Tier`](_autosummary/culpa.plan.html.md#culpa.plan.Tier)(name, cost, catch)                             | A per-item check run before the expensive oracle.                     |
+| [`Tier`](_autosummary/culpa.plan.html.md#culpa.plan.Tier)(name, cost, catch[, false_failures])           | A per-item check run before the expensive oracle.                     |
 
 ### culpa.plan.DORFMAN_BREAK_EVEN *= 0.30663872564936523*
 
@@ -2061,7 +2070,7 @@ a round of more runs than machines takes several.
 * **Type:**
   Wall-clock time, in runs
 
-### *class* culpa.plan.Tier(name, cost, catch)
+### *class* culpa.plan.Tier(name, cost, catch, false_failures=0.0)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -2069,6 +2078,11 @@ A per-item check run before the expensive oracle.
 
 `cost`: one item’s check, in the same unit as the oracle’s run cost.
 `catch`: the fraction of broken items it detects (its sensitivity).
+`false_failures`: the fraction of good items it fails all the same (a check
+stricter than the oracle). 0, the default, is a sound check: what it fails is
+broken, and costs no run. Otherwise [`funnel()`](_autosummary/culpa.plan.html.md#culpa.plan.funnel) prices one more search, with
+the oracle, of what this tier failed (and every sound tier passed), so that the
+good items among it are kept.
 
 ### culpa.plan.best_increment(p, `*`, n=None, scheme='dorfman')
 
@@ -2138,11 +2152,34 @@ Three options, after the tiers have lowered `p` to its residual:
   time, and it is what to do when a run cannot be made of an arbitrary subset;
 - **one at a time**: `n` runs.
 
+A tier with `false_failures` adds runs to the big bang and to the increments:
+what such a tier failed and every sound tier passed is searched again with the
+oracle, apart from the rest, so that the good items among it are kept. The big
+bang searches it adaptively (`localize(failed, evaluate, p=their_share)`),
+the increments by Dorfman pooling, each one at a time when that is cheaper.
+Any rate above 0 costs at least one run more for each broken item the tier
+catches, since those are run again too, and more as the good items it fails
+pile up. Such a tier is still worth having
+while its `n` checks, plus `run_cost` for each run of the second search,
+cost less than `run_cost` for each run it saves; compare the plans with and
+without it:
+
+```pycon
+>>> lint = Tier('lint', cost=0.5, catch=0.9, false_failures=0.05)
+>>> with_lint = funnel(200, 0.05, run_cost=60, tiers=[lint])
+>>> round(with_lint.best.oracle_runs), round(with_lint.best.cost)
+(29, 1848)
+>>> without = funnel(200, 0.05, run_cost=60)
+>>> round(without.best.oracle_runs), round(without.best.cost)
+(64, 3857)
+```
+
 * **Parameters:**
   * **n** ([`int`](https://docs.python.org/3/builtins/functions.html#int)) – Items to validate (modules, changes).
   * **p** ([`float`](https://docs.python.org/3/builtins/functions.html#float)) – Probability that an item is broken before any check.
   * **run_cost** ([`float`](https://docs.python.org/3/builtins/functions.html#float)) – Cost of one run of the expensive oracle (minutes, euros: any unit).
   * **tiers** ([`Sequence`](https://docs.python.org/3/library/typing.html#typing.Sequence)[[`Tier`](_autosummary/culpa.plan.html.md#culpa.plan.Tier)]) – Cheap per-item checks run first, each lowering the residual `p`.
+    What a tier fails costs no run unless it has `false_failures`.
   * **interactions** ([`float`](https://docs.python.org/3/builtins/functions.html#float)) – Expected number of pairs that fail only together.
 * **Return type:**
   [`Plan`](_autosummary/culpa.plan.html.md#culpa.plan.Plan)
@@ -3617,7 +3654,7 @@ An item that needs a culprit is not run:
 
 # About this build
 
-This documentation was built on **2026-12-24 18:40 UTC** from commit 1c2efa0 on branch main, for **culpa 0.0.20** (from pyproject.toml).
+This documentation was built on **2026-12-24 18:45 UTC** from commit 085e2cd on branch main, for **culpa 0.0.21** (from pyproject.toml).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -3626,7 +3663,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 1c2efa07f852d2fc98e15c0b869568f7c25f04de |
+| Commit              | 085e2cd116bc558757bafae1375078505cab0f6c |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -3637,9 +3674,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | i2mint/culpa                                                                  |
-| Run          | 51645427414                                                                   |
+| Run          | 51646257917                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | 1c2efa07f852d2fc98e15c0b869568f7c25f04de (in the history of the built commit) |
+| Event commit | 085e2cd116bc558757bafae1375078505cab0f6c (in the history of the built commit) |
 
 ## Tools
 
@@ -3664,13 +3701,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.0.20, the same as the documented version.
+Latest release: 0.0.21, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/culpa && cd culpa
-git checkout 1c2efa07f852d2fc98e15c0b869568f7c25f04de
+git checkout 085e2cd116bc558757bafae1375078505cab0f6c
 pip install "epythet==0.2.32"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
