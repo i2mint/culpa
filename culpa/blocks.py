@@ -77,7 +77,7 @@ class _Turn:
 
     def _asker(self, name: str) -> Evaluate:
         def ask(subset: ItemSet) -> OutcomeLike:
-            if threading.current_thread() is not self.thread or self.question:
+            if threading.current_thread() is not self.thread:
                 raise RuntimeError(
                     "a search in lockstep asks one question at a time, from its own "
                     "thread"
@@ -147,10 +147,13 @@ def in_lockstep(
         turn.thread.start()
         turn.step()
     try:
-        while True:
+        def raise_any_error() -> None:
             failed = next((turn.error for turn in turns if turn.error), None)
             if failed is not None:
                 raise failed
+
+        while True:
+            raise_any_error()
             # Each search answered once a step, even one that asks again at once.
             asked = [(turn, turn.question) for turn in turns if not turn.done]
             if not asked:
@@ -171,6 +174,7 @@ def in_lockstep(
                     )
                 for turn, answer in zip(group, answers):
                     turn.step(answer)
+                raise_any_error()  # before another oracle's batch is run
     except BaseException:
         for turn in turns:
             while not turn.done:
@@ -215,15 +219,21 @@ def blocks_of(
     return list(blocks.values())
 
 
-def shared_pool_size(rule: PoolSize, sizes: Sequence[int]) -> List[PoolSize]:
+def shared_pool_size(
+    rule: PoolSize, sizes: Sequence[int], *, whole_first: bool = True
+) -> List[PoolSize]:
     """One pool-size rule for each block of ``sizes`` items, sharing what they learn.
 
-    When there are several blocks, each one's first pool is the whole block: one run
-    clears a block with nothing broken in it, and a failure says the block holds
-    something. After that ``rule`` is asked about the block's own items and pools, with
-    the culprits and the items settled in every block, so that a rate is estimated from
-    all of them (:func:`~culpa.pooling.estimated`, which ``gallop`` turns to after a
-    failure). One block is left to ``rule`` alone.
+    When there are several blocks and ``whole_first``, each one's first pool is the
+    whole block: one run clears a block with nothing broken in it, and a failure says
+    the block holds something. After that ``rule`` is asked about the block's own items
+    and pools, with the culprits and the items settled in every block, so that a rate is
+    estimated from all of them (:func:`~culpa.pooling.estimated`, which ``gallop`` turns
+    to after a failure): its ``total`` is the block's remaining items and every block's
+    settled ones, and grows as they settle. One block is left to ``rule`` alone.
+
+    Each rule's ``finished(culprits)`` says that its block is settled, which a block
+    that passed whole would not otherwise say.
 
     >>> from culpa.pooling import estimated
     >>> first, second = shared_pool_size(estimated, [12, 12])
@@ -239,7 +249,7 @@ def shared_pool_size(rule: PoolSize, sizes: Sequence[int]) -> List[PoolSize]:
     states: Dict[int, PoolState] = {
         k: PoolState(total=size, remaining=size) for k, size in enumerate(sizes)
     }
-    whole_first = len(sizes) > 1
+    whole_first = whole_first and len(sizes) > 1
 
     def for_block(k: int) -> PoolSize:
         def pool_size(state: PoolState) -> int:
@@ -256,6 +266,10 @@ def shared_pool_size(rule: PoolSize, sizes: Sequence[int]) -> List[PoolSize]:
                 )
             )
 
+        def finished(culprits: int) -> None:
+            states[k] = PoolState(total=sizes[k], remaining=0, culprits=culprits)
+
+        pool_size.finished = finished
         return pool_size
 
     return [for_block(k) for k in range(len(sizes))]
@@ -293,7 +307,8 @@ def split_in_blocks(
         p, pool_size, risk, suspects: As for :func:`culpa.split.split_culprits`, which
             splits each block. The pool-size rule sees each block's own items and
             pools, and the culprits and settled items of all of them
-            (:func:`shared_pool_size`); with several blocks, each is first run whole.
+            (:func:`shared_pool_size`). With several blocks and no ``p``, each is
+            first run whole.
         depends_on: ``item -> the item it needs``. A stack of changes stays in one
             block, and an item that needs a culprit goes to ``Split.blocked``.
         confirm_many: A batch oracle that really runs a set again (for flaky ones): each
@@ -367,7 +382,11 @@ def split_in_blocks(
         return outcomes
 
     parts = blocks_of(items, count, depends_on=depends_on)
-    sized = shared_pool_size(as_pool_size(pool_size, p=p), [len(b) for b in parts])
+    sized = shared_pool_size(
+        as_pool_size(pool_size, p=p),
+        [len(b) for b in parts],
+        whole_first=p is None,  # a known rate says how big the first pools are
+    )
 
     def search(k: int, block: List[Item]) -> Search:
         def split(ask: Mapping[str, Evaluate]) -> Split:
@@ -385,7 +404,7 @@ def split_in_blocks(
                 if not (name == "split_run" and isinstance(last[0], _NotRun)):
                     on_event(name, payload)
 
-            return split_culprits(
+            found = split_culprits(
                 block,
                 remembering(ask["run"]),
                 pool_size=sized[k],
@@ -395,6 +414,8 @@ def split_in_blocks(
                 confirm=remembering(ask.get("confirm")),
                 on_event=None if on_event is None else told,
             )
+            sized[k].finished(len(found.culprits))
+            return found
 
         return split
 

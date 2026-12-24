@@ -271,6 +271,46 @@ def test_a_set_not_run_is_not_reported_as_run():
         events.clear()
 
 
+def test_a_block_that_passed_whole_counts_as_settled():
+    seen = []
+
+    def halves(state):
+        seen.append(state)
+        return max(1, state.remaining // 2)
+
+    items = [f"i{k:02d}" for k in range(64)]
+    world = World(items, culprits=frozenset({items[0]}))  # in the first block
+    split_in_blocks(world.items, _many(world.oracle, at_once=4), pool_size=halves)
+    # after the three clean blocks passed whole, the rule sees their 48 items settled
+    assert seen[-1].total - seen[-1].remaining >= 48
+
+
+def test_a_known_rate_does_not_run_each_block_whole_first():
+    world = World.random(64, 0.3, seed=1)
+    batches = []
+    split_in_blocks(world.items, _many(world.oracle, at_once=4, batches=batches), p=0.3)
+    assert all(len(subset) < 16 for subset in batches[0])
+
+
+def test_no_other_batch_is_run_after_a_search_raised():
+    asked = []
+
+    def raises_after_its_answer(ask):
+        ask["run"](frozenset("a"))
+        raise KeyError("x")
+
+    def confirms(ask):
+        return ask["confirm"](frozenset("b"))
+
+    oracles = {
+        "run": _many(lambda s: True, at_once=2, batches=asked),
+        "confirm": _many(lambda s: True, at_once=2, batches=asked),
+    }
+    with pytest.raises(KeyError):
+        in_lockstep([raises_after_its_answer, confirms], oracles)
+    assert asked == [[frozenset("a")]]
+
+
 def test_the_pool_size_rule_sees_its_own_block():
     seen = []
 

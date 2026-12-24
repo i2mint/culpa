@@ -130,7 +130,7 @@ Runs and waits until the first largest working set, 16 machines (mean of 200 sim
 | 200 | 0.1 | 148, 111 | 215, 17 |
 | 200 | 0.2 | 205, 172 | 259, 20 |
 
-**Between two rounds and one at a time: blocks side by side.** `strategy="blocks"` cuts the items into one block per machine (at least 8 items each) and splits every block as the default search does. Each block's next run goes into one batch, so a wait is the slowest block's next run. Each block is first run whole, and the blocks share what they learn about how much is broken. With the default pool size, the runs are within a few percent of the default search's once a few items in a hundred are broken (more when almost none are), and the waits are a few more than two rounds take, for far fewer runs:
+**Between two rounds and one at a time: blocks side by side.** `strategy="blocks"` cuts the items into one block per machine (at least 8 items each) and splits every block as the default search does. Each block's next run goes into one batch, so a wait is the slowest block's next run. Unless `p` is given, each block is first run whole, and the blocks share what they learn about how much is broken. With the default pool size, from about one item in twenty broken, the runs are within a few percent of the default search's; when almost none are broken, the blocks' first runs add up (18 runs against 14 below). The waits are a few more than two rounds take, for far fewer runs:
 
 ```python
 found = localize(
@@ -142,14 +142,15 @@ The whole search for `n = 200` (mean of 200 simulated worlds, `p` not given; a w
 
 | machines | p | default search | `'two-round'` | `'blocks'` |
 |---|---|---|---|---|
-| 4 | 0.02 | 35, 35 | 44, 13 | 37, 18 |
+| 4 | 0.02 | 35, 35 | 44, 13 | 36, 17 |
 | 4 | 0.1 | 110, 110 | 179, 47 | 116, 39 |
-| 16 | 0.005 | 14, 14 | 21, 3.6 | 18, 6.9 |
-| 16 | 0.05 | 67, 67 | 99, 8.8 | 72, 13 |
-| 16 | 0.1 | 110, 110 | 179, 14 | 114, 16 |
+| 16 | 0.005 | 14, 14 | 21, 3.6 | 18, 6.2 |
+| 16 | 0.02 | 35, 35 | 44, 5.4 | 39, 10 |
+| 16 | 0.05 | 67, 67 | 99, 8.8 | 68, 13 |
+| 16 | 0.1 | 110, 110 | 179, 14 | 111, 17 |
 | 16 | 0.2 | 171, 171 | 226, 17 | 182, 21 |
-| 64 | 0.005 | 14, 14 | 21, 2.9 | 23, 6.2 |
-| 64 | 0.1 | 110, 110 | 179, 5.8 | 114, 13 |
+| 64 | 0.005 | 14, 14 | 21, 2.9 | 23, 5.7 |
+| 64 | 0.1 | 110, 110 | 179, 5.8 | 111, 13 |
 
 `culpa.blocks.in_lockstep` is what runs the blocks: any searches written as plain functions of an oracle, each in a thread of its own, one running at a time, and each batch is the next question of every search still running. `block_split` is the same splitter for `find_maximal_good_sets(split=)`.
 
