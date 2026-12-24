@@ -295,9 +295,11 @@ def funnel(
     oracle, apart from the rest, so that the good items among it are kept. The big
     bang searches it adaptively (``localize(failed, evaluate, p=their_share)``),
     the increments by Dorfman pooling, each one at a time when that is cheaper.
-    Such a tier is still worth having while what it costs (``n`` checks, and
-    ``run_cost`` for each of those runs) is less than ``run_cost`` for each run it
-    saves; compare the plans with and without it:
+    Any rate above 0 costs about one run more for each broken item the tier
+    catches, since those are run again too. Such a tier is still worth having
+    while its ``n`` checks, plus ``run_cost`` for each run of the second search,
+    cost less than ``run_cost`` for each run it saves; compare the plans with and
+    without it:
 
     >>> lint = Tier('lint', cost=0.5, catch=0.9, false_failures=0.05)
     >>> with_lint = funnel(200, 0.05, run_cost=60, tiers=[lint])
@@ -344,20 +346,25 @@ def funnel(
     # What the unsound tiers failed and the sound ones passed, broken and good.
     doubted = (n * (p * passes_sound - residual), n * (1 - p) * (1 - passes_good))
     recheck = _recheck_runs(*doubted)
-    if recheck:
-        notes.append(f"what the tiers failed, searched again: {recheck:.1f} runs")
+
+    def noted(again: float) -> List[str]:
+        """The notes, with the runs this option spends searching again, if any."""
+        if not again:
+            return list(notes)
+        return notes + [f"what the tiers failed, searched again: {again:.1f} runs"]
+
     interaction_runs = interactions * 2 * math.log2(max(n, 2))
     options = []
     bb = big_bang_runs(n, residual, interactions=interactions) + recheck
     options.append(
-        Option("big bang, then localise", n, bb, tier_cost + bb * run_cost, list(notes))
+        Option("big bang, then localise", n, bb, tier_cost + bb * run_cost, noted(recheck))
     )
     k = best_increment(residual, n=n, scheme="dorfman")
     if 1 < k < n:
         again = _recheck_runs(*doubted, scheme="dorfman")
         runs = n * dorfman_per_item(residual, k) + interaction_runs + again
         options.append(
-            Option("increments of k", k, runs, tier_cost + runs * run_cost, list(notes))
+            Option("increments of k", k, runs, tier_cost + runs * run_cost, noted(again))
         )
     runs = float(n) + interaction_runs
     options.append(
@@ -387,8 +394,6 @@ def _recheck_runs(broken: float, good: float, *, scheme: str = "split") -> float
         return 0.0
     q = broken / flagged
     count = max(2, round(flagged))
-    if q == 0:  # one run of them all, which passes, when there are any
-        return min(flagged, 1.0)
     if scheme == "dorfman":
         k = best_increment(q, n=count, scheme="dorfman")
         per_item = dorfman_per_item(q, k) if k > 1 else 1.0

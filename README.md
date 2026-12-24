@@ -168,7 +168,7 @@ print(plan.table())
 plan.best.name  # 'big bang, then localise'
 ```
 
-A per-item check may also fail good items (a linter stricter than the tests): give that rate as `Tier(..., false_failures=0.05)`. What such a check fails cannot simply be dropped, so `funnel` then prices one more search with the oracle of what it failed (and every sound check passed), apart from the rest (`localize(failed, evaluate, p=their_share)`), which keeps the good items. The check is still worth having while its own cost, plus `run_cost` for each of those runs, stays below `run_cost` for each run it saves. Mean runs to localise 200 items, 5% broken, after a check that catches 90% of them (100 simulated worlds each; `python tests/test_tier_false_failures.py`):
+A per-item check may also fail good items (a linter stricter than the tests): give that rate as `Tier(..., false_failures=0.05)`. What such a check fails cannot simply be dropped, so `funnel` then prices one more search with the oracle of what it failed (and every sound check passed), apart from the rest (`localize(failed, evaluate, p=their_share)`), which keeps the good items. Any rate above 0 costs about one run more for each broken item the check catches, since those are run again too. The check is still worth having while its own cost, plus `run_cost` for each run of the second search, stays below `run_cost` for each run it saves. Mean runs to localise 200 items, 5% broken, after a check that catches 90% of them (100 simulated worlds each; `python tests/test_tier_false_failures.py`):
 
 | good items the check fails | none (sound) | 1% | 5% | 20% | no check at all |
 |---|---|---|---|---|---|

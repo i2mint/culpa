@@ -51,7 +51,8 @@ def searched(n, p, *, catch, false_failures, worlds=100, seed=0, together=False)
 
 def estimated(n, p, *, catch, false_failures):
     tier = Tier("check", cost=0.0, catch=catch, false_failures=false_failures)
-    return funnel(n, p, tiers=[tier]).options[0].oracle_runs  # the big bang
+    options = {o.name: o for o in funnel(n, p, tiers=[tier]).options}
+    return options["big bang, then localise"].oracle_runs
 
 
 SETTINGS = [
@@ -120,6 +121,25 @@ def test_nothing_to_search_again_without_good_items_or_with_few():
         10, 0.01, tiers=[Tier("lint", 0.01, 0.9)]
     ).options[0].oracle_runs
     assert 0 < added < 0.2  # about a tenth of an item flagged
+
+
+def test_each_option_notes_the_runs_it_spends_searching_again():
+    tier = Tier("lint", cost=0.01, catch=0.9, false_failures=0.2)
+    for option in funnel(200, 0.05, tiers=[tier]).options:
+        again = [note for note in option.notes if "searched again" in note]
+        if option.name == "one at a time":
+            assert not again
+        else:
+            assert len(again) == 1
+
+
+def test_a_tier_without_a_rate_of_wrong_failures_is_sound():
+    from collections import namedtuple
+
+    OldTier = namedtuple("OldTier", "name cost catch")
+    assert funnel(200, 0.05, tiers=[OldTier("lint", 0.01, 0.9)]) == funnel(
+        200, 0.05, tiers=[Tier("lint", 0.01, 0.9)]
+    )
 
 
 def test_a_rate_of_wrong_failures_is_a_probability():
