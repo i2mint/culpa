@@ -487,13 +487,25 @@ def test_every_pool_size_rule_finds_every_culprit(pool_size):
 
 
 def test_coarse_starts_save_runs_when_little_is_broken():
-    default = _mean_runs(200, 0.005)
+    # "default" is the rule that was the default up to 0.0.17
+    default = _mean_runs(200, 0.005, pool_size="estimated")
     assert _mean_runs(200, 0.005, pool_size="gallop") < 0.92 * default
     assert _mean_runs(200, 0.005, pool_size="zigzag") < 0.88 * default
 
 
+def test_gallop_is_the_default_and_estimated_stays_selectable():
+    def runs(**kwargs):
+        w = World.random(120, p=0.02, seed=3)
+        localize(w.items, w.oracle, **kwargs)
+        return w.runs
+
+    assert runs() == runs(pool_size="gallop")
+    assert runs(pool_size="estimated") != runs()
+
+
 def test_gallop_costs_little_when_much_is_broken():
-    assert _mean_runs(200, 0.3, pool_size="gallop") < 1.03 * _mean_runs(200, 0.3)
+    estimated = _mean_runs(200, 0.3, pool_size="estimated")
+    assert _mean_runs(200, 0.3, pool_size="gallop") < 1.03 * estimated
 
 
 def test_zigzag_follows_a_broken_stretch_of_neighbours():

@@ -38,14 +38,14 @@ sorted(found.dropped)  # ['m3', 'm8']
 
 ## How many runs it costs
 
-For `n` items each broken with probability `p`, no adaptive search can need fewer than `n h(p)` runs on average, where `h(p) = -p log2 p - (1-p) log2(1-p)` is the binary entropy. `culpa`'s default strategy (generalised binary splitting, then conflict shrinking for interactions) measures within about 15 to 90% of that bound (the gap is largest when almost nothing is broken, where a handful of fixed runs dominate) on simulated worlds (the splitting phase alone is on the bound; the rest is the first run of everything, confirmations, and the final run of the kept set):
+For `n` items each broken with probability `p`, no adaptive search can need fewer than `n h(p)` runs on average, where `h(p) = -p log2 p - (1-p) log2(1-p)` is the binary entropy. `culpa`'s default strategy (generalised binary splitting, then conflict shrinking for interactions) measures within about 18 to 50% of that bound (the gap is largest when almost nothing is broken, where a handful of fixed runs dominate) on simulated worlds (mean of 200 worlds per column; the splitting phase alone is on the bound; the rest is the first run of everything, confirmations, and the final run of the kept set):
 
 | n = 200 | p = 0.005 | 0.02 | 0.05 | 0.1 | 0.2 | 0.3 |
 |---|---|---|---|---|---|---|
 | information bound | 9 | 28 | 57 | 94 | 144 | 176 |
-| `culpa.localize` (default, `p` estimated as it goes) | 17 | 40 | 73 | 116 | 172 | 205 |
-| `culpa.localize(..., p=p)` (`p` known) | 14 | 36 | 69 | 112 | 169 | 204 |
-| conflict search only (`strategy='conflicts'`) | 13 | 50 | 123 | 234 | 432 | 609 |
+| `culpa.localize` (default, `p` estimated as it goes) | 14 | 36 | 69 | 111 | 172 | 207 |
+| `culpa.localize(..., p=p)` (`p` known) | 12 | 33 | 66 | 108 | 168 | 204 |
+| conflict search only (`strategy='conflicts'`) | 14 | 50 | 121 | 231 | 431 | 608 |
 | one at a time | 200 | 200 | 200 | 200 | 200 | 200 |
 
 Above `p ≈ 0.38` nothing beats testing one at a time (Ungar's ceiling). So the lever is to **lower p before the expensive oracle**, with cheap per-item checks.
@@ -80,10 +80,10 @@ found.runs, found.rounds
 
 | p | default search: runs = waits | two rounds: runs | waits, 16 machines | waits, 64 machines |
 |---|---|---|---|---|
-| 0.005 | 15 | 21 | 3.6 | 2.9 |
-| 0.02 | 39 | 46 | 5.6 | 4.0 |
-| 0.05 | 71 | 99 | 8.9 | 4.6 |
-| 0.1 | 113 | 180 | 13.9 | 5.9 |
+| 0.005 | 14 | 21 | 3.6 | 2.9 |
+| 0.02 | 36 | 46 | 5.6 | 4.0 |
+| 0.05 | 69 | 99 | 8.9 | 4.6 |
+| 0.1 | 111 | 180 | 13.9 | 5.9 |
 | 0.2 | 172 | 224 | 16.8 | 6.8 |
 
 Give `p=` when you know it: 121 runs instead of 180 at 0.1. With flaky tests, give `confirm=` too: with 3% false failures it cut the searches that blamed a healthy item from 238 to 10 of 1,500 (40 items, 6% broken, `p` given). `culpa.schedules(n, p, machines=16)` lists the choices with their runs and waits.
@@ -125,7 +125,7 @@ With an adaptive search the pool size barely matters below the ceiling, so the b
 ## More
 
 - `risk=` (item → probability it is broken, between 0 and 1): risky items are tested alone, the rest pooled. Scores of another scale must be calibrated first: `read_spectrum(...).as_risk(p)` does it for coverage-based scores.
-- `pool_size=`: how pools are sized when `p` is unknown. The default estimates `p` as it goes and starts with single items. `'gallop'` starts coarse and estimates from the first failing pool on: about 14% fewer runs at `p = 0.005`, 7% at 0.02, and 1% more at 0.3 (`n = 200`). `'zigzag'` never estimates: the cheapest when only a handful of items are broken, 10% dearer at 0.3 and about 28% at 0.5. Those figures are for items that break independently; when the broken ones are neighbours in name order, `'zigzag'` is the cheapest, from about 12% fewer runs for three in a row to half for twenty. A function of a `culpa.PoolState` is a rule too.
+- `pool_size=`: how pools are sized when `p` is unknown. The default, `'gallop'`, starts coarse and estimates `p` from the first failing pool on. `'estimated'`, the default up to 0.0.17, estimates `p` from the start and begins with single items: about 15% more runs at `p = 0.005`, 7% more at 0.02, and 1% fewer at 0.3 (`n = 200`). `'zigzag'` never estimates: the cheapest when only a handful of items are broken (15% fewer runs than `'gallop'` at 0.005), 9% dearer at 0.3 and about 26% at 0.5. Those figures are for items that break independently; when the broken ones are neighbours in name order, `'zigzag'` is the cheapest, from about 12% fewer runs for three in a row to half for twenty. A function of a `culpa.PoolState` is a rule too.
 - `clusters=`: groups of items that tend to break together (the modules of a package, the flags of a feature). The failing groups are found first, then the culprits inside each: about 60% fewer runs when most of a hit group of ten is broken, 25% fewer when a third of it is (`n = 200`, `p = 0.05`). Groups that mean nothing cost up to about 25% more, and about 50% more when `p=` is given too. If broken items can pass by luck, one lucky pass clears a whole group: more culprits are missed than without groups (134 against 108 of 941 at 5% false passes). `independent_components` makes groups from the files items touch.
 - `confirm=` an oracle that really re-runs each minimal failing set, culprits included, for flaky tests. `confirm=culpa.until_sure(evaluate)` runs it again until a flake is an unlikely explanation (`confidence=0.99`), learning how flaky the tests are as it goes; `found.confidence` then gives the probability of each conflict it ran again (none for one that also passed). Make a new one for each search: it remembers, by name, what passed. A plain oracle confirms once. False culprits and interactions in 2,000 simulated searches (40 items, 5% broken), and mean runs:
 
