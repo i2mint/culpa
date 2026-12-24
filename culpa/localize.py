@@ -539,7 +539,9 @@ def localize(
             raise ValueError(f"shrink is one of {sorted(SHRINKS)}, not {shrink!r}.")
         shrink = SHRINKS[shrink]
     # Sets a cheaper tier of `tiered` failed: a refuted one is not a flake of the oracle.
-    tiered_oracles = [g for g in (evaluate, evaluate_many) if hasattr(g, "failed_early")]
+    tiered_oracles = [
+        g for g in (evaluate, evaluate_many) if hasattr(g, "failed_early")
+    ]
     failed_early = [given.failed_early for given in tiered_oracles]
     cheaper_tiers = next(
         (g.cheaper_tiers for g in tiered_oracles if hasattr(g, "cheaper_tiers")), None
@@ -566,7 +568,9 @@ def localize(
     oracle = _single(prepared(one_by_one(evaluate)))
     oracle.remembers = memo.__contains__  # empty without `use_cache`, but see `confirm`
     if evaluate_many is not None:
-        evaluate_many = prepared(_noting_many(accepting_bools_many(evaluate_many), asked))
+        evaluate_many = prepared(
+            _noting_many(accepting_bools_many(evaluate_many), asked)
+        )
     if confirm is not None:
         run_again = evidence.recording(confirm, confirming=True)
 
