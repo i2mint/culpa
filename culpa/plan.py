@@ -362,14 +362,18 @@ def funnel(
     options = []
     bb = big_bang_runs(n, residual, interactions=interactions) + recheck
     options.append(
-        Option("big bang, then localise", n, bb, tier_cost + bb * run_cost, noted(recheck))
+        Option(
+            "big bang, then localise", n, bb, tier_cost + bb * run_cost, noted(recheck)
+        )
     )
     k = best_increment(residual, n=n, scheme="dorfman")
     if 1 < k < n:
         again = _recheck_runs(*doubted, scheme="dorfman")
         runs = n * dorfman_per_item(residual, k) + interaction_runs + again
         options.append(
-            Option("increments of k", k, runs, tier_cost + runs * run_cost, noted(again))
+            Option(
+                "increments of k", k, runs, tier_cost + runs * run_cost, noted(again)
+            )
         )
     runs = float(n) + interaction_runs
     options.append(
