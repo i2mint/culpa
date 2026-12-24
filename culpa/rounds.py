@@ -267,3 +267,48 @@ def split_in_two_rounds(
     good = passed(seen).difference(broken, result.blocked, *result.unexplained)
     result.cleared = [i for i in pending if i in good]
     return result
+
+
+def two_round_split(
+    items: Iterable[Item],
+    evaluate: Evaluate,
+    *,
+    evaluate_many: Optional[EvaluateMany] = None,
+    p: Optional[float] = None,
+    risk: Optional[Mapping[Item, float]] = None,
+    depends_on: Optional[Dependencies] = None,
+    suspects: object = None,
+    confirm: Optional[Evaluate] = None,
+    max_runs: Optional[int] = None,
+    max_seconds: Optional[float] = None,
+    seed: int = 0,
+    on_event: Optional[Callable[[str, dict], None]] = None,
+) -> Split:
+    """:func:`split_in_two_rounds`, called like :func:`culpa.split.split_culprits`.
+
+    So it can be the ``split=`` of :func:`culpa.search.find_maximal_good_sets`, which
+    hands a splitter that takes ``evaluate_many`` its own batch oracle, counted and
+    budgeted. Without one, ``evaluate`` runs the sets one after the other: more runs than
+    ``split_culprits``, for nothing. ``suspects`` is not used: every set of a round is
+    chosen before any answer. ``confirm`` runs each culprit again, one after the other.
+
+    >>> from culpa.base import as_oracle
+    >>> broken = {'c07', 'c31'}
+    >>> check = as_oracle(lambda s: not broken & s)
+    >>> found = two_round_split([f'c{i:02d}' for i in range(60)], check,
+    ...                         evaluate_many=in_threads(check, workers=4), p=0.03)
+    >>> sorted(found.culprits), found.rounds
+    (['c07', 'c31'], 2)
+    """
+    return split_in_two_rounds(
+        items,
+        one_by_one(evaluate) if evaluate_many is None else evaluate_many,
+        p=p,
+        risk=risk,
+        depends_on=depends_on,
+        confirm_many=None if confirm is None else one_by_one(confirm),
+        max_runs=max_runs,
+        max_seconds=max_seconds,
+        seed=seed,
+        on_event=on_event,
+    )
