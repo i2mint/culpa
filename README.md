@@ -130,6 +130,28 @@ Runs and waits until the first largest working set, 16 machines (mean of 200 sim
 | 200 | 0.1 | 148, 111 | 215, 17 |
 | 200 | 0.2 | 205, 172 | 259, 20 |
 
+**Between two rounds and one at a time: blocks side by side.** `strategy="blocks"` cuts the items into one block per machine (at least 8 items each) and splits every block as the default search does. Each block's next run goes into one batch, so a wait is the slowest block's next run. The blocks share what they learn about how much is broken. The runs are about those of the default search, and the waits not many more than two rounds take:
+
+```python
+found = localize(
+    modules, evaluate, strategy="blocks", evaluate_many=in_threads(evaluate, workers=16)
+)
+```
+
+The whole search for `n = 200` (mean of 200 simulated worlds, `p` not given; a wait is one run, or a batch of up to that many sets). Each cell gives runs, waits:
+
+| machines | p | default search | `'two-round'` | `'blocks'` |
+|---|---|---|---|---|
+| 4 | 0.02 | 35, 35 | 44, 13 | 35, 16 |
+| 4 | 0.1 | 110, 110 | 179, 47 | 110, 37 |
+| 16 | 0.005 | 14, 14 | 21, 3.6 | 18, 6.8 |
+| 16 | 0.05 | 67, 67 | 99, 8.8 | 71, 13 |
+| 16 | 0.1 | 110, 110 | 179, 14 | 114, 16 |
+| 16 | 0.2 | 171, 171 | 226, 17 | 183, 20 |
+| 64 | 0.1 | 111, 111 | 182, 5.9 | 118, 13 |
+
+`culpa.blocks.in_lockstep` is what runs the blocks: any searches written as plain functions of an oracle, each in a thread of its own, one running at a time, and each batch is the next question of every search still running. `block_split` is the same splitter for `find_maximal_good_sets(split=)`.
+
 ## Big bang or increments?
 
 Validating `n` items in increments of `k` is pooling with pool size `k`: `k = n` is the big bang, `k = 1` is one at a time, and anything between is an incremental migration. `culpa.plan` prices the options:
