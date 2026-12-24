@@ -33,6 +33,7 @@ from concurrent.futures import ThreadPoolExecutor
 from typing import Callable, Dict, Iterable, List, Mapping, Optional, Sequence
 
 from culpa.base import (
+    keeping_tiers,
     Evaluate,
     EvaluateMany,
     Item,
@@ -93,9 +94,7 @@ def in_threads(evaluate: Evaluate, *, workers: int) -> EvaluateMany:
             return list(pool.map(evaluate, subsets))
 
     evaluate_many.at_once = workers
-    if hasattr(evaluate, "failed_early"):
-        evaluate_many.failed_early = evaluate.failed_early
-    return evaluate_many
+    return keeping_tiers(evaluate, evaluate_many)
 
 
 def shuffled_pools(

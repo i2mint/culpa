@@ -239,6 +239,18 @@ def accepting_bools_many(evaluate_many: EvaluateMany) -> EvaluateMany:
     return like_batch(evaluate_many, evaluate_any)
 
 
+#: What an oracle made by :func:`culpa.tiered` says of its tiers, kept by the wrappers.
+TIER_RECORD = ("failed_early", "cheaper_tiers")
+
+
+def keeping_tiers(wrapped: Callable, wrapper: Callable) -> Callable:
+    """``wrapper``, with what ``wrapped`` (a :func:`culpa.tiered` oracle) says of its tiers."""
+    for says in TIER_RECORD:
+        if hasattr(wrapped, says):
+            setattr(wrapper, says, getattr(wrapped, says))
+    return wrapper
+
+
 def like_batch(many: EvaluateMany, wrapper: EvaluateMany) -> EvaluateMany:
     """``wrapper``, saying of itself what ``many`` says: how many sets it runs at once."""
     for says in ("one_by_one", "at_once"):

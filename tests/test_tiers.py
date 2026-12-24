@@ -4,7 +4,7 @@ import pytest
 
 from culpa import World, in_threads, localize, tiered
 from culpa.base import Verdict, as_oracle
-from culpa.localize import STRATEGIES
+from culpa.localize import STRATEGIES, cached
 
 ITEMS = [f"m{i:02}" for i in range(20)]
 BROKEN = "m03"  # the full check fails every set with it
@@ -45,7 +45,7 @@ def test_with_confirm_the_tiers_disagree_and_no_flake_is_reported(strategy):
     )
     assert found.culprits == [frozenset({BROKEN})]
     assert STRICT in found.kept and found.exhausted
-    assert found.tiers_disagree and all(STRICT in s for s in found.tiers_disagree)
+    assert found.tiers_disagree == [frozenset({STRICT})]
     assert not found.suspected_flakes
     assert "the tiers disagree" in found.summary()
     assert "flake" not in found.summary()
@@ -57,13 +57,23 @@ def test_confirm_with_the_tiered_oracle_itself_confirms_the_cheap_tier():
 
 
 def test_a_flake_of_the_last_tier_stays_a_suspected_flake():
-    flakes = disagreements = 0
+    flakes = kept = 0
     for seed in range(20):
         w = World.random(40, p=0.05, false_fail=0.1, seed=seed)
-        found = localize(w.items, tiered(lambda s: True, w.oracle), confirm=w.oracle)
+        strict = w.items[7]  # the cheap tier fails it; the full check passes it
+        if strict in w.culprits:
+            continue
+        found = localize(
+            w.items, tiered(lambda s: strict not in s, w.oracle), confirm=w.oracle
+        )
         flakes += len(found.suspected_flakes)
-        disagreements += len(found.tiers_disagree)
-    assert flakes and not disagreements
+        assert all(strict not in f for f in found.suspected_flakes)
+        assert all(strict in s for s in found.tiers_disagree)
+        # Unless a false failure of the full check confirmed it as a culprit:
+        if strict in found.kept:
+            kept += 1
+            assert frozenset({strict}) in found.tiers_disagree
+    assert flakes and kept
 
 
 def test_a_cheap_tier_that_passes_too_much_changes_nothing_but_runs():
@@ -72,6 +82,22 @@ def test_a_cheap_tier_that_passes_too_much_changes_nothing_but_runs():
     both = localize(ITEMS, tiered(lenient, full))
     assert (both.culprits, both.kept) == (alone.culprits, alone.kept)
     assert not both.tiers_disagree
+
+
+@pytest.mark.parametrize("wrap", ["cached", "in_threads"])
+def test_the_record_of_the_tiers_survives_the_package_wrappers(wrap):
+    oracle = tiered(cheap, full)
+    if wrap == "cached":
+        found = localize(ITEMS, cached(oracle), confirm=full)
+    else:
+        found = localize(
+            ITEMS,
+            oracle,
+            strategy="conflicts",
+            evaluate_many=in_threads(cached(oracle), workers=2),
+            confirm=full,
+        )
+    assert found.tiers_disagree == [frozenset({STRICT})] and not found.suspected_flakes
 
 
 def test_the_tier_that_failed_a_set_is_remembered_until_the_last_tier_answers():
