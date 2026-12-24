@@ -785,7 +785,9 @@ def find_maximal_good_sets(
             ends the batches too, and is kept: a set not run is answered from the
             oracle's memory when it remembers it, else ERROR, which stops the split.
             """
-            sets = [close_down(s, parents) if parents else frozenset(s) for s in subsets]
+            sets = [
+                close_down(s, parents) if parents else frozenset(s) for s in subsets
+            ]
             outcomes: List[OutcomeLike] = []
             while len(outcomes) < len(sets):
                 spent = run_budget_spent()

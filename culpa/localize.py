@@ -485,7 +485,11 @@ def localize(
 
         def split(items, oracle, *, pool_size, **options) -> Split:
             return two_round_split(
-                items, oracle, evaluate_many=evaluate_many, depends_on=parents, **options
+                items,
+                oracle,
+                evaluate_many=evaluate_many,
+                depends_on=parents,
+                **options,
             )
 
     split_runs = split_rounds = 0

@@ -112,7 +112,10 @@ The first search for a pair that only breaks together, until its largest working
 from culpa.rounds import two_round_split
 
 state = find_maximal_good_sets(
-    items, evaluate, evaluate_many=in_threads(evaluate, workers=16), split=two_round_split
+    items,
+    evaluate,
+    evaluate_many=in_threads(evaluate, workers=16),
+    split=two_round_split,
 )
 ```
 
