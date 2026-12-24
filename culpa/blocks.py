@@ -147,6 +147,7 @@ def in_lockstep(
         turn.thread.start()
         turn.step()
     try:
+
         def raise_any_error() -> None:
             failed = next((turn.error for turn in turns if turn.error), None)
             if failed is not None:
