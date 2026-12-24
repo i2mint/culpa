@@ -33,6 +33,7 @@ from concurrent.futures import ThreadPoolExecutor
 from typing import Callable, Dict, Iterable, List, Mapping, Optional, Sequence
 
 from culpa.base import (
+    keeping_tiers,
     Evaluate,
     EvaluateMany,
     Item,
@@ -82,7 +83,8 @@ def in_threads(evaluate: Evaluate, *, workers: int) -> EvaluateMany:
     """``evaluate`` as a batch oracle that runs up to ``workers`` sets at the same time.
 
     ``evaluate`` must be safe to call from several threads: each call needs its own
-    working copy of whatever it integrates the items into.
+    working copy of whatever it integrates the items into. What a
+    :func:`culpa.tiered` oracle remembers of its tiers is kept (``failed_early``).
     """
     if workers < 1:
         raise ValueError(f"workers is at least 1, not {workers!r}.")
@@ -92,7 +94,7 @@ def in_threads(evaluate: Evaluate, *, workers: int) -> EvaluateMany:
             return list(pool.map(evaluate, subsets))
 
     evaluate_many.at_once = workers
-    return evaluate_many
+    return keeping_tiers(evaluate, evaluate_many)
 
 
 def shuffled_pools(
