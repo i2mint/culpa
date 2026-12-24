@@ -189,203 +189,208 @@
 </span><span id="line-9"><span class="sd">  Laplace estimate). It assumes the worst at first, so it starts with single items.</span>
 </span><span id="line-10"><span class="sd">- :func:`zigzag`: no estimate at all. Double the pool after a pass, halve it after a</span>
 </span><span id="line-11"><span class="sd">  failure, starting from a quarter of the items [Cheng, Du &amp; Xu 2014, simplified].</span>
-</span><span id="line-12"><span class="sd">- :func:`gallop`: start from an eighth of the items and double until a pool fails, then</span>
-</span><span id="line-13"><span class="sd">  estimate as :func:`estimated` does.</span>
+</span><span id="line-12"><span class="sd">- :func:`gallop` (the default, :data:`DEFAULT_POOL_SIZE`): start from an eighth of the</span>
+</span><span id="line-13"><span class="sd">  items and double until a pool fails, then estimate as :func:`estimated` does.</span>
 </span><span id="line-14">
 </span><span id="line-15"><span class="sd">Which one, when items break independently of each other: ``gallop`` when little is</span>
-</span><span id="line-16"><span class="sd">expected to be broken (up to about one item in ten); ``zigzag`` when it is a handful of</span>
-</span><span id="line-17"><span class="sd">items at most, whatever the total; ``estimated`` when much may be broken; and the known</span>
-</span><span id="line-18"><span class="sd">rate (``p=``) when there is one. When the broken items are *neighbours* in the order they</span>
-</span><span id="line-19"><span class="sd">are pooled (one package of modules sorted by name), an overall rate describes neither the</span>
-</span><span id="line-20"><span class="sd">broken stretch nor the healthy rest, and ``zigzag``, which follows the last few pools,</span>
-</span><span id="line-21"><span class="sd">is the cheapest: about 12% fewer runs for three in a row, half for twenty in 200.</span>
-</span><span id="line-22">
-</span><span id="line-23"><span class="sd">Neither :func:`zigzag` nor :func:`gallop` carries the proven worst-case bound of the</span>
-</span><span id="line-24"><span class="sd">published competitive algorithms, whose rules are more involved.</span>
-</span><span id="line-25">
-</span><span id="line-26"><span class="sd">&gt;&gt;&gt; state = PoolState(total=64, remaining=64)</span>
-</span><span id="line-27"><span class="sd">&gt;&gt;&gt; estimated(state), zigzag(state), gallop(state)</span>
-</span><span id="line-28"><span class="sd">(1, 16, 8)</span>
-</span><span id="line-29"><span class="sd">"""</span>
-</span><span id="line-30">
-</span><span id="line-31"><span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
-</span><span id="line-32">
-</span><span id="line-33"><span class="kn">import</span><span class="w"> </span><span class="nn">math</span>
-</span><span id="line-34"><span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span>
-</span><span id="line-35"><span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">Dict</span><span class="p">,</span> <span class="n">Tuple</span><span class="p">,</span> <span class="n">Union</span>
-</span><span id="line-36">
-</span><span id="line-37"><span class="c1">#: Where :func:`zigzag` and :func:`gallop` start: the whole set, halved this many times.</span>
-</span><span id="line-38"><span class="c1">#: The set is only split once it failed as a whole, so testing it again says nothing.</span>
-</span><span id="line-39"><span class="n">ZIGZAG_HALVINGS</span> <span class="o">=</span> <span class="mi">2</span>
-</span><span id="line-40"><span class="n">GALLOP_HALVINGS</span> <span class="o">=</span> <span class="mi">3</span>
-</span><span id="line-41">
+</span><span id="line-16"><span class="sd">expected to be broken (up to about one item in ten), and it costs at most a few percent</span>
+</span><span id="line-17"><span class="sd">more when much is; ``zigzag`` when it is a handful of items at most, whatever the total;</span>
+</span><span id="line-18"><span class="sd">``estimated`` when much is known to be broken; and the known rate (``p=``) when there</span>
+</span><span id="line-19"><span class="sd">is one. When the broken items are *neighbours* in the order they</span>
+</span><span id="line-20"><span class="sd">are pooled (one package of modules sorted by name), an overall rate describes neither the</span>
+</span><span id="line-21"><span class="sd">broken stretch nor the healthy rest, and ``zigzag``, which follows the last few pools,</span>
+</span><span id="line-22"><span class="sd">is the cheapest: about 12% fewer runs for three in a row, half for twenty in 200.</span>
+</span><span id="line-23">
+</span><span id="line-24"><span class="sd">Neither :func:`zigzag` nor :func:`gallop` carries the proven worst-case bound of the</span>
+</span><span id="line-25"><span class="sd">published competitive algorithms, whose rules are more involved.</span>
+</span><span id="line-26">
+</span><span id="line-27"><span class="sd">&gt;&gt;&gt; state = PoolState(total=64, remaining=64)</span>
+</span><span id="line-28"><span class="sd">&gt;&gt;&gt; estimated(state), zigzag(state), gallop(state)</span>
+</span><span id="line-29"><span class="sd">(1, 16, 8)</span>
+</span><span id="line-30"><span class="sd">"""</span>
+</span><span id="line-31">
+</span><span id="line-32"><span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
+</span><span id="line-33">
+</span><span id="line-34"><span class="kn">import</span><span class="w"> </span><span class="nn">math</span>
+</span><span id="line-35"><span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span>
+</span><span id="line-36"><span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">Dict</span><span class="p">,</span> <span class="n">Tuple</span><span class="p">,</span> <span class="n">Union</span>
+</span><span id="line-37">
+</span><span id="line-38"><span class="c1">#: Where :func:`zigzag` and :func:`gallop` start: the whole set, halved this many times.</span>
+</span><span id="line-39"><span class="c1">#: The set is only split once it failed as a whole, so testing it again says nothing.</span>
+</span><span id="line-40"><span class="n">ZIGZAG_HALVINGS</span> <span class="o">=</span> <span class="mi">2</span>
+</span><span id="line-41"><span class="n">GALLOP_HALVINGS</span> <span class="o">=</span> <span class="mi">3</span>
 </span><span id="line-42">
+</span><span id="line-43">
 <div class="viewcode-block" id="PoolState">
 <a class="viewcode-back" href="../../_autosummary/culpa.pooling.html#culpa.pooling.PoolState">[docs]</a>
-</span><span id="line-43"><span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-</span><span id="line-44"><span class="k">class</span><span class="w"> </span><span class="nc">PoolState</span><span class="p">:</span>
-</span><span id="line-45"><span class="w">    </span><span class="sd">"""What the splitting knows when it sizes its next pool.</span>
-</span><span id="line-46">
-</span><span id="line-47"><span class="sd">    Items tested alone for their risk are not pooled, and are counted nowhere here.</span>
-</span><span id="line-48"><span class="sd">    """</span>
-</span><span id="line-49">
-</span><span id="line-50">    <span class="c1">#: Items there were to pool at the start, and how many are left.</span>
-</span><span id="line-51">    <span class="n">total</span><span class="p">:</span> <span class="nb">int</span>
-</span><span id="line-52">    <span class="n">remaining</span><span class="p">:</span> <span class="nb">int</span>
-</span><span id="line-53">    <span class="c1">#: How many of the items no longer left are culprits. The others passed in some</span>
-</span><span id="line-54">    <span class="c1">#: pool, or belong to a failing pool no single item explains.</span>
-</span><span id="line-55">    <span class="n">culprits</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">0</span>
-</span><span id="line-56">    <span class="c1">#: The pools so far, oldest first: did each one fail?</span>
-</span><span id="line-57">    <span class="n">failures</span><span class="p">:</span> <span class="n">Tuple</span><span class="p">[</span><span class="nb">bool</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">()</span>
-</span><span id="line-58">
-</span><span id="line-59">    <span class="nd">@property</span>
-</span><span id="line-60">    <span class="k">def</span><span class="w"> </span><span class="nf">settled</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
-</span><span id="line-61"><span class="w">        </span><span class="sd">"""Items no longer left to pool."""</span>
-</span><span id="line-62">        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">total</span> <span class="o">-</span> <span class="bp">self</span><span class="o">.</span><span class="n">remaining</span></div>
+</span><span id="line-44"><span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+</span><span id="line-45"><span class="k">class</span><span class="w"> </span><span class="nc">PoolState</span><span class="p">:</span>
+</span><span id="line-46"><span class="w">    </span><span class="sd">"""What the splitting knows when it sizes its next pool.</span>
+</span><span id="line-47">
+</span><span id="line-48"><span class="sd">    Items tested alone for their risk are not pooled, and are counted nowhere here.</span>
+</span><span id="line-49"><span class="sd">    """</span>
+</span><span id="line-50">
+</span><span id="line-51">    <span class="c1">#: Items there were to pool at the start, and how many are left.</span>
+</span><span id="line-52">    <span class="n">total</span><span class="p">:</span> <span class="nb">int</span>
+</span><span id="line-53">    <span class="n">remaining</span><span class="p">:</span> <span class="nb">int</span>
+</span><span id="line-54">    <span class="c1">#: How many of the items no longer left are culprits. The others passed in some</span>
+</span><span id="line-55">    <span class="c1">#: pool, or belong to a failing pool no single item explains.</span>
+</span><span id="line-56">    <span class="n">culprits</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">0</span>
+</span><span id="line-57">    <span class="c1">#: The pools so far, oldest first: did each one fail?</span>
+</span><span id="line-58">    <span class="n">failures</span><span class="p">:</span> <span class="n">Tuple</span><span class="p">[</span><span class="nb">bool</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">()</span>
+</span><span id="line-59">
+</span><span id="line-60">    <span class="nd">@property</span>
+</span><span id="line-61">    <span class="k">def</span><span class="w"> </span><span class="nf">settled</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+</span><span id="line-62"><span class="w">        </span><span class="sd">"""Items no longer left to pool."""</span>
+</span><span id="line-63">        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">total</span> <span class="o">-</span> <span class="bp">self</span><span class="o">.</span><span class="n">remaining</span></div>
 
-</span><span id="line-63">
 </span><span id="line-64">
-</span><span id="line-65"><span class="c1">#: A pool-size rule: what is known so far in, the size of the next pool out.</span>
-</span><span id="line-66"><span class="n">PoolSize</span> <span class="o">=</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">PoolState</span><span class="p">],</span> <span class="nb">int</span><span class="p">]</span>
-</span><span id="line-67">
+</span><span id="line-65">
+</span><span id="line-66"><span class="c1">#: A pool-size rule: what is known so far in, the size of the next pool out.</span>
+</span><span id="line-67"><span class="n">PoolSize</span> <span class="o">=</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">PoolState</span><span class="p">],</span> <span class="nb">int</span><span class="p">]</span>
 </span><span id="line-68">
-</span><span id="line-69"><span class="k">def</span><span class="w"> </span><span class="nf">_hwang</span><span class="p">(</span><span class="n">remaining</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">defectives</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
-</span><span id="line-70"><span class="w">    </span><span class="sd">"""The pool size of generalised binary splitting for a number of defectives.</span>
-</span><span id="line-71">
-</span><span id="line-72"><span class="sd">    &gt;&gt;&gt; _hwang(100, 1), _hwang(100, 10), _hwang(10, 9)</span>
-</span><span id="line-73"><span class="sd">    (64, 8, 1)</span>
-</span><span id="line-74"><span class="sd">    """</span>
-</span><span id="line-75">    <span class="n">d</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="mf">1.0</span><span class="p">,</span> <span class="n">defectives</span><span class="p">)</span>
-</span><span id="line-76">    <span class="k">if</span> <span class="n">remaining</span> <span class="o">&lt;=</span> <span class="mi">2</span> <span class="o">*</span> <span class="n">d</span> <span class="o">-</span> <span class="mi">2</span><span class="p">:</span>
-</span><span id="line-77">        <span class="k">return</span> <span class="mi">1</span>
-</span><span id="line-78">    <span class="k">return</span> <span class="mi">2</span> <span class="o">**</span> <span class="nb">max</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">math</span><span class="o">.</span><span class="n">floor</span><span class="p">(</span><span class="n">math</span><span class="o">.</span><span class="n">log2</span><span class="p">((</span><span class="n">remaining</span> <span class="o">-</span> <span class="n">d</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span> <span class="o">/</span> <span class="n">d</span><span class="p">)))</span>
-</span><span id="line-79">
+</span><span id="line-69">
+</span><span id="line-70"><span class="k">def</span><span class="w"> </span><span class="nf">_hwang</span><span class="p">(</span><span class="n">remaining</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">defectives</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+</span><span id="line-71"><span class="w">    </span><span class="sd">"""The pool size of generalised binary splitting for a number of defectives.</span>
+</span><span id="line-72">
+</span><span id="line-73"><span class="sd">    &gt;&gt;&gt; _hwang(100, 1), _hwang(100, 10), _hwang(10, 9)</span>
+</span><span id="line-74"><span class="sd">    (64, 8, 1)</span>
+</span><span id="line-75"><span class="sd">    """</span>
+</span><span id="line-76">    <span class="n">d</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="mf">1.0</span><span class="p">,</span> <span class="n">defectives</span><span class="p">)</span>
+</span><span id="line-77">    <span class="k">if</span> <span class="n">remaining</span> <span class="o">&lt;=</span> <span class="mi">2</span> <span class="o">*</span> <span class="n">d</span> <span class="o">-</span> <span class="mi">2</span><span class="p">:</span>
+</span><span id="line-78">        <span class="k">return</span> <span class="mi">1</span>
+</span><span id="line-79">    <span class="k">return</span> <span class="mi">2</span> <span class="o">**</span> <span class="nb">max</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">math</span><span class="o">.</span><span class="n">floor</span><span class="p">(</span><span class="n">math</span><span class="o">.</span><span class="n">log2</span><span class="p">((</span><span class="n">remaining</span> <span class="o">-</span> <span class="n">d</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span> <span class="o">/</span> <span class="n">d</span><span class="p">)))</span>
 </span><span id="line-80">
+</span><span id="line-81">
 <div class="viewcode-block" id="at_rate">
 <a class="viewcode-back" href="../../_autosummary/culpa.pooling.html#culpa.pooling.at_rate">[docs]</a>
-</span><span id="line-81"><span class="k">def</span><span class="w"> </span><span class="nf">at_rate</span><span class="p">(</span><span class="n">p</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">PoolSize</span><span class="p">:</span>
-</span><span id="line-82"><span class="w">    </span><span class="sd">"""Hwang's pool size when each item is broken with the known probability ``p``.</span>
-</span><span id="line-83">
-</span><span id="line-84"><span class="sd">    &gt;&gt;&gt; at_rate(0.1)(PoolState(total=100, remaining=100))</span>
-</span><span id="line-85"><span class="sd">    8</span>
-</span><span id="line-86"><span class="sd">    """</span>
-</span><span id="line-87">
-</span><span id="line-88">    <span class="k">def</span><span class="w"> </span><span class="nf">known_rate</span><span class="p">(</span><span class="n">state</span><span class="p">:</span> <span class="n">PoolState</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
-</span><span id="line-89">        <span class="k">return</span> <span class="n">_hwang</span><span class="p">(</span><span class="n">state</span><span class="o">.</span><span class="n">remaining</span><span class="p">,</span> <span class="n">state</span><span class="o">.</span><span class="n">remaining</span> <span class="o">*</span> <span class="n">p</span><span class="p">)</span>
-</span><span id="line-90">
-</span><span id="line-91">    <span class="k">return</span> <span class="n">known_rate</span></div>
+</span><span id="line-82"><span class="k">def</span><span class="w"> </span><span class="nf">at_rate</span><span class="p">(</span><span class="n">p</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">PoolSize</span><span class="p">:</span>
+</span><span id="line-83"><span class="w">    </span><span class="sd">"""Hwang's pool size when each item is broken with the known probability ``p``.</span>
+</span><span id="line-84">
+</span><span id="line-85"><span class="sd">    &gt;&gt;&gt; at_rate(0.1)(PoolState(total=100, remaining=100))</span>
+</span><span id="line-86"><span class="sd">    8</span>
+</span><span id="line-87"><span class="sd">    """</span>
+</span><span id="line-88">
+</span><span id="line-89">    <span class="k">def</span><span class="w"> </span><span class="nf">known_rate</span><span class="p">(</span><span class="n">state</span><span class="p">:</span> <span class="n">PoolState</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+</span><span id="line-90">        <span class="k">return</span> <span class="n">_hwang</span><span class="p">(</span><span class="n">state</span><span class="o">.</span><span class="n">remaining</span><span class="p">,</span> <span class="n">state</span><span class="o">.</span><span class="n">remaining</span> <span class="o">*</span> <span class="n">p</span><span class="p">)</span>
+</span><span id="line-91">
+</span><span id="line-92">    <span class="k">return</span> <span class="n">known_rate</span></div>
 
-</span><span id="line-92">
 </span><span id="line-93">
+</span><span id="line-94">
 <div class="viewcode-block" id="estimated">
 <a class="viewcode-back" href="../../_autosummary/culpa.pooling.html#culpa.pooling.estimated">[docs]</a>
-</span><span id="line-94"><span class="k">def</span><span class="w"> </span><span class="nf">estimated</span><span class="p">(</span><span class="n">state</span><span class="p">:</span> <span class="n">PoolState</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
-</span><span id="line-95"><span class="w">    </span><span class="sd">"""Hwang's pool size for the rate of broken items seen so far (Laplace's estimate).</span>
-</span><span id="line-96">
-</span><span id="line-97"><span class="sd">    &gt;&gt;&gt; estimated(PoolState(total=100, remaining=80, culprits=1))</span>
-</span><span id="line-98"><span class="sd">    8</span>
-</span><span id="line-99"><span class="sd">    """</span>
-</span><span id="line-100">    <span class="n">rate</span> <span class="o">=</span> <span class="p">(</span><span class="n">state</span><span class="o">.</span><span class="n">culprits</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span> <span class="o">/</span> <span class="p">(</span><span class="n">state</span><span class="o">.</span><span class="n">settled</span> <span class="o">+</span> <span class="mi">2</span><span class="p">)</span>
-</span><span id="line-101">    <span class="k">return</span> <span class="n">_hwang</span><span class="p">(</span><span class="n">state</span><span class="o">.</span><span class="n">remaining</span><span class="p">,</span> <span class="n">state</span><span class="o">.</span><span class="n">remaining</span> <span class="o">*</span> <span class="n">rate</span><span class="p">)</span></div>
+</span><span id="line-95"><span class="k">def</span><span class="w"> </span><span class="nf">estimated</span><span class="p">(</span><span class="n">state</span><span class="p">:</span> <span class="n">PoolState</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+</span><span id="line-96"><span class="w">    </span><span class="sd">"""Hwang's pool size for the rate of broken items seen so far (Laplace's estimate).</span>
+</span><span id="line-97">
+</span><span id="line-98"><span class="sd">    &gt;&gt;&gt; estimated(PoolState(total=100, remaining=80, culprits=1))</span>
+</span><span id="line-99"><span class="sd">    8</span>
+</span><span id="line-100"><span class="sd">    """</span>
+</span><span id="line-101">    <span class="n">rate</span> <span class="o">=</span> <span class="p">(</span><span class="n">state</span><span class="o">.</span><span class="n">culprits</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span> <span class="o">/</span> <span class="p">(</span><span class="n">state</span><span class="o">.</span><span class="n">settled</span> <span class="o">+</span> <span class="mi">2</span><span class="p">)</span>
+</span><span id="line-102">    <span class="k">return</span> <span class="n">_hwang</span><span class="p">(</span><span class="n">state</span><span class="o">.</span><span class="n">remaining</span><span class="p">,</span> <span class="n">state</span><span class="o">.</span><span class="n">remaining</span> <span class="o">*</span> <span class="n">rate</span><span class="p">)</span></div>
 
-</span><span id="line-102">
 </span><span id="line-103">
-</span><span id="line-104"><span class="k">def</span><span class="w"> </span><span class="nf">_coarse</span><span class="p">(</span><span class="n">total</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">halvings</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
-</span><span id="line-105"><span class="w">    </span><span class="sd">"""The exponent of the largest power of two within ``total / 2**halvings``."""</span>
-</span><span id="line-106">    <span class="k">return</span> <span class="nb">max</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">total</span><span class="o">.</span><span class="n">bit_length</span><span class="p">()</span> <span class="o">-</span> <span class="mi">1</span> <span class="o">-</span> <span class="n">halvings</span><span class="p">)</span>
-</span><span id="line-107">
+</span><span id="line-104">
+</span><span id="line-105"><span class="k">def</span><span class="w"> </span><span class="nf">_coarse</span><span class="p">(</span><span class="n">total</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">halvings</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+</span><span id="line-106"><span class="w">    </span><span class="sd">"""The exponent of the largest power of two within ``total / 2**halvings``."""</span>
+</span><span id="line-107">    <span class="k">return</span> <span class="nb">max</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">total</span><span class="o">.</span><span class="n">bit_length</span><span class="p">()</span> <span class="o">-</span> <span class="mi">1</span> <span class="o">-</span> <span class="n">halvings</span><span class="p">)</span>
 </span><span id="line-108">
+</span><span id="line-109">
 <div class="viewcode-block" id="zigzag">
 <a class="viewcode-back" href="../../_autosummary/culpa.pooling.html#culpa.pooling.zigzag">[docs]</a>
-</span><span id="line-109"><span class="k">def</span><span class="w"> </span><span class="nf">zigzag</span><span class="p">(</span><span class="n">state</span><span class="p">:</span> <span class="n">PoolState</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
-</span><span id="line-110"><span class="w">    </span><span class="sd">"""Twice the last pool after a pass, half of it after a failure; no estimate.</span>
-</span><span id="line-111">
-</span><span id="line-112"><span class="sd">    &gt;&gt;&gt; [zigzag(PoolState(64, 64, failures=f)) for f in [(), (False,), (True, True)]]</span>
-</span><span id="line-113"><span class="sd">    [16, 32, 4]</span>
-</span><span id="line-114"><span class="sd">    """</span>
-</span><span id="line-115">    <span class="n">exponent</span> <span class="o">=</span> <span class="n">_coarse</span><span class="p">(</span><span class="n">state</span><span class="o">.</span><span class="n">total</span><span class="p">,</span> <span class="n">ZIGZAG_HALVINGS</span><span class="p">)</span>
-</span><span id="line-116">    <span class="n">top</span> <span class="o">=</span> <span class="n">_coarse</span><span class="p">(</span><span class="n">state</span><span class="o">.</span><span class="n">total</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span>
-</span><span id="line-117">    <span class="k">for</span> <span class="n">failed</span> <span class="ow">in</span> <span class="n">state</span><span class="o">.</span><span class="n">failures</span><span class="p">:</span>
-</span><span id="line-118">        <span class="n">exponent</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">exponent</span> <span class="o">-</span> <span class="mi">1</span><span class="p">)</span> <span class="k">if</span> <span class="n">failed</span> <span class="k">else</span> <span class="nb">min</span><span class="p">(</span><span class="n">top</span><span class="p">,</span> <span class="n">exponent</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span>
-</span><span id="line-119">    <span class="k">return</span> <span class="mi">2</span><span class="o">**</span><span class="n">exponent</span></div>
+</span><span id="line-110"><span class="k">def</span><span class="w"> </span><span class="nf">zigzag</span><span class="p">(</span><span class="n">state</span><span class="p">:</span> <span class="n">PoolState</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+</span><span id="line-111"><span class="w">    </span><span class="sd">"""Twice the last pool after a pass, half of it after a failure; no estimate.</span>
+</span><span id="line-112">
+</span><span id="line-113"><span class="sd">    &gt;&gt;&gt; [zigzag(PoolState(64, 64, failures=f)) for f in [(), (False,), (True, True)]]</span>
+</span><span id="line-114"><span class="sd">    [16, 32, 4]</span>
+</span><span id="line-115"><span class="sd">    """</span>
+</span><span id="line-116">    <span class="n">exponent</span> <span class="o">=</span> <span class="n">_coarse</span><span class="p">(</span><span class="n">state</span><span class="o">.</span><span class="n">total</span><span class="p">,</span> <span class="n">ZIGZAG_HALVINGS</span><span class="p">)</span>
+</span><span id="line-117">    <span class="n">top</span> <span class="o">=</span> <span class="n">_coarse</span><span class="p">(</span><span class="n">state</span><span class="o">.</span><span class="n">total</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span>
+</span><span id="line-118">    <span class="k">for</span> <span class="n">failed</span> <span class="ow">in</span> <span class="n">state</span><span class="o">.</span><span class="n">failures</span><span class="p">:</span>
+</span><span id="line-119">        <span class="n">exponent</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">exponent</span> <span class="o">-</span> <span class="mi">1</span><span class="p">)</span> <span class="k">if</span> <span class="n">failed</span> <span class="k">else</span> <span class="nb">min</span><span class="p">(</span><span class="n">top</span><span class="p">,</span> <span class="n">exponent</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span>
+</span><span id="line-120">    <span class="k">return</span> <span class="mi">2</span><span class="o">**</span><span class="n">exponent</span></div>
 
-</span><span id="line-120">
 </span><span id="line-121">
+</span><span id="line-122">
 <div class="viewcode-block" id="gallop">
 <a class="viewcode-back" href="../../_autosummary/culpa.pooling.html#culpa.pooling.gallop">[docs]</a>
-</span><span id="line-122"><span class="k">def</span><span class="w"> </span><span class="nf">gallop</span><span class="p">(</span><span class="n">state</span><span class="p">:</span> <span class="n">PoolState</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
-</span><span id="line-123"><span class="w">    </span><span class="sd">"""Double from a coarse start until a pool fails, then :func:`estimated`.</span>
-</span><span id="line-124">
-</span><span id="line-125"><span class="sd">    &gt;&gt;&gt; [gallop(PoolState(64, 64, failures=f)) for f in [(), (False,), (False, False)]]</span>
-</span><span id="line-126"><span class="sd">    [8, 16, 32]</span>
-</span><span id="line-127"><span class="sd">    &gt;&gt;&gt; gallop(PoolState(64, 40, culprits=1, failures=(False, False, True)))</span>
-</span><span id="line-128"><span class="sd">    8</span>
-</span><span id="line-129"><span class="sd">    """</span>
-</span><span id="line-130">    <span class="k">if</span> <span class="nb">any</span><span class="p">(</span><span class="n">state</span><span class="o">.</span><span class="n">failures</span><span class="p">):</span>
-</span><span id="line-131">        <span class="k">return</span> <span class="n">estimated</span><span class="p">(</span><span class="n">state</span><span class="p">)</span>
-</span><span id="line-132">    <span class="k">return</span> <span class="mi">2</span> <span class="o">**</span> <span class="p">(</span><span class="n">_coarse</span><span class="p">(</span><span class="n">state</span><span class="o">.</span><span class="n">total</span><span class="p">,</span> <span class="n">GALLOP_HALVINGS</span><span class="p">)</span> <span class="o">+</span> <span class="nb">len</span><span class="p">(</span><span class="n">state</span><span class="o">.</span><span class="n">failures</span><span class="p">))</span></div>
+</span><span id="line-123"><span class="k">def</span><span class="w"> </span><span class="nf">gallop</span><span class="p">(</span><span class="n">state</span><span class="p">:</span> <span class="n">PoolState</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+</span><span id="line-124"><span class="w">    </span><span class="sd">"""Double from a coarse start until a pool fails, then :func:`estimated`.</span>
+</span><span id="line-125">
+</span><span id="line-126"><span class="sd">    &gt;&gt;&gt; [gallop(PoolState(64, 64, failures=f)) for f in [(), (False,), (False, False)]]</span>
+</span><span id="line-127"><span class="sd">    [8, 16, 32]</span>
+</span><span id="line-128"><span class="sd">    &gt;&gt;&gt; gallop(PoolState(64, 40, culprits=1, failures=(False, False, True)))</span>
+</span><span id="line-129"><span class="sd">    8</span>
+</span><span id="line-130"><span class="sd">    """</span>
+</span><span id="line-131">    <span class="k">if</span> <span class="nb">any</span><span class="p">(</span><span class="n">state</span><span class="o">.</span><span class="n">failures</span><span class="p">):</span>
+</span><span id="line-132">        <span class="k">return</span> <span class="n">estimated</span><span class="p">(</span><span class="n">state</span><span class="p">)</span>
+</span><span id="line-133">    <span class="k">return</span> <span class="mi">2</span> <span class="o">**</span> <span class="p">(</span><span class="n">_coarse</span><span class="p">(</span><span class="n">state</span><span class="o">.</span><span class="n">total</span><span class="p">,</span> <span class="n">GALLOP_HALVINGS</span><span class="p">)</span> <span class="o">+</span> <span class="nb">len</span><span class="p">(</span><span class="n">state</span><span class="o">.</span><span class="n">failures</span><span class="p">))</span></div>
 
-</span><span id="line-133">
 </span><span id="line-134">
-</span><span id="line-135"><span class="c1">#: The pool-size rules, by the name a CLI or a config gives them.</span>
-</span><span id="line-136"><span class="n">POOL_SIZES</span><span class="p">:</span> <span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">PoolSize</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
-</span><span id="line-137">    <span class="s2">"estimated"</span><span class="p">:</span> <span class="n">estimated</span><span class="p">,</span>
-</span><span id="line-138">    <span class="s2">"zigzag"</span><span class="p">:</span> <span class="n">zigzag</span><span class="p">,</span>
-</span><span id="line-139">    <span class="s2">"gallop"</span><span class="p">:</span> <span class="n">gallop</span><span class="p">,</span>
-</span><span id="line-140"><span class="p">}</span>
-</span><span id="line-141">
+</span><span id="line-135">
+</span><span id="line-136"><span class="c1">#: The pool-size rules, by the name a CLI or a config gives them.</span>
+</span><span id="line-137"><span class="n">POOL_SIZES</span><span class="p">:</span> <span class="n">Dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">PoolSize</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
+</span><span id="line-138">    <span class="s2">"estimated"</span><span class="p">:</span> <span class="n">estimated</span><span class="p">,</span>
+</span><span id="line-139">    <span class="s2">"zigzag"</span><span class="p">:</span> <span class="n">zigzag</span><span class="p">,</span>
+</span><span id="line-140">    <span class="s2">"gallop"</span><span class="p">:</span> <span class="n">gallop</span><span class="p">,</span>
+</span><span id="line-141"><span class="p">}</span>
 </span><span id="line-142">
+</span><span id="line-143"><span class="c1">#: The rule used when neither ``pool_size`` nor ``p`` is given. Little broken is the</span>
+</span><span id="line-144"><span class="c1">#: usual case, where ``gallop`` saves runs; ``'estimated'`` was the default up to 0.0.17.</span>
+</span><span id="line-145"><span class="n">DEFAULT_POOL_SIZE</span> <span class="o">=</span> <span class="s2">"gallop"</span>
+</span><span id="line-146">
+</span><span id="line-147">
 <div class="viewcode-block" id="as_pool_size">
 <a class="viewcode-back" href="../../_autosummary/culpa.pooling.html#culpa.pooling.as_pool_size">[docs]</a>
-</span><span id="line-143"><span class="k">def</span><span class="w"> </span><span class="nf">as_pool_size</span><span class="p">(</span>
-</span><span id="line-144">    <span class="n">pool_size</span><span class="p">:</span> <span class="n">Union</span><span class="p">[</span><span class="kc">None</span><span class="p">,</span> <span class="nb">str</span><span class="p">,</span> <span class="n">PoolSize</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">p</span><span class="p">:</span> <span class="n">Union</span><span class="p">[</span><span class="kc">None</span><span class="p">,</span> <span class="nb">float</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
-</span><span id="line-145"><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">PoolSize</span><span class="p">:</span>
-</span><span id="line-146"><span class="w">    </span><span class="sd">"""The rule meant by ``pool_size`` (a name of :data:`POOL_SIZES`, or a rule) and ``p``.</span>
-</span><span id="line-147">
-</span><span id="line-148"><span class="sd">    &gt;&gt;&gt; as_pool_size() is estimated, as_pool_size('zigzag') is zigzag</span>
-</span><span id="line-149"><span class="sd">    (True, True)</span>
-</span><span id="line-150"><span class="sd">    &gt;&gt;&gt; as_pool_size('zigzag', p=0.1)</span>
-</span><span id="line-151"><span class="sd">    Traceback (most recent call last):</span>
-</span><span id="line-152"><span class="sd">    ...</span>
-</span><span id="line-153"><span class="sd">    ValueError: Give p (pools are sized for that rate) or pool_size, not both.</span>
-</span><span id="line-154"><span class="sd">    """</span>
-</span><span id="line-155">    <span class="k">if</span> <span class="n">pool_size</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-</span><span id="line-156">        <span class="k">return</span> <span class="n">estimated</span> <span class="k">if</span> <span class="n">p</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">at_rate</span><span class="p">(</span><span class="n">p</span><span class="p">)</span>
-</span><span id="line-157">    <span class="k">if</span> <span class="n">p</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-</span><span id="line-158">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
-</span><span id="line-159">            <span class="s2">"Give p (pools are sized for that rate) or pool_size, not both."</span>
-</span><span id="line-160">        <span class="p">)</span>
-</span><span id="line-161">    <span class="k">if</span> <span class="nb">callable</span><span class="p">(</span><span class="n">pool_size</span><span class="p">):</span>
-</span><span id="line-162">        <span class="k">return</span> <span class="n">pool_size</span>
-</span><span id="line-163">    <span class="k">if</span> <span class="n">pool_size</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">POOL_SIZES</span><span class="p">:</span>
-</span><span id="line-164">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
-</span><span id="line-165">            <span class="sa">f</span><span class="s2">"pool_size is one of </span><span class="si">{</span><span class="nb">sorted</span><span class="p">(</span><span class="n">POOL_SIZES</span><span class="p">)</span><span class="si">}</span><span class="s2"> or a function, not </span><span class="si">{</span><span class="n">pool_size</span><span class="si">!r}</span><span class="s2">."</span>
-</span><span id="line-166">        <span class="p">)</span>
-</span><span id="line-167">    <span class="k">return</span> <span class="n">POOL_SIZES</span><span class="p">[</span><span class="n">pool_size</span><span class="p">]</span></div>
+</span><span id="line-148"><span class="k">def</span><span class="w"> </span><span class="nf">as_pool_size</span><span class="p">(</span>
+</span><span id="line-149">    <span class="n">pool_size</span><span class="p">:</span> <span class="n">Union</span><span class="p">[</span><span class="kc">None</span><span class="p">,</span> <span class="nb">str</span><span class="p">,</span> <span class="n">PoolSize</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">p</span><span class="p">:</span> <span class="n">Union</span><span class="p">[</span><span class="kc">None</span><span class="p">,</span> <span class="nb">float</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
+</span><span id="line-150"><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">PoolSize</span><span class="p">:</span>
+</span><span id="line-151"><span class="w">    </span><span class="sd">"""The rule meant by ``pool_size`` (a name of :data:`POOL_SIZES`, or a rule) and ``p``.</span>
+</span><span id="line-152">
+</span><span id="line-153"><span class="sd">    &gt;&gt;&gt; as_pool_size() is gallop, as_pool_size('estimated') is estimated</span>
+</span><span id="line-154"><span class="sd">    (True, True)</span>
+</span><span id="line-155"><span class="sd">    &gt;&gt;&gt; as_pool_size('zigzag', p=0.1)</span>
+</span><span id="line-156"><span class="sd">    Traceback (most recent call last):</span>
+</span><span id="line-157"><span class="sd">    ...</span>
+</span><span id="line-158"><span class="sd">    ValueError: Give p (pools are sized for that rate) or pool_size, not both.</span>
+</span><span id="line-159"><span class="sd">    """</span>
+</span><span id="line-160">    <span class="k">if</span> <span class="n">pool_size</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="line-161">        <span class="k">return</span> <span class="n">POOL_SIZES</span><span class="p">[</span><span class="n">DEFAULT_POOL_SIZE</span><span class="p">]</span> <span class="k">if</span> <span class="n">p</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">at_rate</span><span class="p">(</span><span class="n">p</span><span class="p">)</span>
+</span><span id="line-162">    <span class="k">if</span> <span class="n">p</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="line-163">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+</span><span id="line-164">            <span class="s2">"Give p (pools are sized for that rate) or pool_size, not both."</span>
+</span><span id="line-165">        <span class="p">)</span>
+</span><span id="line-166">    <span class="k">if</span> <span class="nb">callable</span><span class="p">(</span><span class="n">pool_size</span><span class="p">):</span>
+</span><span id="line-167">        <span class="k">return</span> <span class="n">pool_size</span>
+</span><span id="line-168">    <span class="k">if</span> <span class="n">pool_size</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">POOL_SIZES</span><span class="p">:</span>
+</span><span id="line-169">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+</span><span id="line-170">            <span class="sa">f</span><span class="s2">"pool_size is one of </span><span class="si">{</span><span class="nb">sorted</span><span class="p">(</span><span class="n">POOL_SIZES</span><span class="p">)</span><span class="si">}</span><span class="s2"> or a function, not </span><span class="si">{</span><span class="n">pool_size</span><span class="si">!r}</span><span class="s2">."</span>
+</span><span id="line-171">        <span class="p">)</span>
+</span><span id="line-172">    <span class="k">return</span> <span class="n">POOL_SIZES</span><span class="p">[</span><span class="n">pool_size</span><span class="p">]</span></div>
 
-</span><span id="line-168">
-</span><span id="line-169">
+</span><span id="line-173">
+</span><span id="line-174">
 <div class="viewcode-block" id="next_pool_size">
 <a class="viewcode-back" href="../../_autosummary/culpa.pooling.html#culpa.pooling.next_pool_size">[docs]</a>
-</span><span id="line-170"><span class="k">def</span><span class="w"> </span><span class="nf">next_pool_size</span><span class="p">(</span><span class="n">rule</span><span class="p">:</span> <span class="n">PoolSize</span><span class="p">,</span> <span class="n">state</span><span class="p">:</span> <span class="n">PoolState</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
-</span><span id="line-171"><span class="w">    </span><span class="sd">"""The size ``rule`` gives, as a whole number between 1 and the items left.</span>
-</span><span id="line-172">
-</span><span id="line-173"><span class="sd">    &gt;&gt;&gt; next_pool_size(lambda state: 7.9, PoolState(total=10, remaining=5))</span>
-</span><span id="line-174"><span class="sd">    5</span>
-</span><span id="line-175"><span class="sd">    &gt;&gt;&gt; next_pool_size(lambda state: None, PoolState(total=10, remaining=5))</span>
-</span><span id="line-176"><span class="sd">    Traceback (most recent call last):</span>
-</span><span id="line-177"><span class="sd">    ...</span>
-</span><span id="line-178"><span class="sd">    ValueError: The pool_size rule &lt;lambda&gt; answered None, not a number of items.</span>
-</span><span id="line-179"><span class="sd">    """</span>
-</span><span id="line-180">    <span class="n">answer</span> <span class="o">=</span> <span class="n">rule</span><span class="p">(</span><span class="n">state</span><span class="p">)</span>
-</span><span id="line-181">    <span class="k">try</span><span class="p">:</span>
-</span><span id="line-182">        <span class="n">size</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">answer</span><span class="p">)</span>
-</span><span id="line-183">    <span class="k">except</span> <span class="p">(</span><span class="ne">TypeError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">,</span> <span class="ne">OverflowError</span><span class="p">):</span>
-</span><span id="line-184">        <span class="n">name</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">rule</span><span class="p">,</span> <span class="s2">"__name__"</span><span class="p">,</span> <span class="nb">repr</span><span class="p">(</span><span class="n">rule</span><span class="p">))</span>
-</span><span id="line-185">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
-</span><span id="line-186">            <span class="sa">f</span><span class="s2">"The pool_size rule </span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> answered </span><span class="si">{</span><span class="n">answer</span><span class="si">!r}</span><span class="s2">, not a number of items."</span>
-</span><span id="line-187">        <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="kc">None</span>
-</span><span id="line-188">    <span class="k">return</span> <span class="nb">max</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="nb">min</span><span class="p">(</span><span class="n">size</span><span class="p">,</span> <span class="n">state</span><span class="o">.</span><span class="n">remaining</span><span class="p">))</span></div>
+</span><span id="line-175"><span class="k">def</span><span class="w"> </span><span class="nf">next_pool_size</span><span class="p">(</span><span class="n">rule</span><span class="p">:</span> <span class="n">PoolSize</span><span class="p">,</span> <span class="n">state</span><span class="p">:</span> <span class="n">PoolState</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+</span><span id="line-176"><span class="w">    </span><span class="sd">"""The size ``rule`` gives, as a whole number between 1 and the items left.</span>
+</span><span id="line-177">
+</span><span id="line-178"><span class="sd">    &gt;&gt;&gt; next_pool_size(lambda state: 7.9, PoolState(total=10, remaining=5))</span>
+</span><span id="line-179"><span class="sd">    5</span>
+</span><span id="line-180"><span class="sd">    &gt;&gt;&gt; next_pool_size(lambda state: None, PoolState(total=10, remaining=5))</span>
+</span><span id="line-181"><span class="sd">    Traceback (most recent call last):</span>
+</span><span id="line-182"><span class="sd">    ...</span>
+</span><span id="line-183"><span class="sd">    ValueError: The pool_size rule &lt;lambda&gt; answered None, not a number of items.</span>
+</span><span id="line-184"><span class="sd">    """</span>
+</span><span id="line-185">    <span class="n">answer</span> <span class="o">=</span> <span class="n">rule</span><span class="p">(</span><span class="n">state</span><span class="p">)</span>
+</span><span id="line-186">    <span class="k">try</span><span class="p">:</span>
+</span><span id="line-187">        <span class="n">size</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">answer</span><span class="p">)</span>
+</span><span id="line-188">    <span class="k">except</span> <span class="p">(</span><span class="ne">TypeError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">,</span> <span class="ne">OverflowError</span><span class="p">):</span>
+</span><span id="line-189">        <span class="n">name</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">rule</span><span class="p">,</span> <span class="s2">"__name__"</span><span class="p">,</span> <span class="nb">repr</span><span class="p">(</span><span class="n">rule</span><span class="p">))</span>
+</span><span id="line-190">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+</span><span id="line-191">            <span class="sa">f</span><span class="s2">"The pool_size rule </span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> answered </span><span class="si">{</span><span class="n">answer</span><span class="si">!r}</span><span class="s2">, not a number of items."</span>
+</span><span id="line-192">        <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="kc">None</span>
+</span><span id="line-193">    <span class="k">return</span> <span class="nb">max</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="nb">min</span><span class="p">(</span><span class="n">size</span><span class="p">,</span> <span class="n">state</span><span class="o">.</span><span class="n">remaining</span><span class="p">))</span></div>
 
 </span></code></pre></div>
     </div></div>
@@ -400,7 +405,7 @@
 </footer>
     </div>
     
-    <script src="../../_static/documentation_options.js?v=c7cdf6fe"></script>
+    <script src="../../_static/documentation_options.js?v=63b572e7"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>

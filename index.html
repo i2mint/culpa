@@ -152,7 +152,7 @@
 </div>
 <section id="how-many-runs-it-costs">
 <h2>How many runs it costs<a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#how-many-runs-it-costs" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#how-many-runs-it-costs'">¶</a></h2>
-<p>For <code class="docutils literal notranslate"><span class="pre">n</span></code> items each broken with probability <code class="docutils literal notranslate"><span class="pre">p</span></code>, no adaptive search can need fewer than <code class="docutils literal notranslate"><span class="pre">n</span> <span class="pre">h(p)</span></code> runs on average, where <code class="docutils literal notranslate"><span class="pre">h(p)</span> <span class="pre">=</span> <span class="pre">-p</span> <span class="pre">log2</span> <span class="pre">p</span> <span class="pre">-</span> <span class="pre">(1-p)</span> <span class="pre">log2(1-p)</span></code> is the binary entropy. <code class="docutils literal notranslate"><span class="pre">culpa</span></code>’s default strategy (generalised binary splitting, then conflict shrinking for interactions) measures within about 15 to 90% of that bound (the gap is largest when almost nothing is broken, where a handful of fixed runs dominate) on simulated worlds (the splitting phase alone is on the bound; the rest is the first run of everything, confirmations, and the final run of the kept set):</p>
+<p>For <code class="docutils literal notranslate"><span class="pre">n</span></code> items each broken with probability <code class="docutils literal notranslate"><span class="pre">p</span></code>, no adaptive search can need fewer than <code class="docutils literal notranslate"><span class="pre">n</span> <span class="pre">h(p)</span></code> runs on average, where <code class="docutils literal notranslate"><span class="pre">h(p)</span> <span class="pre">=</span> <span class="pre">-p</span> <span class="pre">log2</span> <span class="pre">p</span> <span class="pre">-</span> <span class="pre">(1-p)</span> <span class="pre">log2(1-p)</span></code> is the binary entropy. <code class="docutils literal notranslate"><span class="pre">culpa</span></code>’s default strategy (generalised binary splitting, then conflict shrinking for interactions) measures within about 18 to 50% of that bound (the gap is largest when almost nothing is broken, where a handful of fixed runs dominate) on simulated worlds (mean of 200 worlds per column; the splitting phase alone is on the bound; the rest is the first run of everything, confirmations, and the final run of the kept set):</p>
 <table class="docutils align-default">
 <thead>
 <tr class="row-odd"><th class="head"><p>n = 200</p></th>
@@ -173,29 +173,29 @@
 <td><p>144</p></td>
 <td><p>176</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">culpa.localize</span></code> (default, <code class="docutils literal notranslate"><span class="pre">p</span></code> estimated as it goes)</p></td>
-<td><p>17</p></td>
-<td><p>40</p></td>
-<td><p>73</p></td>
-<td><p>116</p></td>
-<td><p>172</p></td>
-<td><p>205</p></td>
-</tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">culpa.localize(...,</span> <span class="pre">p=p)</span></code> (<code class="docutils literal notranslate"><span class="pre">p</span></code> known)</p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">culpa.localize</span></code> (default, <code class="docutils literal notranslate"><span class="pre">p</span></code> not given)</p></td>
 <td><p>14</p></td>
 <td><p>36</p></td>
 <td><p>69</p></td>
-<td><p>112</p></td>
-<td><p>169</p></td>
+<td><p>111</p></td>
+<td><p>172</p></td>
+<td><p>207</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">culpa.localize(...,</span> <span class="pre">p=p)</span></code> (<code class="docutils literal notranslate"><span class="pre">p</span></code> known)</p></td>
+<td><p>12</p></td>
+<td><p>33</p></td>
+<td><p>66</p></td>
+<td><p>108</p></td>
+<td><p>168</p></td>
 <td><p>204</p></td>
 </tr>
 <tr class="row-odd"><td><p>conflict search only (<code class="docutils literal notranslate"><span class="pre">strategy='conflicts'</span></code>)</p></td>
-<td><p>13</p></td>
+<td><p>14</p></td>
 <td><p>50</p></td>
-<td><p>123</p></td>
-<td><p>234</p></td>
-<td><p>432</p></td>
-<td><p>609</p></td>
+<td><p>121</p></td>
+<td><p>231</p></td>
+<td><p>431</p></td>
+<td><p>608</p></td>
 </tr>
 <tr class="row-even"><td><p>one at a time</p></td>
 <td><p>200</p></td>
@@ -244,25 +244,25 @@
 </thead>
 <tbody>
 <tr class="row-even"><td><p>0.005</p></td>
-<td><p>15</p></td>
+<td><p>14</p></td>
 <td><p>21</p></td>
 <td><p>3.6</p></td>
 <td><p>2.9</p></td>
 </tr>
 <tr class="row-odd"><td><p>0.02</p></td>
-<td><p>39</p></td>
+<td><p>36</p></td>
 <td><p>46</p></td>
 <td><p>5.6</p></td>
 <td><p>4.0</p></td>
 </tr>
 <tr class="row-even"><td><p>0.05</p></td>
-<td><p>71</p></td>
+<td><p>69</p></td>
 <td><p>99</p></td>
 <td><p>8.9</p></td>
 <td><p>4.6</p></td>
 </tr>
 <tr class="row-odd"><td><p>0.1</p></td>
-<td><p>113</p></td>
+<td><p>111</p></td>
 <td><p>180</p></td>
 <td><p>13.9</p></td>
 <td><p>5.9</p></td>
@@ -329,7 +329,7 @@
 <h2>More<a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#more" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#more'">¶</a></h2>
 <ul>
 <li><p><code class="docutils literal notranslate"><span class="pre">risk=</span></code> (item → probability it is broken, between 0 and 1): risky items are tested alone, the rest pooled. Scores of another scale must be calibrated first: <code class="docutils literal notranslate"><span class="pre">read_spectrum(...).as_risk(p)</span></code> does it for coverage-based scores.</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">pool_size=</span></code>: how pools are sized when <code class="docutils literal notranslate"><span class="pre">p</span></code> is unknown. The default estimates <code class="docutils literal notranslate"><span class="pre">p</span></code> as it goes and starts with single items. <code class="docutils literal notranslate"><span class="pre">'gallop'</span></code> starts coarse and estimates from the first failing pool on: about 14% fewer runs at <code class="docutils literal notranslate"><span class="pre">p</span> <span class="pre">=</span> <span class="pre">0.005</span></code>, 7% at 0.02, and 1% more at 0.3 (<code class="docutils literal notranslate"><span class="pre">n</span> <span class="pre">=</span> <span class="pre">200</span></code>). <code class="docutils literal notranslate"><span class="pre">'zigzag'</span></code> never estimates: the cheapest when only a handful of items are broken, 10% dearer at 0.3 and about 28% at 0.5. Those figures are for items that break independently; when the broken ones are neighbours in name order, <code class="docutils literal notranslate"><span class="pre">'zigzag'</span></code> is the cheapest, from about 12% fewer runs for three in a row to half for twenty. A function of a <code class="docutils literal notranslate"><span class="pre">culpa.PoolState</span></code> is a rule too.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">pool_size=</span></code>: how pools are sized when <code class="docutils literal notranslate"><span class="pre">p</span></code> is unknown. The default, <code class="docutils literal notranslate"><span class="pre">'gallop'</span></code>, starts coarse and estimates <code class="docutils literal notranslate"><span class="pre">p</span></code> from the first failing pool on. <code class="docutils literal notranslate"><span class="pre">'estimated'</span></code>, the default up to 0.0.17, estimates <code class="docutils literal notranslate"><span class="pre">p</span></code> from the start and begins with single items: about 15% more runs at <code class="docutils literal notranslate"><span class="pre">p</span> <span class="pre">=</span> <span class="pre">0.005</span></code>, 7% more at 0.02, and 1% fewer at 0.3 (<code class="docutils literal notranslate"><span class="pre">n</span> <span class="pre">=</span> <span class="pre">200</span></code>). <code class="docutils literal notranslate"><span class="pre">'zigzag'</span></code> never estimates: the cheapest when only a handful of items are broken (15% fewer runs than <code class="docutils literal notranslate"><span class="pre">'gallop'</span></code> at 0.005), 9% dearer at 0.3 and about 26% at 0.5. Those figures are for items that break independently; when the broken ones are neighbours in name order, <code class="docutils literal notranslate"><span class="pre">'zigzag'</span></code> is the cheapest, from about 12% fewer runs for three in a row to half for twenty. A function of a <code class="docutils literal notranslate"><span class="pre">culpa.PoolState</span></code> is a rule too.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">clusters=</span></code>: groups of items that tend to break together (the modules of a package, the flags of a feature). The failing groups are found first, then the culprits inside each: about 60% fewer runs when most of a hit group of ten is broken, 25% fewer when a third of it is (<code class="docutils literal notranslate"><span class="pre">n</span> <span class="pre">=</span> <span class="pre">200</span></code>, <code class="docutils literal notranslate"><span class="pre">p</span> <span class="pre">=</span> <span class="pre">0.05</span></code>). Groups that mean nothing cost up to about 25% more, and about 50% more when <code class="docutils literal notranslate"><span class="pre">p=</span></code> is given too. If broken items can pass by luck, one lucky pass clears a whole group: more culprits are missed than without groups (134 against 108 of 941 at 5% false passes). <code class="docutils literal notranslate"><span class="pre">independent_components</span></code> makes groups from the files items touch.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">confirm=</span></code> an oracle that really re-runs each minimal failing set, culprits included, for flaky tests. <code class="docutils literal notranslate"><span class="pre">confirm=culpa.until_sure(evaluate)</span></code> runs it again until a flake is an unlikely explanation (<code class="docutils literal notranslate"><span class="pre">confidence=0.99</span></code>), learning how flaky the tests are as it goes; <code class="docutils literal notranslate"><span class="pre">found.confidence</span></code> then gives the probability of each conflict it ran again (none for one that also passed). Make a new one for each search: it remembers, by name, what passed. A plain oracle confirms once. False culprits and interactions in 2,000 simulated searches (40 items, 5% broken), and mean runs:</p>
 <table class="docutils align-default">
@@ -342,19 +342,19 @@
 </thead>
 <tbody>
 <tr class="row-even"><td><p>3%</p></td>
-<td><p>241 false, 20 runs</p></td>
-<td><p>27, 22 runs</p></td>
-<td><p>0, 29 runs</p></td>
+<td><p>191 false, 19 runs</p></td>
+<td><p>17, 20 runs</p></td>
+<td><p>0, 28 runs</p></td>
 </tr>
 <tr class="row-odd"><td><p>15%</p></td>
-<td><p>2,172, 30 runs</p></td>
-<td><p>555, 31 runs</p></td>
-<td><p>1, 38 runs</p></td>
+<td><p>1,683, 28 runs</p></td>
+<td><p>479, 30 runs</p></td>
+<td><p>0, 37 runs</p></td>
 </tr>
 <tr class="row-even"><td><p>30%</p></td>
-<td><p>8,638, 39 runs</p></td>
-<td><p>2,502, 41 runs</p></td>
-<td><p>27, 47 runs</p></td>
+<td><p>6,442, 37 runs</p></td>
+<td><p>2,152, 39 runs</p></td>
+<td><p>40, 46 runs</p></td>
 </tr>
 </tbody>
 </table>
@@ -372,7 +372,7 @@
 
 </section>
 </section>
-<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-23 08:44 UTC from <a href="https://github.com/i2mint/culpa/commit/21dc7c0e90c2ca25771caac9334fd9688623cbeb">21dc7c0</a> (main) · culpa 0.0.16 · <a href="about-this-build.html">about this build</a></p>
+<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-24 09:41 UTC from <a href="https://github.com/i2mint/culpa/commit/92243e3b9f35f19b9a023688c633063445ea2d96">92243e3</a> (main) · culpa 0.0.17 · <a href="about-this-build.html">about this build</a></p>
 </div></div><aside class="hidden text-sm xl:block" id="right-sidebar">
 <div class="sticky top-16 -mt-10 max-h-[calc(100vh-5rem)] h-full overflow-y-auto pt-6 space-y-2"><p class="font-medium">On this page</p>
 <ul>
@@ -394,7 +394,7 @@
 </div>
 </footer>
 </div>
-<script src="_static/documentation_options.js?v=c7cdf6fe"></script>
+<script src="_static/documentation_options.js?v=63b572e7"></script>
 <script src="_static/doctools.js?v=fd6eb6e6"></script>
 <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="_static/clipboard.min.js?v=a7894cd8"></script>

@@ -1,36 +1,36 @@
 {
   "schema_version": 1,
-  "built_at": "2026-12-23T08:44:05Z",
+  "built_at": "2026-12-24T09:41:57Z",
   "package": {
     "name": "culpa",
-    "version": "0.0.16",
+    "version": "0.0.17",
     "display_name": "culpa",
     "source": "pyproject.toml"
   },
   "git": {
     "available": true,
-    "commit": "21dc7c0e90c2ca25771caac9334fd9688623cbeb",
-    "short_commit": "21dc7c0",
+    "commit": "92243e3b9f35f19b9a023688c633063445ea2d96",
+    "short_commit": "92243e3",
     "branch": "main",
     "tags": [],
     "dirty": false,
     "remote_url": "https://github.com/i2mint/culpa",
-    "commit_url": "https://github.com/i2mint/culpa/commit/21dc7c0e90c2ca25771caac9334fd9688623cbeb",
+    "commit_url": "https://github.com/i2mint/culpa/commit/92243e3b9f35f19b9a023688c633063445ea2d96",
     "error": null
   },
   "ci": {
     "provider": "github",
     "repository": "i2mint/culpa",
-    "sha": "21dc7c0e90c2ca25771caac9334fd9688623cbeb",
+    "sha": "92243e3b9f35f19b9a023688c633063445ea2d96",
     "sha_in_history": true,
     "ref": "refs/heads/main",
     "ref_name": "main",
-    "run_id": "51289129599",
-    "run_url": "https://github.com/i2mint/culpa/actions/runs/51289129599",
+    "run_id": "51557596421",
+    "run_url": "https://github.com/i2mint/culpa/actions/runs/51557596421",
     "server_url": "https://github.com"
   },
   "tools": {
-    "epythet": "0.2.26",
+    "epythet": "0.2.32",
     "sphinx": "9.1.1",
     "docutils": "0.22.4",
     "python": "3.12.16"
@@ -56,15 +56,15 @@
   },
   "site": {
     "modules_documented": 19,
-    "objects_documented": 183
+    "objects_documented": 184
   },
   "pypi": {
     "checked": true,
-    "latest": "0.0.16",
+    "latest": "0.0.17",
     "relation": "same",
     "error": null
   },
-  "reproduce": "git clone https://github.com/i2mint/culpa && cd culpa\ngit checkout 21dc7c0e90c2ca25771caac9334fd9688623cbeb\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
+  "reproduce": "git clone https://github.com/i2mint/culpa && cd culpa\ngit checkout 92243e3b9f35f19b9a023688c633063445ea2d96\npip install \"epythet==0.2.32\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
   "warnings": [],
   "alignment": {
     "aligned": true,

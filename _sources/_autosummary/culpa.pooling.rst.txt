@@ -11,6 +11,7 @@ culpa.pooling
       ZIGZAG_HALVINGS
       PoolSize
       POOL_SIZES
+      DEFAULT_POOL_SIZE
    
    .. rubric:: Functions
 

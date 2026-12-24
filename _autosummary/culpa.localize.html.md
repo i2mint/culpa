@@ -22,9 +22,10 @@ Test all `items` together; when that fails, find the culprits and interactions.
     it); estimated from the culprits found when `None`. `'two-round'` cannot
     estimate it, and assumes [`culpa.rounds.ASSUMED_RATE`](culpa.rounds.html.md#culpa.rounds.ASSUMED_RATE).
   * **pool_size** ([`Union`](https://docs.python.org/3/library/typing.html#typing.Union)[[`None`](https://docs.python.org/3/builtins/constants.html#None), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`PoolState`](culpa.pooling.html.md#culpa.pooling.PoolState)], [`int`](https://docs.python.org/3/builtins/functions.html#int)]]) – How `'split'` sizes its pools when `p` is not known:
-    `'estimated'` (default), `'gallop'` (fewer runs when at most about one
-    item in ten is broken), `'zigzag'` (when only a handful are), or a
-    function; see [`culpa.pooling`](culpa.pooling.html.md#module-culpa.pooling).
+    `'gallop'` (default: fewer runs when at most about one item in ten is
+    broken, a few percent more otherwise), `'estimated'` (the default up
+    to 0.0.17), `'zigzag'` (when only a handful are), or a function; see
+    [`culpa.pooling`](culpa.pooling.html.md#module-culpa.pooling).
   * **risk** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Mapping`](https://docs.python.org/3/library/typing.html#typing.Mapping)[[`Hashable`](https://docs.python.org/3/library/typing.html#typing.Hashable), [`float`](https://docs.python.org/3/builtins/functions.html#float)]]) – `item -> probability it is broken`, between 0 and 1 (a
     `ValueError` otherwise). Items at [`culpa.split.ALONE_FROM`](culpa.split.html.md#culpa.split.ALONE_FROM) or above
     are tested alone; the rest are pooled (least risky first by `'split'`), and

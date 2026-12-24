@@ -1,6 +1,6 @@
 # About this build
 
-This documentation was built on **2026-12-23 08:44 UTC** from commit 21dc7c0 on branch main, for **culpa 0.0.16** (from pyproject.toml).
+This documentation was built on **2026-12-24 09:41 UTC** from commit 92243e3 on branch main, for **culpa 0.0.17** (from pyproject.toml).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -9,7 +9,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 21dc7c0e90c2ca25771caac9334fd9688623cbeb |
+| Commit              | 92243e3b9f35f19b9a023688c633063445ea2d96 |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -20,15 +20,15 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | i2mint/culpa                                                                  |
-| Run          | 51289129599                                                                   |
+| Run          | 51557596421                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | 21dc7c0e90c2ca25771caac9334fd9688623cbeb (in the history of the built commit) |
+| Event commit | 92243e3b9f35f19b9a023688c633063445ea2d96 (in the history of the built commit) |
 
 ## Tools
 
 |          |         |
 |----------|---------|
-| epythet  | 0.2.26  |
+| epythet  | 0.2.32  |
 | Sphinx   | 9.1.1   |
 | docutils | 0.22.4  |
 | Python   | 3.12.16 |
@@ -47,14 +47,14 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.0.16, the same as the documented version.
+Latest release: 0.0.17, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/culpa && cd culpa
-git checkout 21dc7c0e90c2ca25771caac9334fd9688623cbeb
-pip install "epythet==0.2.26"
+git checkout 92243e3b9f35f19b9a023688c633063445ea2d96
+pip install "epythet==0.2.32"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
 

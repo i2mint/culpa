@@ -11,13 +11,14 @@ seen so far: any `PoolState -> int` is one (the answer is clamped to the items l
   Laplace estimate). It assumes the worst at first, so it starts with single items.
 - [`zigzag()`](#culpa.pooling.zigzag): no estimate at all. Double the pool after a pass, halve it after a
   failure, starting from a quarter of the items [Cheng, Du & Xu 2014, simplified].
-- [`gallop()`](#culpa.pooling.gallop): start from an eighth of the items and double until a pool fails, then
-  estimate as [`estimated()`](#culpa.pooling.estimated) does.
+- [`gallop()`](#culpa.pooling.gallop) (the default, [`DEFAULT_POOL_SIZE`](#culpa.pooling.DEFAULT_POOL_SIZE)): start from an eighth of the
+  items and double until a pool fails, then estimate as [`estimated()`](#culpa.pooling.estimated) does.
 
 Which one, when items break independently of each other: `gallop` when little is
-expected to be broken (up to about one item in ten); `zigzag` when it is a handful of
-items at most, whatever the total; `estimated` when much may be broken; and the known
-rate (`p=`) when there is one. When the broken items are *neighbours* in the order they
+expected to be broken (up to about one item in ten), and it costs at most a few percent
+more when much is; `zigzag` when it is a handful of items at most, whatever the total;
+`estimated` when much is known to be broken; and the known rate (`p=`) when there
+is one. When the broken items are *neighbours* in the order they
 are pooled (one package of modules sorted by name), an overall rate describes neither the
 broken stretch nor the healthy rest, and `zigzag`, which follows the last few pools,
 is the cheapest: about 12% fewer runs for three in a row, half for twenty in 200.
@@ -37,6 +38,7 @@ published competitive algorithms, whose rules are more involved.
 |--------------------------------------------------------------------|----------------------------------------------------------------|
 | [`PoolSize`](#culpa.pooling.PoolSize)          | what is known so far in, the size of the next pool out.        |
 | [`POOL_SIZES`](#culpa.pooling.POOL_SIZES)        | The pool-size rules, by the name a CLI or a config gives them. |
+| [`DEFAULT_POOL_SIZE`](#culpa.pooling.DEFAULT_POOL_SIZE) | The rule used when neither `pool_size` nor `p` is given.       |
 
 ### Functions
 
@@ -52,6 +54,11 @@ published competitive algorithms, whose rules are more involved.
 
 | [`PoolState`](#culpa.pooling.PoolState)(total, remaining[, culprits, failures])   | What the splitting knows when it sizes its next pool.   |
 |------------------------------------------------------------------------------------------------------|---------------------------------------------------------|
+
+### culpa.pooling.DEFAULT_POOL_SIZE *= 'gallop'*
+
+The rule used when neither `pool_size` nor `p` is given. Little broken is the
+usual case, where `gallop` saves runs; `'estimated'` was the default up to 0.0.17.
 
 ### culpa.pooling.POOL_SIZES *: [Dict](https://docs.python.org/3/library/typing.html#typing.Dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [Callable](https://docs.python.org/3/library/typing.html#typing.Callable)[[[PoolState](#culpa.pooling.PoolState)], [int](https://docs.python.org/3/builtins/functions.html#int)]]* *= {'estimated': <function estimated>, 'gallop': <function gallop>, 'zigzag': <function zigzag>}*
 
@@ -107,7 +114,7 @@ The set is only split once it failed as a whole, so testing it again says nothin
 The rule meant by `pool_size` (a name of [`POOL_SIZES`](#culpa.pooling.POOL_SIZES), or a rule) and `p`.
 
 ```pycon
->>> as_pool_size() is estimated, as_pool_size('zigzag') is zigzag
+>>> as_pool_size() is gallop, as_pool_size('estimated') is estimated
 (True, True)
 >>> as_pool_size('zigzag', p=0.1)
 Traceback (most recent call last):

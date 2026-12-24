@@ -13,8 +13,9 @@ information-theoretic bound. It alternates two moves:
    failing half (the passing half is cleared), until one item is left.
 
 `d` is unknown here, so the pool size is a strategy ([`culpa.pooling`](culpa.pooling.html.md#module-culpa.pooling)): by default
-`d` is re-estimated before every pool from the culprits found so far (a Laplace
-estimate, or the prior rate `p` when given).
+(`'gallop'`) pools double from a coarse start until one fails, then `d` is
+re-estimated before every pool from the culprits found so far (a Laplace estimate); the
+prior rate `p` is used instead when given.
 
 Halving *infers* that the second half fails when the first passes. That holds only
 for items that fail on their own: when a pool fails because two of its items
@@ -154,8 +155,8 @@ Find the items of `items` that fail on their own, by generalised binary splittin
   * **evaluate** ([`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)], [`OutcomeLike`](culpa.base.html.md#culpa.base.OutcomeLike)]) – The oracle. Each test is `evaluate(background | pool)`.
   * **p** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`float`](https://docs.python.org/3/builtins/functions.html#float)]) – Prior probability that an item is broken. `None`: estimated as it goes.
   * **pool_size** ([`Union`](https://docs.python.org/3/library/typing.html#typing.Union)[[`None`](https://docs.python.org/3/builtins/constants.html#None), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`PoolState`](culpa.pooling.html.md#culpa.pooling.PoolState)], [`int`](https://docs.python.org/3/builtins/functions.html#int)]]) – How big the next pool is, when `p` is not known: a name of
-    [`culpa.pooling.POOL_SIZES`](culpa.pooling.html.md#culpa.pooling.POOL_SIZES) (`'estimated'`, the default;
-    `'zigzag'`; `'gallop'`) or a function of a
+    [`culpa.pooling.POOL_SIZES`](culpa.pooling.html.md#culpa.pooling.POOL_SIZES) (`'gallop'`, the default;
+    `'estimated'`; `'zigzag'`) or a function of a
     [`culpa.pooling.PoolState`](culpa.pooling.html.md#culpa.pooling.PoolState).
   * **risk** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Mapping`](https://docs.python.org/3/library/typing.html#typing.Mapping)[[`Hashable`](https://docs.python.org/3/library/typing.html#typing.Hashable), [`float`](https://docs.python.org/3/builtins/functions.html#float)]]) – `item -> probability it is broken` (see [`check_risk()`](#culpa.split.check_risk)). Items at
     or above [`ALONE_FROM`](#culpa.split.ALONE_FROM) are tested alone; the rest are pooled, least
