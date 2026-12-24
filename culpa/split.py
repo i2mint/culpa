@@ -11,8 +11,9 @@ information-theoretic bound. It alternates two moves:
    failing half (the passing half is cleared), until one item is left.
 
 ``d`` is unknown here, so the pool size is a strategy (:mod:`culpa.pooling`): by default
-``d`` is re-estimated before every pool from the culprits found so far (a Laplace
-estimate, or the prior rate ``p`` when given).
+(``'gallop'``) pools double from a coarse start until one fails, then ``d`` is
+re-estimated before every pool from the culprits found so far (a Laplace estimate); the
+prior rate ``p`` is used instead when given.
 
 Halving *infers* that the second half fails when the first passes. That holds only
 for items that fail on their own: when a pool fails because two of its items
