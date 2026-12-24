@@ -223,11 +223,17 @@ class Tier:
 
     ``cost``: one item's check, in the same unit as the oracle's run cost.
     ``catch``: the fraction of broken items it detects (its sensitivity).
+    ``false_failures``: the fraction of good items it fails all the same (a check
+    stricter than the oracle). 0, the default, is a sound check: what it fails is
+    broken, and costs no run. Otherwise :func:`funnel` prices one more search, with
+    the oracle, of what this tier failed (and every sound tier passed), so that the
+    good items among it are kept.
     """
 
     name: str
     cost: float
     catch: float
+    false_failures: float = 0.0
 
 
 @dataclass
@@ -285,11 +291,32 @@ def funnel(
       time, and it is what to do when a run cannot be made of an arbitrary subset;
     - **one at a time**: ``n`` runs.
 
+    A tier with ``false_failures`` adds runs to the big bang and to the increments:
+    what such a tier failed and every sound tier passed is searched again with the
+    oracle, apart from the rest, so that the good items among it are kept. The big
+    bang searches it adaptively (``localize(failed, evaluate, p=their_share)``),
+    the increments by Dorfman pooling, each one at a time when that is cheaper.
+    Any rate above 0 costs at least one run more for each broken item the tier
+    catches, since those are run again too, and more as the good items it fails
+    pile up. Such a tier is still worth having
+    while its ``n`` checks, plus ``run_cost`` for each run of the second search,
+    cost less than ``run_cost`` for each run it saves; compare the plans with and
+    without it:
+
+    >>> lint = Tier('lint', cost=0.5, catch=0.9, false_failures=0.05)
+    >>> with_lint = funnel(200, 0.05, run_cost=60, tiers=[lint])
+    >>> round(with_lint.best.oracle_runs), round(with_lint.best.cost)
+    (29, 1848)
+    >>> without = funnel(200, 0.05, run_cost=60)
+    >>> round(without.best.oracle_runs), round(without.best.cost)
+    (64, 3857)
+
     Args:
         n: Items to validate (modules, changes).
         p: Probability that an item is broken before any check.
         run_cost: Cost of one run of the expensive oracle (minutes, euros: any unit).
         tiers: Cheap per-item checks run first, each lowering the residual ``p``.
+            What a tier fails costs no run unless it has ``false_failures``.
         interactions: Expected number of pairs that fail only together.
 
     >>> plan = funnel(500, 0.45, run_cost=60, tiers=[Tier('compile', 0.05, 0.9)])
@@ -302,23 +329,47 @@ def funnel(
     """
     _check_p(p)
     residual = p
+    passes_good = 1.0  # the share of good items every tier passes
+    passes_sound = 1.0  # the share of broken items every sound tier passes
     tier_cost = 0.0
     notes = []
     for tier in tiers:
+        false_failures = getattr(tier, "false_failures", 0.0)
+        _check_p(false_failures)
         tier_cost += n * tier.cost
         residual *= 1 - tier.catch
-        notes.append(f"{tier.name}: {n} checks, catches {tier.catch:.0%}")
+        passes_good *= 1 - false_failures
+        if not false_failures:
+            passes_sound *= 1 - tier.catch
+        note = f"{tier.name}: {n} checks, catches {tier.catch:.0%}"
+        if false_failures:
+            note += f", fails {false_failures:.0%} of good items"
+        notes.append(note)
+    # What the unsound tiers failed and the sound ones passed, broken and good.
+    # (The main search is still priced on all n items: what is taken out of it would
+    # change its runs by a log of its size only.)
+    broken = max(0.0, n * (p * passes_sound - residual))  # not -1e-16 from rounding
+    doubted = (broken, n * (1 - p) * (1 - passes_good))
+    recheck = _recheck_runs(*doubted)
+
+    def noted(again: float) -> List[str]:
+        """The notes, with the runs this option spends searching again, if any."""
+        if not again:
+            return list(notes)
+        return notes + [f"what the tiers failed, searched again: {again:.1f} runs"]
+
     interaction_runs = interactions * 2 * math.log2(max(n, 2))
     options = []
-    bb = big_bang_runs(n, residual, interactions=interactions)
+    bb = big_bang_runs(n, residual, interactions=interactions) + recheck
     options.append(
-        Option("big bang, then localise", n, bb, tier_cost + bb * run_cost, list(notes))
+        Option("big bang, then localise", n, bb, tier_cost + bb * run_cost, noted(recheck))
     )
     k = best_increment(residual, n=n, scheme="dorfman")
     if 1 < k < n:
-        runs = n * dorfman_per_item(residual, k) + interaction_runs
+        again = _recheck_runs(*doubted, scheme="dorfman")
+        runs = n * dorfman_per_item(residual, k) + interaction_runs + again
         options.append(
-            Option("increments of k", k, runs, tier_cost + runs * run_cost, list(notes))
+            Option("increments of k", k, runs, tier_cost + runs * run_cost, noted(again))
         )
     runs = float(n) + interaction_runs
     options.append(
@@ -326,6 +377,34 @@ def funnel(
     )
     options.sort(key=lambda o: o.cost)
     return Plan(n, p, residual, options)
+
+
+def _recheck_runs(broken: float, good: float, *, scheme: str = "split") -> float:
+    """Expected runs of the oracle to search again ``broken + good`` doubted items.
+
+    The items a tier with ``false_failures`` failed: the good ones are kept only by
+    running them again. ``scheme``: ``'split'``, an adaptive search
+    (:func:`big_bang_runs`), or ``'dorfman'``, pools then each member of a failing
+    one; one at a time when that is cheaper. No good item, no search.
+
+    >>> _recheck_runs(22.5, 0.0)
+    0.0
+    >>> [round(_recheck_runs(22.5, 23.75, scheme=s), 1) for s in ('split', 'dorfman')]
+    [46.2, 46.2]
+    >>> round(_recheck_runs(0.0, 0.1), 2)      # a tenth of an item: a tenth of a run
+    0.1
+    """
+    flagged = broken + good
+    if good <= 0 or flagged <= 0:
+        return 0.0
+    q = broken / flagged
+    count = max(2, round(flagged))
+    if scheme == "dorfman":
+        k = best_increment(q, n=count, scheme="dorfman")
+        per_item = dorfman_per_item(q, k) if k > 1 else 1.0
+    else:
+        per_item = big_bang_runs(count, q) / count
+    return flagged * min(per_item, 1.0)
 
 
 @dataclass
