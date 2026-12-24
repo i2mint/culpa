@@ -60,6 +60,14 @@ found = localize(modules, tiered(compiles, unit_tests, end_to_end))
 
 `tiered` runs its oracles cheapest first and stops at the first that does not pass. Each tier must be a sound filter for the next (a set that does not compile fails its end-to-end tests too), so the expensive tier runs only on sets every cheaper one passed. Items a cheap per-item check already flagged go in `known_culprits=` and cost no runs at all.
 
+A tier that is not sound is of two kinds. One that passes a set a later tier fails only costs runs: the later tier still runs and decides. One that fails a set the last tier passes (a linter stricter than the tests, a check that fails now and then) decides wrongly, and the good items it fails are reported as culprits with nothing to tell them apart. Give the last tier alone as `confirm=` (not the tiered oracle, which would fail them again): each culprit and interaction is run again by it before it is believed, and a set it passes is kept.
+
+```python
+found = localize(modules, tiered(lint, end_to_end), confirm=end_to_end)
+found.tiers_disagree    # the sets lint failed and end_to_end passed
+found.suspected_flakes  # the sets end_to_end itself failed once, then passed
+```
+
 ## Many machines: fewer waits, more runs
 
 The default search runs one set at a time, so other machines sit idle. `strategy='two-round'` finds the culprits in two batches: every item in a few shuffled pools, then every item that no passing pool cleared, alone.
