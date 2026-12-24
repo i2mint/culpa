@@ -64,7 +64,7 @@ A tier that is not sound is of two kinds. One that passes a set a later tier fai
 
 ```python
 found = localize(modules, tiered(lint, end_to_end), confirm=end_to_end)
-found.tiers_disagree    # the sets lint failed and end_to_end passed
+found.tiers_disagree    # the smallest sets seen that lint failed and end_to_end passed
 found.suspected_flakes  # the sets end_to_end itself failed once, then passed
 ```
 

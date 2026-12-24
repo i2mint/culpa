@@ -100,6 +100,42 @@ def test_the_record_of_the_tiers_survives_the_package_wrappers(wrap):
     assert found.tiers_disagree == [frozenset({STRICT})] and not found.suspected_flakes
 
 
+@pytest.mark.parametrize("strategy", ["split", "conflicts"])
+def test_a_record_from_an_earlier_search_is_not_read_as_this_ones(strategy):
+    lint_is_strict = True  # the lint is fixed between the two searches
+    lint = lambda s: not (lint_is_strict and "x" in s)
+    full = lambda s: lint_is_strict or "x" not in s  # then the full check fails x
+    oracle = tiered(lint, full)
+    first = localize("abx", oracle, confirm=lambda s: True, strategy=strategy)
+    assert first.tiers_disagree == [frozenset("x")]
+    lint_is_strict = False
+    second = localize("abx", oracle, confirm=lambda s: True, strategy=strategy)
+    assert not second.tiers_disagree and second.suspected_flakes
+
+
+@pytest.mark.parametrize("use_cache", [True, False])
+def test_the_cheaper_tiers_run_again_only_on_sets_the_oracle_was_not_asked(use_cache):
+    checked = 0
+    for seed in range(10):
+        for tiered_confirm in (False, True):
+            w = World.random(40, p=0.05, false_fail=0.2, seed=seed)
+            oracle = tiered(lambda s: True, w.oracle)  # a sound cheap tier
+            asked, again = [], []
+
+            def spied(subset):
+                asked.append(frozenset(subset))
+                return oracle(subset)
+
+            spied.failed_early = oracle.failed_early
+            spied.cheaper_tiers = lambda s: again.append(s) or oracle.cheaper_tiers(s)
+            confirm = spied if tiered_confirm else w.oracle
+            localize(w.items, spied, confirm=confirm, use_cache=use_cache)
+            assert not set(again) & set(asked)
+            assert not (tiered_confirm and again)
+            checked += len(again)
+    assert checked  # deduced culprits `confirm` refuted were checked
+
+
 def test_the_tier_that_failed_a_set_is_remembered_until_the_last_tier_answers():
     flaky_answers = iter([False, True])
     oracle = tiered(lambda s: next(flaky_answers), as_oracle(lambda s: False))

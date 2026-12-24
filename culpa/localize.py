@@ -120,8 +120,9 @@ class Localization:
     #: passed when run again: the tiers disagree on them. Either that tier is not a sound
     #: filter (it fails what the full check passes), or the full check passed them
     #: falsely (``until_sure`` guards against false failures only). Empty without
-    #: ``confirm``, which is then the only check: see :func:`tiered`. Only the smallest:
-    #: none holds another.
+    #: ``confirm``, which is then the only check: see :func:`tiered`. The smallest of
+    #: those seen (none holds another): a disagreement seen only inside a larger one
+    #: is left out.
     tiers_disagree: List[ItemSet] = field(default_factory=list)
     #: How sure each conflict is to be real, a probability: for those run again by a
     #: ``confirm`` that says so (:func:`culpa.confidence.until_sure`), and that never passed.
@@ -269,6 +270,26 @@ def cached(evaluate: Evaluate) -> Evaluate:
     return keeping_tiers(evaluate, once)
 
 
+def _noting(evaluate: Evaluate, asked: set) -> Evaluate:
+    """``evaluate``, adding each set it is asked to ``asked``."""
+
+    def evaluate_noted(subset: ItemSet) -> OutcomeLike:
+        asked.add(frozenset(subset))
+        return evaluate(subset)
+
+    return evaluate_noted
+
+
+def _noting_many(evaluate_many: EvaluateMany, asked: set) -> EvaluateMany:
+    """:func:`_noting`, for a batch oracle."""
+
+    def evaluate_noted(subsets: Sequence[ItemSet]) -> List[OutcomeLike]:
+        asked.update(map(frozenset, subsets))
+        return evaluate_many(subsets)
+
+    return like_batch(evaluate_many, evaluate_noted)
+
+
 def _single(evaluate_many: EvaluateMany) -> Evaluate:
     """An oracle for one set, from one for a batch."""
 
@@ -348,12 +369,14 @@ def tiered(
     ([['long_line']], [])
 
     The returned oracle remembers, in ``failed_early``, each set a tier before the
-    last failed (set -> that tier's index), until the last tier fails it too; for as
-    long as the oracle lives, across searches. ``cheaper_tiers(subset)`` runs every
+    last failed (set -> that tier's index), until it is run again and no tier before
+    the last fails it, or the last fails it too. ``cheaper_tiers(subset)`` runs every
     tier but the last on a set, and records it there if one fails it: when ``confirm``
-    passes a set this oracle never ran (a culprit the splitting only deduced),
-    :func:`localize` asks it, so that the smallest set is named. Those runs are
-    cheap tiers only, not counted in ``runs`` (``on_tier`` sees them).
+    passes a set this oracle did not run in the search (a culprit the splitting only
+    deduced), :func:`localize` asks it, so that the smallest set is named; not when
+    ``confirm`` is a tiered oracle itself, nor once ``max_seconds`` is spent. Those
+    runs are of the cheaper tiers only, not counted in ``runs`` (``on_tier`` sees
+    them), and happen with sound tiers too.
     :func:`cached` and :func:`culpa.in_threads` keep both, so give them this same
     oracle; another wrapper of yours drops them, and the disagreements are then
     reported as ``suspected_flakes``.
@@ -372,11 +395,11 @@ def tiered(
                 on_tier(index, subset, result)
             if result.verdict is not Verdict.PASS:
                 break
-        if result.verdict is Verdict.FAIL:
-            if index < last:
-                failed_early[frozenset(subset)] = index
-            else:  # the full check fails it too: the cheaper tier was right
-                failed_early.pop(frozenset(subset), None)
+        if result.verdict is Verdict.FAIL and index < last:
+            failed_early[frozenset(subset)] = index
+        elif result.verdict in (Verdict.PASS, Verdict.FAIL):
+            # Every cheaper tier passed it now, or the full check fails it too.
+            failed_early.pop(frozenset(subset), None)
         return result
 
     def cheaper_tiers(subset: ItemSet) -> Optional[int]:
@@ -390,6 +413,7 @@ def tiered(
                 return index
             if result.verdict is not Verdict.PASS:
                 return None
+        failed_early.pop(frozenset(subset), None)
         return None
 
     evaluate.failed_early = failed_early
@@ -521,10 +545,13 @@ def localize(
         (g.cheaper_tiers for g in tiered_oracles if hasattr(g, "cheaper_tiers")), None
     )
     passed_again: List[ItemSet] = []  # what `confirm` passed
+    asked: set = set()  # what the oracle was asked in this search
+    if hasattr(confirm, "failed_early"):  # a tiered `confirm` keeps its own record
+        cheaper_tiers = None
     universe = frozenset(items)
     _refuse_several_prerequisites(depends_on or {}, universe)
     risk = check_risk(risk) if risk is not None else None
-    evaluate = accepting_bools(evaluate)
+    evaluate = _noting(accepting_bools(evaluate), asked)
     if confirm is not None:
         confirm = accepting_bools(confirm)
     parents = edges_within(depends_on or {}, universe)
@@ -539,7 +566,7 @@ def localize(
     oracle = _single(prepared(one_by_one(evaluate)))
     oracle.remembers = memo.__contains__  # empty without `use_cache`, but see `confirm`
     if evaluate_many is not None:
-        evaluate_many = prepared(accepting_bools_many(evaluate_many))
+        evaluate_many = prepared(_noting_many(accepting_bools_many(evaluate_many), asked))
     if confirm is not None:
         run_again = evidence.recording(confirm, confirming=True)
 
@@ -553,8 +580,9 @@ def localize(
             outcome = run_again(subset)
             if outcome.verdict is Verdict.PASS:
                 ran = frozenset(subset)
-                if cheaper_tiers is not None and ran not in memo:
-                    cheaper_tiers(ran)  # did a cheaper tier fail it? Then it is named
+                if cheaper_tiers is not None and ran not in asked:
+                    if remaining_seconds() != 0:
+                        cheaper_tiers(ran)  # did a cheaper tier fail it? It is named
                 passed_again.append(ran)
                 memo[ran] = outcome
             return outcome
@@ -642,7 +670,7 @@ def localize(
             return any(s in record for record in failed_early for s in ran)
 
         disagree = {s for s in (*flakes, *passed_again) if tiers_failed(s)}
-        # A larger set says nothing more of the tier than one inside it.
+        # Only the smallest seen: a larger one adds nothing the list must say.
         smallest = [s for s in disagree if not any(d < s for d in disagree)]
         return {
             "suspected_flakes": [f for f in flakes if not tiers_failed(f)],
