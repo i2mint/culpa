@@ -24,6 +24,8 @@ them into interactions, and only stops on a set that passed as a whole.
 ``'conflicts'`` skips the splitting: fewer runs when nearly everything passes,
 many more as soon as several items are broken. ``'two-round'`` is for idle machines: more
 runs than ``'split'``, but the culprits are found in two batches (:mod:`culpa.rounds`).
+``'blocks'`` is between them: about the runs of ``'split'``, blocks of items split side by
+side, one block to a machine (:mod:`culpa.blocks`).
 
 Oracles of unequal cost compose with :func:`tiered`: cheap checks first, each a
 *sound filter* (if the cheap check fails, the expensive one would too), so the
@@ -68,11 +70,12 @@ from culpa.search import (
     ordered,
     quickxplain,
 )
+from culpa.blocks import block_split
 from culpa.rounds import EvaluateMany, ask_many, one_by_one, two_round_split
 from culpa.split import Split, check_risk, split_culprits
 
 #: The localisation strategies, by name.
-STRATEGIES = ("split", "conflicts", "two-round")
+STRATEGIES = ("split", "conflicts", "two-round", "blocks")
 
 
 @dataclass
@@ -351,12 +354,13 @@ def localize(
         items: What can be in or out (hashable ids; they are ordered by ``str``).
         evaluate: The oracle, ``set -> outcome`` (or ``set -> bool``, True meaning
             good). Compose tiers with :func:`tiered`.
-        strategy: ``'split'`` (default), ``'conflicts'`` or ``'two-round'``; see the
-            module docstring.
-        evaluate_many: For ``'two-round'`` and ``'conflicts'``: the oracle for a batch of
+        strategy: ``'split'`` (default), ``'conflicts'``, ``'two-round'`` or
+            ``'blocks'``; see the module docstring.
+        evaluate_many: For every strategy but ``'split'``: the oracle for a batch of
             sets, ``[set, ...] -> [outcome, ...]``, such as
             ``culpa.in_threads(evaluate, workers=8)``. Default: ``evaluate``, one set
-            after the other. The two rounds use it, and the search for interactions
+            after the other. The two rounds and the blocks use it (as many blocks as
+            its ``at_once`` says), and the search for interactions
             (see :func:`culpa.search.find_maximal_good_sets`, also for what a budget
             does to it). A run nothing can be
             batched with (everything together, the kept set) goes through ``evaluate``,
@@ -364,7 +368,8 @@ def localize(
         p: Prior probability that an item is broken (``'split'`` sizes its pools from
             it); estimated from the culprits found when ``None``. ``'two-round'`` cannot
             estimate it, and assumes :data:`culpa.rounds.ASSUMED_RATE`.
-        pool_size: How ``'split'`` sizes its pools when ``p`` is not known:
+        pool_size: How ``'split'`` and ``'blocks'`` size their pools when ``p`` is not
+            known:
             ``'gallop'`` (default: fewer runs when at most about one item in ten is
             broken, a few percent more otherwise), ``'estimated'`` (the default up
             to 0.0.17), ``'zigzag'`` (when only a handful are), or a function; see
@@ -417,8 +422,12 @@ def localize(
     in_rounds = strategy == "two-round"
     if evaluate_many is not None and strategy == "split":
         raise ValueError(
-            "evaluate_many is for strategy='two-round' or 'conflicts': "
+            "evaluate_many is for strategy='two-round', 'blocks' or 'conflicts': "
             "'split' runs one set at a time."
+        )
+    if strategy == "blocks" and clusters is not None:
+        raise ValueError(
+            "clusters are for strategy='split': 'blocks' splits blocks of neighbours."
         )
     if in_rounds and (pool_size is not None or clusters is not None):
         raise ValueError(
@@ -491,6 +500,9 @@ def localize(
                 depends_on=parents,
                 **options,
             )
+
+    if strategy == "blocks":
+        split = partial(block_split, evaluate_many=evaluate_many, depends_on=parents)
 
     split_runs = split_rounds = 0
     flakes: List[ItemSet] = []
