@@ -130,7 +130,7 @@ Runs and waits until the first largest working set, 16 machines (mean of 200 sim
 | 200 | 0.1 | 148, 111 | 215, 17 |
 | 200 | 0.2 | 205, 172 | 259, 20 |
 
-**Between two rounds and one at a time: blocks side by side.** `strategy="blocks"` cuts the items into one block per machine (at least 8 items each) and splits every block as the default search does. Each block's next run goes into one batch, so a wait is the slowest block's next run. Unless `p` is given, each block is first run whole, and the blocks share what they learn about how much is broken. With the default pool size, from about one item in twenty broken, the runs are within a few percent of the default search's; when almost none are broken, the blocks' first runs add up (18 runs against 14 below). The waits are a few more than two rounds take, for far fewer runs:
+**Between two rounds and one at a time: blocks side by side.** `strategy="blocks"` cuts the items into one block per machine (at least 8 items each) and splits every block as the default search does. Each block's next run goes into one batch, so a wait is the slowest block's next run. Unless `p` is given, each block is first run whole, and the blocks share what they learn about how much is broken. With the default pool size, from about one item in twenty broken, the runs are within about 8% of the default search's; when almost none are broken, the blocks' first runs add up (18 runs against 14 below). The waits are a few more than two rounds take, for far fewer runs:
 
 ```python
 found = localize(
