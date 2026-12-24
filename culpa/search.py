@@ -781,18 +781,26 @@ def find_maximal_good_sets(
             """``evaluate_many``, a batch of at most ``at_once`` at a time, each a wait.
 
             A batch asks for no more sets than the runs left pay for, at what the
-            dearest answer so far took. What ends the split ends the batch too, and is
-            kept: the sets not run are answered ERROR, which stops the split.
+            dearest answer so far took. What ends the split (a budget spent, an ERROR)
+            ends the batches too, and is kept: a set not run is answered from the
+            oracle's memory when it remembers it, else ERROR, which stops the split.
             """
             sets = [close_down(s, parents) if parents else frozenset(s) for s in subsets]
             outcomes: List[OutcomeLike] = []
             while len(outcomes) < len(sets):
-                # The splitter looked at its budget before asking: the first batch runs.
-                spent = run_budget_spent() if outcomes else None
-                if spent is not None:
+                spent = run_budget_spent()
+                if spent is not None and not aborted:
                     aborted.append(_OutOfBudget(spent))
-                    rest = sets[len(outcomes) :]
-                    return outcomes + [Outcome(s, Verdict.ERROR, note=spent) for s in rest]
+                if aborted:
+                    why = getattr(aborted[0], "why", str(aborted[0]))
+                    for subset in sets[len(outcomes) :]:
+                        known = from_log(subset)
+                        if known is None:
+                            known = Outcome(subset, Verdict.ERROR, note=why)
+                        else:
+                            counted(subset, known)
+                        outcomes.append(known)
+                    return outcomes
                 size = batch_size
                 if max_evaluations is not None:
                     left = max_evaluations - state.evaluations

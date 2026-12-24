@@ -201,3 +201,51 @@ def test_a_serial_batch_oracle_gives_one_set_at_a_time_and_a_wait_for_each():
     )
     assert sizes and set(sizes) == {1}
     assert state.rounds == state.evaluations
+
+
+def test_no_batch_is_asked_after_one_that_answered_error():
+    world = World.random(60, 0.15, seed=3)
+    given, broke, after = [], [], []
+
+    def evaluate(subset):
+        if broke:
+            after.append(subset)
+        elif given and given[0] is not None:  # the split's first run cannot be made
+            broke.append(subset)
+            return Outcome(subset, Verdict.ERROR, note="no machine")
+        return world.oracle(subset)
+
+    state = _search(world, _spy(given), at_once=4, evaluate=evaluate)
+    assert state.error == "no machine" and broke
+    # The rest of the batch of four that held the ERROR, and nothing after it.
+    assert len(after) <= 3
+
+
+def test_the_waits_of_answers_of_several_runs_are_counted():
+    world = World.random(60, 0.15, seed=3)
+    given = []
+
+    def thrice(subset):
+        outcome = world.oracle(subset)
+        return SimpleNamespace(subset=subset, verdict=outcome.verdict, runs=3)
+
+    state = _search(world, _spy(given), at_once=4, evaluate=thrice)
+    assert state.rounds % 3 == 0 and state.evaluations == 3 * world.runs
+
+
+def test_a_batched_split_runs_each_set_with_what_it_needs():
+    world = World.random(40, 0.1, seed=5)
+    needs = {world.items[k + 1]: world.items[k] for k in range(0, 40, 4)}
+    asked = []
+
+    def bare(items, evaluate, *, evaluate_many=None, **options):
+        # Asks for single items, never closing them itself.
+        options.pop("depends_on", None)
+        if evaluate_many is not None:
+            asked.extend(evaluate_many([frozenset({i}) for i in items]))
+        return split_culprits(items, evaluate, **options)
+
+    _search(world, bare, depends_on=needs)
+    assert asked
+    for outcome in asked:
+        assert all(needs[i] in outcome.subset for i in outcome.subset if i in needs)
