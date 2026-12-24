@@ -770,7 +770,7 @@ def test_p_and_pool_size_say_how_clusters_are_pooled():
         split_clusters(items, ev, clusters=pairs, **kwargs)
         return ran[0]
 
-    assert len(first_pool()) == 2  # one cluster: the estimate starts high
+    assert len(first_pool()) == 2  # one cluster: gallop starts from an eighth of 8
     assert len(first_pool(p=0.01)) == 16
     seen = []
     assert len(first_pool(pool_size=lambda state: seen.append(state) or 3)) == 6

@@ -81,7 +81,7 @@ def cluster_groups(
 
 
 def _not_all_at_once(state: PoolState) -> int:
-    """The default pool size, but never the whole cluster: it was just seen failing.
+    """Hwang's estimated size, but never the whole cluster: it was just seen failing.
 
     >>> _not_all_at_once(PoolState(total=2, remaining=2, culprits=0))
     1

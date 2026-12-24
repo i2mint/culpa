@@ -43,7 +43,7 @@ For `n` items each broken with probability `p`, no adaptive search can need fewe
 | n = 200 | p = 0.005 | 0.02 | 0.05 | 0.1 | 0.2 | 0.3 |
 |---|---|---|---|---|---|---|
 | information bound | 9 | 28 | 57 | 94 | 144 | 176 |
-| `culpa.localize` (default, `p` estimated as it goes) | 14 | 36 | 69 | 111 | 172 | 207 |
+| `culpa.localize` (default, `p` not given) | 14 | 36 | 69 | 111 | 172 | 207 |
 | `culpa.localize(..., p=p)` (`p` known) | 12 | 33 | 66 | 108 | 168 | 204 |
 | conflict search only (`strategy='conflicts'`) | 14 | 50 | 121 | 231 | 431 | 608 |
 | one at a time | 200 | 200 | 200 | 200 | 200 | 200 |
@@ -131,9 +131,9 @@ With an adaptive search the pool size barely matters below the ceiling, so the b
 
   | good runs that fail | no `confirm` | `confirm=evaluate` | `confirm=until_sure(evaluate)` |
   |---|---|---|---|
-  | 3% | 241 false, 20 runs | 27, 22 runs | 0, 29 runs |
-  | 15% | 2,172, 30 runs | 555, 31 runs | 1, 38 runs |
-  | 30% | 8,638, 39 runs | 2,502, 41 runs | 27, 47 runs |
+  | 3% | 191 false, 19 runs | 17, 20 runs | 0, 28 runs |
+  | 15% | 1,683, 28 runs | 479, 30 runs | 0, 37 runs |
+  | 30% | 6,442, 37 runs | 2,152, 39 runs | 40, 46 runs |
 
   Two limits. Above 20% flaky failures the "99%" is too hopeful (up to 2% wrong at 30%, 7% at 50%, more with fewer than 30 items): ask for `confidence=0.999`, and at 50% give `flake_rate=` too. And it trusts a pass: at 15% flaky failures, when 5% of the runs of a broken item pass by luck, it kept 24% of the broken items, against 7% with `confirm=evaluate`, for about twice the runs.
 - `all_conflicts=True`: every minimal failing set, not only those standing between you and one maximal good set; the result's `conflicts_complete` says whether the search finished. By default `exhausted` means the kept set is maximal (it ran as a whole and passed, and adding back any dropped item fails). The result's `cheapest_proven` is false when another set may drop less: many interactions overlap (hundreds of pairs, or some dozens of large ones), too many to compare every way of dropping items (`max_checks=None` compares them however long it takes), or prerequisites made the kept set drop more than the interactions ask for.
