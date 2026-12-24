@@ -12,6 +12,7 @@ culpa.base
       ItemSet
       Evaluate
       EvaluateMany
+      TIER_RECORD
    
    .. rubric:: Functions
 
@@ -23,6 +24,7 @@ culpa.base
       ask_many
       confidence_of
       item_set
+      keeping_tiers
       like_batch
       runs_of
       runs_taken

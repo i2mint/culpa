@@ -166,6 +166,9 @@ module, a merge conflict naming a change), searched first;</p></li>
 <tr class="row-even"><td><p><a class="reference internal" href="#culpa.base.EvaluateMany" title="culpa.base.EvaluateMany"><code class="xref py py-obj docutils literal notranslate"><span class="pre">EvaluateMany</span></code></a></p></td>
 <td><p>the sets of one round in, their outcomes out, in the same order.</p></td>
 </tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#culpa.base.TIER_RECORD" title="culpa.base.TIER_RECORD"><code class="xref py py-obj docutils literal notranslate"><span class="pre">TIER_RECORD</span></code></a></p></td>
+<td><p>What an oracle made by <code class="xref py py-func docutils literal notranslate"><span class="pre">culpa.tiered()</span></code> says of its tiers, kept by the wrappers.</p></td>
+</tr>
 </tbody>
 </table>
 <p class="rubric">Functions</p>
@@ -189,22 +192,25 @@ module, a merge conflict naming a change), searched first;</p></li>
 <tr class="row-even"><td><p><a class="reference internal" href="#culpa.base.item_set" title="culpa.base.item_set"><code class="xref py py-obj docutils literal notranslate"><span class="pre">item_set</span></code></a>(items)</p></td>
 <td><p>Normalize any iterable of items into a <code class="docutils literal notranslate"><span class="pre">frozenset</span></code>.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#culpa.base.like_batch" title="culpa.base.like_batch"><code class="xref py py-obj docutils literal notranslate"><span class="pre">like_batch</span></code></a>(many, wrapper)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#culpa.base.keeping_tiers" title="culpa.base.keeping_tiers"><code class="xref py py-obj docutils literal notranslate"><span class="pre">keeping_tiers</span></code></a>(wrapped, wrapper)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">wrapper</span></code>, with what <code class="docutils literal notranslate"><span class="pre">wrapped</span></code> (a <code class="xref py py-func docutils literal notranslate"><span class="pre">culpa.tiered()</span></code> oracle) says of its tiers.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#culpa.base.like_batch" title="culpa.base.like_batch"><code class="xref py py-obj docutils literal notranslate"><span class="pre">like_batch</span></code></a>(many, wrapper)</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">wrapper</span></code>, saying of itself what <code class="docutils literal notranslate"><span class="pre">many</span></code> says: how many sets it runs at once.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#culpa.base.runs_of" title="culpa.base.runs_of"><code class="xref py py-obj docutils literal notranslate"><span class="pre">runs_of</span></code></a>(outcome)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#culpa.base.runs_of" title="culpa.base.runs_of"><code class="xref py py-obj docutils literal notranslate"><span class="pre">runs_of</span></code></a>(outcome)</p></td>
 <td><p>How many real runs <code class="docutils literal notranslate"><span class="pre">outcome</span></code> cost: none from a log, and one unless it says more.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#culpa.base.runs_taken" title="culpa.base.runs_taken"><code class="xref py py-obj docutils literal notranslate"><span class="pre">runs_taken</span></code></a>(outcome)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#culpa.base.runs_taken" title="culpa.base.runs_taken"><code class="xref py py-obj docutils literal notranslate"><span class="pre">runs_taken</span></code></a>(outcome)</p></td>
 <td><p>How many real runs <code class="docutils literal notranslate"><span class="pre">outcome</span></code> took when it was run, though it may be free now.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#culpa.base.set_key" title="culpa.base.set_key"><code class="xref py py-obj docutils literal notranslate"><span class="pre">set_key</span></code></a>(items)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#culpa.base.set_key" title="culpa.base.set_key"><code class="xref py py-obj docutils literal notranslate"><span class="pre">set_key</span></code></a>(items)</p></td>
 <td><p>A stable, hashable, JSON-friendly key for a set.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#culpa.base.sort_sets" title="culpa.base.sort_sets"><code class="xref py py-obj docutils literal notranslate"><span class="pre">sort_sets</span></code></a>(sets)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#culpa.base.sort_sets" title="culpa.base.sort_sets"><code class="xref py py-obj docutils literal notranslate"><span class="pre">sort_sets</span></code></a>(sets)</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">sets</span></code> by their <a class="reference internal" href="#culpa.base.set_key" title="culpa.base.set_key"><code class="xref py py-func docutils literal notranslate"><span class="pre">set_key()</span></code></a>, or by its text when ids of mixed types do not compare.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#culpa.base.why_unanswered" title="culpa.base.why_unanswered"><code class="xref py py-obj docutils literal notranslate"><span class="pre">why_unanswered</span></code></a>(outcome)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#culpa.base.why_unanswered" title="culpa.base.why_unanswered"><code class="xref py py-obj docutils literal notranslate"><span class="pre">why_unanswered</span></code></a>(outcome)</p></td>
 <td><p>Why <code class="docutils literal notranslate"><span class="pre">outcome</span></code> says nothing of its set, <code class="docutils literal notranslate"><span class="pre">None</span></code> when it does.</p></td>
 </tr>
 </tbody>
@@ -298,6 +304,11 @@ module, a merge conflict naming a change), searched first;</p></li>
 <dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Protocol" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Protocol</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a></p>
 <p>Anything with a <code class="docutils literal notranslate"><span class="pre">verdict</span></code>: the one attribute the search requires.</p>
 </dd></dl>
+<dl class="py data">
+<dt class="sig sig-object py" id="culpa.base.TIER_RECORD">
+<span class="sig-prename descclassname"><span class="pre">culpa.base.</span></span><span class="sig-name descname"><span class="pre">TIER_RECORD</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">('failed_early',</span> <span class="pre">'cheaper_tiers')</span></span><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#culpa.base.TIER_RECORD" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#culpa.base.TIER_RECORD'">¶</a></dt>
+<dd><p>What an oracle made by <code class="xref py py-func docutils literal notranslate"><span class="pre">culpa.tiered()</span></code> says of its tiers, kept by the wrappers.</p>
+</dd></dl>
 <dl class="py class">
 <dt class="sig sig-object py" id="culpa.base.Verdict">
 <span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">culpa.base.</span></span><span class="sig-name descname"><span class="pre">Verdict</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="o"><span class="pre">*</span></span><span class="n"><span class="pre">values</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/culpa/base.html#Verdict"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#culpa.base.Verdict" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#culpa.base.Verdict'">¶</a></dt>
@@ -384,6 +395,16 @@ module, a merge conflict naming a change), searched first;</p></li>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#frozenset" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">frozenset</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+<dl class="py function">
+<dt class="sig sig-object py" id="culpa.base.keeping_tiers">
+<span class="sig-prename descclassname"><span class="pre">culpa.base.</span></span><span class="sig-name descname"><span class="pre">keeping_tiers</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">wrapped</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">wrapper</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/culpa/base.html#keeping_tiers"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#culpa.base.keeping_tiers" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#culpa.base.keeping_tiers'">¶</a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">wrapper</span></code>, with what <code class="docutils literal notranslate"><span class="pre">wrapped</span></code> (a <code class="xref py py-func docutils literal notranslate"><span class="pre">culpa.tiered()</span></code> oracle) says of its tiers.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Callable" rel="nofollow noopener" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Callable</span></code><svg fill="currentColor" height="1em" stroke="none" viewbox="0 96 960 960" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M188 868q-11-11-11-28t11-28l436-436H400q-17 0-28.5-11.5T360 336q0-17 11.5-28.5T400 296h320q17 0 28.5 11.5T760 336v320q0 17-11.5 28.5T720 696q-17 0-28.5-11.5T680 656V432L244 868q-11 11-28 11t-28-11Z"></path></svg></a></span></p>
 </dd>
 </dl>
 </dd></dl>
@@ -493,6 +514,7 @@ compare.</p>
 </ul>
 </li>
 <li><a :data-current="activeSection === '#culpa.base.OutcomeLike'" class="reference internal" href="#culpa.base.OutcomeLike"><code class="docutils literal notranslate"><span class="pre">OutcomeLike</span></code></a></li>
+<li><a :data-current="activeSection === '#culpa.base.TIER_RECORD'" class="reference internal" href="#culpa.base.TIER_RECORD"><code class="docutils literal notranslate"><span class="pre">TIER_RECORD</span></code></a></li>
 <li><a :data-current="activeSection === '#culpa.base.Verdict'" class="reference internal" href="#culpa.base.Verdict"><code class="docutils literal notranslate"><span class="pre">Verdict</span></code></a></li>
 <li><a :data-current="activeSection === '#culpa.base.accepting_bools'" class="reference internal" href="#culpa.base.accepting_bools"><code class="docutils literal notranslate"><span class="pre">accepting_bools()</span></code></a></li>
 <li><a :data-current="activeSection === '#culpa.base.accepting_bools_many'" class="reference internal" href="#culpa.base.accepting_bools_many"><code class="docutils literal notranslate"><span class="pre">accepting_bools_many()</span></code></a></li>
@@ -500,6 +522,7 @@ compare.</p>
 <li><a :data-current="activeSection === '#culpa.base.ask_many'" class="reference internal" href="#culpa.base.ask_many"><code class="docutils literal notranslate"><span class="pre">ask_many()</span></code></a></li>
 <li><a :data-current="activeSection === '#culpa.base.confidence_of'" class="reference internal" href="#culpa.base.confidence_of"><code class="docutils literal notranslate"><span class="pre">confidence_of()</span></code></a></li>
 <li><a :data-current="activeSection === '#culpa.base.item_set'" class="reference internal" href="#culpa.base.item_set"><code class="docutils literal notranslate"><span class="pre">item_set()</span></code></a></li>
+<li><a :data-current="activeSection === '#culpa.base.keeping_tiers'" class="reference internal" href="#culpa.base.keeping_tiers"><code class="docutils literal notranslate"><span class="pre">keeping_tiers()</span></code></a></li>
 <li><a :data-current="activeSection === '#culpa.base.like_batch'" class="reference internal" href="#culpa.base.like_batch"><code class="docutils literal notranslate"><span class="pre">like_batch()</span></code></a></li>
 <li><a :data-current="activeSection === '#culpa.base.runs_of'" class="reference internal" href="#culpa.base.runs_of"><code class="docutils literal notranslate"><span class="pre">runs_of()</span></code></a></li>
 <li><a :data-current="activeSection === '#culpa.base.runs_taken'" class="reference internal" href="#culpa.base.runs_taken"><code class="docutils literal notranslate"><span class="pre">runs_taken()</span></code></a></li>
@@ -519,7 +542,7 @@ compare.</p>
 </div>
 </footer>
 </div>
-<script src="../_static/documentation_options.js?v=2fd7553c"></script>
+<script src="../_static/documentation_options.js?v=056c92e6"></script>
 <script src="../_static/doctools.js?v=fd6eb6e6"></script>
 <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

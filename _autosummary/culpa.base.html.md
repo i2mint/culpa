@@ -22,11 +22,12 @@ is one):
 
 ### Module Attributes
 
-| [`Item`](#culpa.base.Item)         | ids sort.                                                        |
-|---------------------------------------------------------------|------------------------------------------------------------------|
-| [`ItemSet`](#culpa.base.ItemSet)      | A set of items.                                                  |
-| [`Evaluate`](#culpa.base.Evaluate)     | a set in, an outcome out.                                        |
-| [`EvaluateMany`](#culpa.base.EvaluateMany) | the sets of one round in, their outcomes out, in the same order. |
+| [`Item`](#culpa.base.Item)         | ids sort.                                                                        |
+|---------------------------------------------------------------|----------------------------------------------------------------------------------|
+| [`ItemSet`](#culpa.base.ItemSet)      | A set of items.                                                                  |
+| [`Evaluate`](#culpa.base.Evaluate)     | a set in, an outcome out.                                                        |
+| [`EvaluateMany`](#culpa.base.EvaluateMany) | the sets of one round in, their outcomes out, in the same order.                 |
+| [`TIER_RECORD`](#culpa.base.TIER_RECORD)  | What an oracle made by `culpa.tiered()` says of its tiers, kept by the wrappers. |
 
 ### Functions
 
@@ -37,6 +38,7 @@ is one):
 | [`ask_many`](#culpa.base.ask_many)(evaluate_many, subsets)    | The outcomes of `subsets`, or a `ValueError` when some are missing.                                                                |
 | [`confidence_of`](#culpa.base.confidence_of)(outcome)              | The probability that a failure is real, when `outcome` gives one: `confidence`.                                                    |
 | [`item_set`](#culpa.base.item_set)(items)                     | Normalize any iterable of items into a `frozenset`.                                                                                |
+| [`keeping_tiers`](#culpa.base.keeping_tiers)(wrapped, wrapper)     | `wrapper`, with what `wrapped` (a `culpa.tiered()` oracle) says of its tiers.                                                      |
 | [`like_batch`](#culpa.base.like_batch)(many, wrapper)           | `wrapper`, saying of itself what `many` says: how many sets it runs at once.                                                       |
 | [`runs_of`](#culpa.base.runs_of)(outcome)                    | How many real runs `outcome` cost: none from a log, and one unless it says more.                                                   |
 | [`runs_taken`](#culpa.base.runs_taken)(outcome)                 | How many real runs `outcome` took when it was run, though it may be free now.                                                      |
@@ -114,6 +116,10 @@ Bases: [`Protocol`](https://docs.python.org/3/library/typing.html#typing.Protoco
 
 Anything with a `verdict`: the one attribute the search requires.
 
+### culpa.base.TIER_RECORD *= ('failed_early', 'cheaper_tiers')*
+
+What an oracle made by `culpa.tiered()` says of its tiers, kept by the wrappers.
+
 ### *class* culpa.base.Verdict(\*values)
 
 Bases: [`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Enum`](https://docs.python.org/3/library/enum.html#enum.Enum)
@@ -189,6 +195,13 @@ True
 
 * **Return type:**
   [`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)
+
+### culpa.base.keeping_tiers(wrapped, wrapper)
+
+`wrapper`, with what `wrapped` (a `culpa.tiered()` oracle) says of its tiers.
+
+* **Return type:**
+  [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)
 
 ### culpa.base.like_batch(many, wrapper)
 

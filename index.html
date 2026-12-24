@@ -218,6 +218,12 @@
 </span></code></pre></div>
 </div>
 <p><code class="docutils literal notranslate"><span class="pre">tiered</span></code> runs its oracles cheapest first and stops at the first that does not pass. Each tier must be a sound filter for the next (a set that does not compile fails its end-to-end tests too), so the expensive tier runs only on sets every cheaper one passed. Items a cheap per-item check already flagged go in <code class="docutils literal notranslate"><span class="pre">known_culprits=</span></code> and cost no runs at all.</p>
+<p>A tier that is not sound is of two kinds. One that passes a set a later tier fails only costs runs: the later tier still runs and decides. One that fails a set the last tier passes (a linter stricter than the tests, a check that fails now and then) decides wrongly, and the good items it fails are reported as culprits with nothing to tell them apart. Give the last tier alone as <code class="docutils literal notranslate"><span class="pre">confirm=</span></code> (not the tiered oracle, which would fail them again): each culprit and interaction is run again by it before it is believed, and a set it passes is kept.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><code><span id="line-1"><span class="n">found</span> <span class="o">=</span> <span class="n">localize</span><span class="p">(</span><span class="n">modules</span><span class="p">,</span> <span class="n">tiered</span><span class="p">(</span><span class="n">lint</span><span class="p">,</span> <span class="n">end_to_end</span><span class="p">),</span> <span class="n">confirm</span><span class="o">=</span><span class="n">end_to_end</span><span class="p">)</span>
+</span><span id="line-2"><span class="n">found</span><span class="o">.</span><span class="n">tiers_disagree</span>    <span class="c1"># the smallest sets seen that lint failed and end_to_end passed</span>
+</span><span id="line-3"><span class="n">found</span><span class="o">.</span><span class="n">suspected_flakes</span>  <span class="c1"># the sets end_to_end itself failed once, then passed</span>
+</span></code></pre></div>
+</div>
 </section>
 <section id="many-machines-fewer-waits-more-runs">
 <h2>Many machines: fewer waits, more runs<a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#many-machines-fewer-waits-more-runs" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#many-machines-fewer-waits-more-runs'">¶</a></h2>
@@ -500,7 +506,7 @@
 
 </section>
 </section>
-<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-24 16:11 UTC from <a href="https://github.com/i2mint/culpa/commit/f7cd7a3662b104e469e2f304741763da46b01e0f">f7cd7a3</a> (main) · culpa 0.0.19 · <a href="about-this-build.html">about this build</a></p>
+<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-24 18:40 UTC from <a href="https://github.com/i2mint/culpa/commit/1c2efa07f852d2fc98e15c0b869568f7c25f04de">1c2efa0</a> (main) · culpa 0.0.20 · <a href="about-this-build.html">about this build</a></p>
 </div></div><aside class="hidden text-sm xl:block" id="right-sidebar">
 <div class="sticky top-16 -mt-10 max-h-[calc(100vh-5rem)] h-full overflow-y-auto pt-6 space-y-2"><p class="font-medium">On this page</p>
 <ul>
@@ -522,7 +528,7 @@
 </div>
 </footer>
 </div>
-<script src="_static/documentation_options.js?v=2fd7553c"></script>
+<script src="_static/documentation_options.js?v=056c92e6"></script>
 <script src="_static/doctools.js?v=fd6eb6e6"></script>
 <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="_static/clipboard.min.js?v=a7894cd8"></script>

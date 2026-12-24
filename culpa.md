@@ -1,4 +1,4 @@
-> built 2026-12-24 16:11 UTC from f7cd7a3 (main) · culpa 0.0.19. Details: build_info.json
+> built 2026-12-24 18:40 UTC from 1c2efa0 (main) · culpa 0.0.20. Details: build_info.json
 
 # index.html.md
 
@@ -63,6 +63,14 @@ found = localize(modules, tiered(compiles, unit_tests, end_to_end))
 ```
 
 `tiered` runs its oracles cheapest first and stops at the first that does not pass. Each tier must be a sound filter for the next (a set that does not compile fails its end-to-end tests too), so the expensive tier runs only on sets every cheaper one passed. Items a cheap per-item check already flagged go in `known_culprits=` and cost no runs at all.
+
+A tier that is not sound is of two kinds. One that passes a set a later tier fails only costs runs: the later tier still runs and decides. One that fails a set the last tier passes (a linter stricter than the tests, a check that fails now and then) decides wrongly, and the good items it fails are reported as culprits with nothing to tell them apart. Give the last tier alone as `confirm=` (not the tiered oracle, which would fail them again): each culprit and interaction is run again by it before it is believed, and a set it passes is kept.
+
+```python
+found = localize(modules, tiered(lint, end_to_end), confirm=end_to_end)
+found.tiers_disagree    # the smallest sets seen that lint failed and end_to_end passed
+found.suspected_flakes  # the sets end_to_end itself failed once, then passed
+```
 
 ## Many machines: fewer waits, more runs
 
@@ -355,11 +363,12 @@ is one):
 
 ### Module Attributes
 
-| [`Item`](_autosummary/culpa.base.html.md#culpa.base.Item)         | ids sort.                                                        |
-|---------------------------------------------------------------|------------------------------------------------------------------|
-| [`ItemSet`](_autosummary/culpa.base.html.md#culpa.base.ItemSet)      | A set of items.                                                  |
-| [`Evaluate`](_autosummary/culpa.base.html.md#culpa.base.Evaluate)     | a set in, an outcome out.                                        |
-| [`EvaluateMany`](_autosummary/culpa.base.html.md#culpa.base.EvaluateMany) | the sets of one round in, their outcomes out, in the same order. |
+| [`Item`](_autosummary/culpa.base.html.md#culpa.base.Item)         | ids sort.                                                                        |
+|---------------------------------------------------------------|----------------------------------------------------------------------------------|
+| [`ItemSet`](_autosummary/culpa.base.html.md#culpa.base.ItemSet)      | A set of items.                                                                  |
+| [`Evaluate`](_autosummary/culpa.base.html.md#culpa.base.Evaluate)     | a set in, an outcome out.                                                        |
+| [`EvaluateMany`](_autosummary/culpa.base.html.md#culpa.base.EvaluateMany) | the sets of one round in, their outcomes out, in the same order.                 |
+| [`TIER_RECORD`](_autosummary/culpa.base.html.md#culpa.base.TIER_RECORD)  | What an oracle made by `culpa.tiered()` says of its tiers, kept by the wrappers. |
 
 ### Functions
 
@@ -370,6 +379,7 @@ is one):
 | [`ask_many`](_autosummary/culpa.base.html.md#culpa.base.ask_many)(evaluate_many, subsets)    | The outcomes of `subsets`, or a `ValueError` when some are missing.                                                                |
 | [`confidence_of`](_autosummary/culpa.base.html.md#culpa.base.confidence_of)(outcome)              | The probability that a failure is real, when `outcome` gives one: `confidence`.                                                    |
 | [`item_set`](_autosummary/culpa.base.html.md#culpa.base.item_set)(items)                     | Normalize any iterable of items into a `frozenset`.                                                                                |
+| [`keeping_tiers`](_autosummary/culpa.base.html.md#culpa.base.keeping_tiers)(wrapped, wrapper)     | `wrapper`, with what `wrapped` (a `culpa.tiered()` oracle) says of its tiers.                                                      |
 | [`like_batch`](_autosummary/culpa.base.html.md#culpa.base.like_batch)(many, wrapper)           | `wrapper`, saying of itself what `many` says: how many sets it runs at once.                                                       |
 | [`runs_of`](_autosummary/culpa.base.html.md#culpa.base.runs_of)(outcome)                    | How many real runs `outcome` cost: none from a log, and one unless it says more.                                                   |
 | [`runs_taken`](_autosummary/culpa.base.html.md#culpa.base.runs_taken)(outcome)                 | How many real runs `outcome` took when it was run, though it may be free now.                                                      |
@@ -447,6 +457,10 @@ Bases: [`Protocol`](https://docs.python.org/3/library/typing.html#typing.Protoco
 
 Anything with a `verdict`: the one attribute the search requires.
 
+### culpa.base.TIER_RECORD *= ('failed_early', 'cheaper_tiers')*
+
+What an oracle made by `culpa.tiered()` says of its tiers, kept by the wrappers.
+
 ### *class* culpa.base.Verdict(\*values)
 
 Bases: [`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Enum`](https://docs.python.org/3/library/enum.html#enum.Enum)
@@ -522,6 +536,13 @@ True
 
 * **Return type:**
   [`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)
+
+### culpa.base.keeping_tiers(wrapped, wrapper)
+
+`wrapper`, with what `wrapped` (a `culpa.tiered()` oracle) says of its tiers.
+
+* **Return type:**
+  [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)
 
 ### culpa.base.like_batch(many, wrapper)
 
@@ -2669,7 +2690,8 @@ The rate of broken items the pools are sized for when nobody gives one.
 `evaluate` as a batch oracle that runs up to `workers` sets at the same time.
 
 `evaluate` must be safe to call from several threads: each call needs its own
-working copy of whatever it integrates the items into.
+working copy of whatever it integrates the items into. What a
+`culpa.tiered()` oracle remembers of its tiers is kept (`failed_early`).
 
 * **Return type:**
   [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`Sequence`](https://docs.python.org/3/library/typing.html#typing.Sequence)[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]], [`Iterable`](https://docs.python.org/3/library/typing.html#typing.Iterable)[[`OutcomeLike`](_autosummary/culpa.base.html.md#culpa.base.OutcomeLike)]]
@@ -3595,7 +3617,7 @@ An item that needs a culprit is not run:
 
 # About this build
 
-This documentation was built on **2026-12-24 16:11 UTC** from commit f7cd7a3 on branch main, for **culpa 0.0.19** (from pyproject.toml).
+This documentation was built on **2026-12-24 18:40 UTC** from commit 1c2efa0 on branch main, for **culpa 0.0.20** (from pyproject.toml).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -3604,7 +3626,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | f7cd7a3662b104e469e2f304741763da46b01e0f |
+| Commit              | 1c2efa07f852d2fc98e15c0b869568f7c25f04de |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -3615,9 +3637,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | i2mint/culpa                                                                  |
-| Run          | 51621714792                                                                   |
+| Run          | 51645427414                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | f7cd7a3662b104e469e2f304741763da46b01e0f (in the history of the built commit) |
+| Event commit | 1c2efa07f852d2fc98e15c0b869568f7c25f04de (in the history of the built commit) |
 
 ## Tools
 
@@ -3642,13 +3664,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.0.19, the same as the documented version.
+Latest release: 0.0.20, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/culpa && cd culpa
-git checkout f7cd7a3662b104e469e2f304741763da46b01e0f
+git checkout 1c2efa07f852d2fc98e15c0b869568f7c25f04de
 pip install "epythet==0.2.32"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

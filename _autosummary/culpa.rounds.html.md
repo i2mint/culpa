@@ -51,7 +51,8 @@ The rate of broken items the pools are sized for when nobody gives one.
 `evaluate` as a batch oracle that runs up to `workers` sets at the same time.
 
 `evaluate` must be safe to call from several threads: each call needs its own
-working copy of whatever it integrates the items into.
+working copy of whatever it integrates the items into. What a
+`culpa.tiered()` oracle remembers of its tiers is kept (`failed_early`).
 
 * **Return type:**
   [`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`Sequence`](https://docs.python.org/3/library/typing.html#typing.Sequence)[[`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)]], [`Iterable`](https://docs.python.org/3/library/typing.html#typing.Iterable)[[`OutcomeLike`](culpa.base.html.md#culpa.base.OutcomeLike)]]

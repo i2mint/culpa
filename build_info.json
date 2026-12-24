@@ -1,32 +1,32 @@
 {
   "schema_version": 1,
-  "built_at": "2026-12-24T16:11:46Z",
+  "built_at": "2026-12-24T18:40:40Z",
   "package": {
     "name": "culpa",
-    "version": "0.0.19",
+    "version": "0.0.20",
     "display_name": "culpa",
     "source": "pyproject.toml"
   },
   "git": {
     "available": true,
-    "commit": "f7cd7a3662b104e469e2f304741763da46b01e0f",
-    "short_commit": "f7cd7a3",
+    "commit": "1c2efa07f852d2fc98e15c0b869568f7c25f04de",
+    "short_commit": "1c2efa0",
     "branch": "main",
     "tags": [],
     "dirty": false,
     "remote_url": "https://github.com/i2mint/culpa",
-    "commit_url": "https://github.com/i2mint/culpa/commit/f7cd7a3662b104e469e2f304741763da46b01e0f",
+    "commit_url": "https://github.com/i2mint/culpa/commit/1c2efa07f852d2fc98e15c0b869568f7c25f04de",
     "error": null
   },
   "ci": {
     "provider": "github",
     "repository": "i2mint/culpa",
-    "sha": "f7cd7a3662b104e469e2f304741763da46b01e0f",
+    "sha": "1c2efa07f852d2fc98e15c0b869568f7c25f04de",
     "sha_in_history": true,
     "ref": "refs/heads/main",
     "ref_name": "main",
-    "run_id": "51621714792",
-    "run_url": "https://github.com/i2mint/culpa/actions/runs/51621714792",
+    "run_id": "51645427414",
+    "run_url": "https://github.com/i2mint/culpa/actions/runs/51645427414",
     "server_url": "https://github.com"
   },
   "tools": {
@@ -56,15 +56,15 @@
   },
   "site": {
     "modules_documented": 20,
-    "objects_documented": 192
+    "objects_documented": 194
   },
   "pypi": {
     "checked": true,
-    "latest": "0.0.19",
+    "latest": "0.0.20",
     "relation": "same",
     "error": null
   },
-  "reproduce": "git clone https://github.com/i2mint/culpa && cd culpa\ngit checkout f7cd7a3662b104e469e2f304741763da46b01e0f\npip install \"epythet==0.2.32\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
+  "reproduce": "git clone https://github.com/i2mint/culpa && cd culpa\ngit checkout 1c2efa07f852d2fc98e15c0b869568f7c25f04de\npip install \"epythet==0.2.32\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
   "warnings": [],
   "alignment": {
     "aligned": true,

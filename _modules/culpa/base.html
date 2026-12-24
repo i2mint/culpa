@@ -462,21 +462,36 @@
 
 </span><span id="line-240">
 </span><span id="line-241">
+</span><span id="line-242"><span class="c1">#: What an oracle made by :func:`culpa.tiered` says of its tiers, kept by the wrappers.</span>
+</span><span id="line-243"><span class="n">TIER_RECORD</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"failed_early"</span><span class="p">,</span> <span class="s2">"cheaper_tiers"</span><span class="p">)</span>
+</span><span id="line-244">
+</span><span id="line-245">
+<div class="viewcode-block" id="keeping_tiers">
+<a class="viewcode-back" href="../../_autosummary/culpa.base.html#culpa.base.keeping_tiers">[docs]</a>
+</span><span id="line-246"><span class="k">def</span><span class="w"> </span><span class="nf">keeping_tiers</span><span class="p">(</span><span class="n">wrapped</span><span class="p">:</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">wrapper</span><span class="p">:</span> <span class="n">Callable</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Callable</span><span class="p">:</span>
+</span><span id="line-247"><span class="w">    </span><span class="sd">"""``wrapper``, with what ``wrapped`` (a :func:`culpa.tiered` oracle) says of its tiers."""</span>
+</span><span id="line-248">    <span class="k">for</span> <span class="n">says</span> <span class="ow">in</span> <span class="n">TIER_RECORD</span><span class="p">:</span>
+</span><span id="line-249">        <span class="k">if</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">wrapped</span><span class="p">,</span> <span class="n">says</span><span class="p">):</span>
+</span><span id="line-250">            <span class="nb">setattr</span><span class="p">(</span><span class="n">wrapper</span><span class="p">,</span> <span class="n">says</span><span class="p">,</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">wrapped</span><span class="p">,</span> <span class="n">says</span><span class="p">))</span>
+</span><span id="line-251">    <span class="k">return</span> <span class="n">wrapper</span></div>
+
+</span><span id="line-252">
+</span><span id="line-253">
 <div class="viewcode-block" id="like_batch">
 <a class="viewcode-back" href="../../_autosummary/culpa.base.html#culpa.base.like_batch">[docs]</a>
-</span><span id="line-242"><span class="k">def</span><span class="w"> </span><span class="nf">like_batch</span><span class="p">(</span><span class="n">many</span><span class="p">:</span> <span class="n">EvaluateMany</span><span class="p">,</span> <span class="n">wrapper</span><span class="p">:</span> <span class="n">EvaluateMany</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">EvaluateMany</span><span class="p">:</span>
-</span><span id="line-243"><span class="w">    </span><span class="sd">"""``wrapper``, saying of itself what ``many`` says: how many sets it runs at once."""</span>
-</span><span id="line-244">    <span class="k">for</span> <span class="n">says</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"one_by_one"</span><span class="p">,</span> <span class="s2">"at_once"</span><span class="p">):</span>
-</span><span id="line-245">        <span class="k">if</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">many</span><span class="p">,</span> <span class="n">says</span><span class="p">):</span>
-</span><span id="line-246">            <span class="nb">setattr</span><span class="p">(</span><span class="n">wrapper</span><span class="p">,</span> <span class="n">says</span><span class="p">,</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">many</span><span class="p">,</span> <span class="n">says</span><span class="p">))</span>
-</span><span id="line-247">    <span class="k">return</span> <span class="n">wrapper</span></div>
+</span><span id="line-254"><span class="k">def</span><span class="w"> </span><span class="nf">like_batch</span><span class="p">(</span><span class="n">many</span><span class="p">:</span> <span class="n">EvaluateMany</span><span class="p">,</span> <span class="n">wrapper</span><span class="p">:</span> <span class="n">EvaluateMany</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">EvaluateMany</span><span class="p">:</span>
+</span><span id="line-255"><span class="w">    </span><span class="sd">"""``wrapper``, saying of itself what ``many`` says: how many sets it runs at once."""</span>
+</span><span id="line-256">    <span class="k">for</span> <span class="n">says</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"one_by_one"</span><span class="p">,</span> <span class="s2">"at_once"</span><span class="p">):</span>
+</span><span id="line-257">        <span class="k">if</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">many</span><span class="p">,</span> <span class="n">says</span><span class="p">):</span>
+</span><span id="line-258">            <span class="nb">setattr</span><span class="p">(</span><span class="n">wrapper</span><span class="p">,</span> <span class="n">says</span><span class="p">,</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">many</span><span class="p">,</span> <span class="n">says</span><span class="p">))</span>
+</span><span id="line-259">    <span class="k">return</span> <span class="n">wrapper</span></div>
 
-</span><span id="line-248">
-</span><span id="line-249">
+</span><span id="line-260">
+</span><span id="line-261">
 <div class="viewcode-block" id="CulpaError">
 <a class="viewcode-back" href="../../_autosummary/culpa.base.html#culpa.base.CulpaError">[docs]</a>
-</span><span id="line-250"><span class="k">class</span><span class="w"> </span><span class="nc">CulpaError</span><span class="p">(</span><span class="ne">Exception</span><span class="p">):</span>
-</span><span id="line-251"><span class="w">    </span><span class="sd">"""Base class for errors this package raises deliberately."""</span></div>
+</span><span id="line-262"><span class="k">class</span><span class="w"> </span><span class="nc">CulpaError</span><span class="p">(</span><span class="ne">Exception</span><span class="p">):</span>
+</span><span id="line-263"><span class="w">    </span><span class="sd">"""Base class for errors this package raises deliberately."""</span></div>
 
 </span></code></pre></div>
     </div></div>
@@ -491,7 +506,7 @@
 </footer>
     </div>
     
-    <script src="../../_static/documentation_options.js?v=2fd7553c"></script>
+    <script src="../../_static/documentation_options.js?v=056c92e6"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
