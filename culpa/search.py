@@ -344,7 +344,10 @@ def find_maximal_good_sets(
             workers=8)``). A failure is then shrunk with the sets it may need next run
             together (:mod:`culpa.ahead`): the same conflict, for fewer waits
             (``SearchState.rounds``) and more runs. A ``split`` that takes an
-            ``evaluate_many`` is given it too. Everything else goes through
+            ``evaluate_many`` is given it too: every set of its batches is needed,
+            where only the first of a shrink's is (the others are guesses). Sets the
+            search has already run are asked again: the oracle answers them from its
+            own memory (``localize``'s and mergeset's do). Everything else goes through
             ``evaluate``: the next set to try, a ``narrow`` check, ``confirm``. Every run
             counts against the budgets. Under ``max_evaluations``, sets are guessed at
             only with the runs left beyond what a pair may still take (``4 log2(n)``). The
@@ -416,10 +419,12 @@ def find_maximal_good_sets(
             ``split_after`` changes were found failing on their own is split, once, and
             what is left is searched as usual. A failure that ``suspects`` or ``narrow``
             has a clue for is not: following the clue is cheaper (unless a narrowed
-            check could not be run). A splitter that takes ``evaluate_many`` by name
-            (:func:`culpa.rounds.two_round_split`) is given this search's, when it has
-            one: its runs are counted and budgeted as the others are, and a batch of up
-            to ``at_once`` sets is one wait (``SearchState.rounds``). ``None``
+            check could not be run). A splitter whose signature names ``evaluate_many``
+            (:func:`culpa.rounds.two_round_split`, a ``partial`` of it, or a wrapper
+            made with :func:`functools.wraps`, which shows the wrapped signature) is
+            given this search's, when it has one: its runs are counted and budgeted as
+            the others are, and a batch of up to ``at_once`` sets is one wait
+            (``SearchState.rounds``). A wrapper that only takes ``**options`` is not. ``None``
             (default): one conflict at a time.
         split_after: How many changes the search must have found failing on their own
             before it splits (default 1, so one broken change costs what it did).
@@ -775,19 +780,24 @@ def find_maximal_good_sets(
         def counted_many(subsets: Sequence[ItemSet]) -> List[OutcomeLike]:
             """``evaluate_many``, a batch of at most ``at_once`` at a time, each a wait.
 
-            What ends the split ends the batch too, and is kept: the sets not run are
-            answered ERROR, which stops the split.
+            A batch asks for no more sets than the runs left pay for, at what the
+            dearest answer so far took. What ends the split ends the batch too, and is
+            kept: the sets not run are answered ERROR, which stops the split.
             """
+            sets = [close_down(s, parents) if parents else frozenset(s) for s in subsets]
             outcomes: List[OutcomeLike] = []
-            for start in range(0, len(subsets), batch_size):
-                chunk = [
-                    close_down(subset, parents) if parents else frozenset(subset)
-                    for subset in subsets[start : start + batch_size]
-                ]
-                if start and (spent := run_budget_spent()) is not None:
+            while len(outcomes) < len(sets):
+                # The splitter looked at its budget before asking: the first batch runs.
+                spent = run_budget_spent() if outcomes else None
+                if spent is not None:
                     aborted.append(_OutOfBudget(spent))
-                    rest = subsets[start:]
+                    rest = sets[len(outcomes) :]
                     return outcomes + [Outcome(s, Verdict.ERROR, note=spent) for s in rest]
+                size = batch_size
+                if max_evaluations is not None:
+                    left = max_evaluations - state.evaluations
+                    size = min(size, max(1, left // dearest))
+                chunk = sets[len(outcomes) : len(outcomes) + size]
                 answers = ask_many(evaluate_many, chunk)
                 state.rounds += max(runs_of(outcome) for outcome in answers)
                 for subset, outcome in zip(chunk, answers):
