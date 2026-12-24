@@ -365,9 +365,10 @@ def localize(
             it); estimated from the culprits found when ``None``. ``'two-round'`` cannot
             estimate it, and assumes :data:`culpa.rounds.ASSUMED_RATE`.
         pool_size: How ``'split'`` sizes its pools when ``p`` is not known:
-            ``'estimated'`` (default), ``'gallop'`` (fewer runs when at most about one
-            item in ten is broken), ``'zigzag'`` (when only a handful are), or a
-            function; see :mod:`culpa.pooling`.
+            ``'gallop'`` (default: fewer runs when at most about one item in ten is
+            broken, a few percent more otherwise), ``'estimated'`` (the default up
+            to 0.0.17), ``'zigzag'`` (when only a handful are), or a function; see
+            :mod:`culpa.pooling`.
         risk: ``item -> probability it is broken``, between 0 and 1 (a
             ``ValueError`` otherwise). Items at :data:`culpa.split.ALONE_FROM` or above
             are tested alone; the rest are pooled (least risky first by ``'split'``), and

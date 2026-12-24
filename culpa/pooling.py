@@ -9,13 +9,14 @@ seen so far: any ``PoolState -> int`` is one (the answer is clamped to the items
   Laplace estimate). It assumes the worst at first, so it starts with single items.
 - :func:`zigzag`: no estimate at all. Double the pool after a pass, halve it after a
   failure, starting from a quarter of the items [Cheng, Du & Xu 2014, simplified].
-- :func:`gallop`: start from an eighth of the items and double until a pool fails, then
-  estimate as :func:`estimated` does.
+- :func:`gallop` (the default, :data:`DEFAULT_POOL_SIZE`): start from an eighth of the
+  items and double until a pool fails, then estimate as :func:`estimated` does.
 
 Which one, when items break independently of each other: ``gallop`` when little is
-expected to be broken (up to about one item in ten); ``zigzag`` when it is a handful of
-items at most, whatever the total; ``estimated`` when much may be broken; and the known
-rate (``p=``) when there is one. When the broken items are *neighbours* in the order they
+expected to be broken (up to about one item in ten), and it costs at most a few percent
+more when much is; ``zigzag`` when it is a handful of items at most, whatever the total;
+``estimated`` when much is known to be broken; and the known rate (``p=``) when there
+is one. When the broken items are *neighbours* in the order they
 are pooled (one package of modules sorted by name), an overall rate describes neither the
 broken stretch nor the healthy rest, and ``zigzag``, which follows the last few pools,
 is the cheapest: about 12% fewer runs for three in a row, half for twenty in 200.
@@ -139,13 +140,17 @@ POOL_SIZES: Dict[str, PoolSize] = {
     "gallop": gallop,
 }
 
+#: The rule used when neither ``pool_size`` nor ``p`` is given. Little broken is the
+#: usual case, where ``gallop`` saves runs; ``'estimated'`` was the default up to 0.0.17.
+DEFAULT_POOL_SIZE = "gallop"
+
 
 def as_pool_size(
     pool_size: Union[None, str, PoolSize] = None, *, p: Union[None, float] = None
 ) -> PoolSize:
     """The rule meant by ``pool_size`` (a name of :data:`POOL_SIZES`, or a rule) and ``p``.
 
-    >>> as_pool_size() is estimated, as_pool_size('zigzag') is zigzag
+    >>> as_pool_size() is gallop, as_pool_size('estimated') is estimated
     (True, True)
     >>> as_pool_size('zigzag', p=0.1)
     Traceback (most recent call last):
@@ -153,7 +158,7 @@ def as_pool_size(
     ValueError: Give p (pools are sized for that rate) or pool_size, not both.
     """
     if pool_size is None:
-        return estimated if p is None else at_rate(p)
+        return POOL_SIZES[DEFAULT_POOL_SIZE] if p is None else at_rate(p)
     if p is not None:
         raise ValueError(
             "Give p (pools are sized for that rate) or pool_size, not both."

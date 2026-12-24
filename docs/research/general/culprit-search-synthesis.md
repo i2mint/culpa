@@ -16,7 +16,7 @@
 
 | need | research | in culpa | status |
 |---|---|---|---|
-| single culprits near the bound | Hwang's generalised binary splitting [2], Aldridge's rate-tuned splitting [1] | `split.split_culprits`, `pooling` | done; for `d` unknown, `pool_size=` picks the rule: a Laplace estimate (default), a zig-zag, or a coarse start that estimates from the first failing pool on |
+| single culprits near the bound | Hwang's generalised binary splitting [2], Aldridge's rate-tuned splitting [1] | `split.split_culprits`, `pooling` | done; for `d` unknown, `pool_size=` picks the rule: a coarse start that estimates from the first failing pool on (default), a Laplace estimate from the start, or a zig-zag |
 | interactions (minimal failing sets of 2+) | QuickXplain [4], hypergraph learning [3], Reiter's duality [12] | `search.find_maximal_good_sets` (from mergeset), with `split=` for several culprits at once | done |
 | what to keep | maximal good set, cheapest hitting set [12] | `Localization.kept`, run as a whole | done |
 | unequal priors | ordered risk partitions [13], ProbDD [14] | `risk=`: risky items alone, the rest pooled by risk | done (simple rule) |

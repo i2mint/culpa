@@ -11,8 +11,9 @@ information-theoretic bound. It alternates two moves:
    failing half (the passing half is cleared), until one item is left.
 
 ``d`` is unknown here, so the pool size is a strategy (:mod:`culpa.pooling`): by default
-``d`` is re-estimated before every pool from the culprits found so far (a Laplace
-estimate, or the prior rate ``p`` when given).
+(``'gallop'``) pools double from a coarse start until one fails, then ``d`` is
+re-estimated before every pool from the culprits found so far (a Laplace estimate); the
+prior rate ``p`` is used instead when given.
 
 Halving *infers* that the second half fails when the first passes. That holds only
 for items that fail on their own: when a pool fails because two of its items
@@ -138,8 +139,8 @@ def split_culprits(
         evaluate: The oracle. Each test is ``evaluate(background | pool)``.
         p: Prior probability that an item is broken. ``None``: estimated as it goes.
         pool_size: How big the next pool is, when ``p`` is not known: a name of
-            :data:`culpa.pooling.POOL_SIZES` (``'estimated'``, the default;
-            ``'zigzag'``; ``'gallop'``) or a function of a
+            :data:`culpa.pooling.POOL_SIZES` (``'gallop'``, the default;
+            ``'estimated'``; ``'zigzag'``) or a function of a
             :class:`culpa.pooling.PoolState`.
         risk: ``item -> probability it is broken`` (see :func:`check_risk`). Items at
             or above :data:`ALONE_FROM` are tested alone; the rest are pooled, least
