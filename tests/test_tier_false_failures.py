@@ -66,7 +66,7 @@ SETTINGS = [
 
 # The sound check is left out: its estimate is the one of earlier versions, about three
 # runs low at this size (the first run of everything and the confirmations).
-@pytest.mark.parametrize("n, p, catch, false_failures", SETTINGS[1:4])
+@pytest.mark.parametrize("n, p, catch, false_failures", SETTINGS[1:])
 def test_the_estimate_is_near_the_simulated_runs(n, p, catch, false_failures):
     measured = searched(
         n, p, catch=catch, false_failures=false_failures, worlds=30, seed=1
@@ -94,6 +94,32 @@ def test_wrong_failures_cost_runs_but_not_to_one_at_a_time():
     assert sound["big bang, then localise"] < unsound["big bang, then localise"]
     assert unsound["big bang, then localise"] < worse["big bang, then localise"]
     assert sound["one at a time"] == unsound["one at a time"] == 200
+
+
+def test_only_what_a_sound_tier_passed_is_searched_again():
+    compile_ = Tier("compile", cost=0.05, catch=0.7)
+
+    def big_bang(*tiers):
+        return funnel(500, 0.45, tiers=[compile_, *tiers]).options[0].oracle_runs
+
+    sound, nearly = big_bang(Tier("lint", 0.01, 0.3)), big_bang(
+        Tier("lint", 0.01, 0.3, false_failures=0.01)
+    )
+    # The lint fails 0.45 * 0.3 * 0.3 * 500 broken and about 2.75 good items more.
+    assert 0 < nearly - sound < 0.45 * 0.3 * 0.3 * 500 + 3
+    assert nearly < big_bang()
+
+
+def test_nothing_to_search_again_without_good_items_or_with_few():
+    lint = Tier("lint", 0.01, 0.9, false_failures=0.05)
+    assert funnel(200, 1.0, tiers=[lint]).options[0].oracle_runs == pytest.approx(
+        funnel(200, 1.0, tiers=[Tier("lint", 0.01, 0.9)]).options[0].oracle_runs
+    )
+    rare = Tier("lint", 0.01, 0.9, false_failures=0.001)
+    added = funnel(10, 0.01, tiers=[rare]).options[0].oracle_runs - funnel(
+        10, 0.01, tiers=[Tier("lint", 0.01, 0.9)]
+    ).options[0].oracle_runs
+    assert 0 < added < 0.2  # about a tenth of an item flagged
 
 
 def test_a_rate_of_wrong_failures_is_a_probability():

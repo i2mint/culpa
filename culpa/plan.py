@@ -291,16 +291,18 @@ def funnel(
     - **one at a time**: ``n`` runs.
 
     A tier with ``false_failures`` adds runs to the big bang and to the increments:
-    the items any tier failed are searched again with the oracle, apart from the
-    others (``localize(failed, evaluate, p=their_share)``), or one at a time when
-    that is cheaper, so that the good ones are kept. Such a tier is still worth
-    having while its cost and those runs are less than the runs it saves; compare
-    the plans with and without it:
+    what such a tier failed and every sound tier passed is searched again with the
+    oracle, apart from the rest, so that the good items among it are kept. The big
+    bang searches it adaptively (``localize(failed, evaluate, p=their_share)``),
+    the increments by Dorfman pooling, each one at a time when that is cheaper.
+    Such a tier is still worth having while what it costs (``n`` checks, and
+    ``run_cost`` for each of those runs) is less than ``run_cost`` for each run it
+    saves; compare the plans with and without it:
 
     >>> lint = Tier('lint', cost=0.5, catch=0.9, false_failures=0.05)
     >>> with_lint = funnel(200, 0.05, run_cost=60, tiers=[lint])
     >>> round(with_lint.best.oracle_runs), round(with_lint.best.cost)
-    (30, 1878)
+    (29, 1848)
     >>> without = funnel(200, 0.05, run_cost=60)
     >>> round(without.best.oracle_runs), round(without.best.cost)
     (64, 3857)
@@ -324,18 +326,24 @@ def funnel(
     _check_p(p)
     residual = p
     passes_good = 1.0  # the share of good items every tier passes
+    passes_sound = 1.0  # the share of broken items every sound tier passes
     tier_cost = 0.0
     notes = []
     for tier in tiers:
-        _check_p(tier.false_failures)
+        false_failures = getattr(tier, "false_failures", 0.0)
+        _check_p(false_failures)
         tier_cost += n * tier.cost
         residual *= 1 - tier.catch
-        passes_good *= 1 - tier.false_failures
+        passes_good *= 1 - false_failures
+        if not false_failures:
+            passes_sound *= 1 - tier.catch
         note = f"{tier.name}: {n} checks, catches {tier.catch:.0%}"
-        if tier.false_failures:
-            note += f", fails {tier.false_failures:.0%} of good items"
+        if false_failures:
+            note += f", fails {false_failures:.0%} of good items"
         notes.append(note)
-    recheck = _recheck_runs(n, p, residual, 1 - passes_good)
+    # What the unsound tiers failed and the sound ones passed, broken and good.
+    doubted = (n * (p * passes_sound - residual), n * (1 - p) * (1 - passes_good))
+    recheck = _recheck_runs(*doubted)
     if recheck:
         notes.append(f"what the tiers failed, searched again: {recheck:.1f} runs")
     interaction_runs = interactions * 2 * math.log2(max(n, 2))
@@ -346,7 +354,8 @@ def funnel(
     )
     k = best_increment(residual, n=n, scheme="dorfman")
     if 1 < k < n:
-        runs = n * dorfman_per_item(residual, k) + interaction_runs + recheck
+        again = _recheck_runs(*doubted, scheme="dorfman")
+        runs = n * dorfman_per_item(residual, k) + interaction_runs + again
         options.append(
             Option("increments of k", k, runs, tier_cost + runs * run_cost, list(notes))
         )
@@ -358,23 +367,34 @@ def funnel(
     return Plan(n, p, residual, options)
 
 
-def _recheck_runs(n: int, p: float, residual: float, fails_good: float) -> float:
-    """Runs of the oracle to search again what the tiers failed, when some was good.
+def _recheck_runs(broken: float, good: float, *, scheme: str = "split") -> float:
+    """Expected runs of the oracle to search again ``broken + good`` doubted items.
 
-    Of ``n`` items, ``n (p - residual)`` broken and ``n (1 - p) fails_good`` good ones
-    were failed by a tier; each is broken with probability ``q``, their share.
+    The items a tier with ``false_failures`` failed: the good ones are kept only by
+    running them again. ``scheme``: ``'split'``, an adaptive search
+    (:func:`big_bang_runs`), or ``'dorfman'``, pools then each member of a failing
+    one; one at a time when that is cheaper. No good item, no search.
 
-    >>> _recheck_runs(500, 0.05, 0.005, 0.0)
+    >>> _recheck_runs(22.5, 0.0)
     0.0
-    >>> round(_recheck_runs(500, 0.05, 0.005, 0.05), 1)
-    46.0
+    >>> [round(_recheck_runs(22.5, 23.75, scheme=s), 1) for s in ('split', 'dorfman')]
+    [46.2, 46.2]
+    >>> round(_recheck_runs(0.0, 0.1), 2)      # a tenth of an item: a tenth of a run
+    0.1
     """
-    flagged = n * ((p - residual) + (1 - p) * fails_good)
-    if not fails_good or flagged <= 0:
+    flagged = broken + good
+    if good <= 0 or flagged <= 0:
         return 0.0
-    q = n * (p - residual) / flagged
-    count = max(1, round(flagged))
-    return min(big_bang_runs(count, q), float(count))
+    q = broken / flagged
+    count = max(2, round(flagged))
+    if q == 0:  # one run of them all, which passes, when there are any
+        return min(flagged, 1.0)
+    if scheme == "dorfman":
+        k = best_increment(q, n=count, scheme="dorfman")
+        per_item = dorfman_per_item(q, k) if k > 1 else 1.0
+    else:
+        per_item = big_bang_runs(count, q) / count
+    return flagged * min(per_item, 1.0)
 
 
 @dataclass
