@@ -1,0 +1,23 @@
+culpa.blocks
+============
+
+.. automodule:: culpa.blocks
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      SMALLEST_BLOCK
+      Search
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      block_split
+      blocks_of
+      in_lockstep
+      shared_pool_size
+      split_in_blocks
+   

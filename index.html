@@ -86,6 +86,7 @@
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/culpa.ahead.html">culpa.ahead</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/culpa.base.html">culpa.base</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/culpa.batching.html">culpa.batching</a></li>
+<li class="toctree-l3"><a class="reference internal" href="_autosummary/culpa.blocks.html">culpa.blocks</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/culpa.clusters.html">culpa.clusters</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/culpa.confidence.html">culpa.confidence</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/culpa.cost.html">culpa.cost</a></li>
@@ -314,8 +315,11 @@
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><code><span id="line-1"><span class="kn">from</span><span class="w"> </span><span class="nn">culpa.rounds</span><span class="w"> </span><span class="kn">import</span> <span class="n">two_round_split</span>
 </span><span id="line-2">
 </span><span id="line-3"><span class="n">state</span> <span class="o">=</span> <span class="n">find_maximal_good_sets</span><span class="p">(</span>
-</span><span id="line-4">    <span class="n">items</span><span class="p">,</span> <span class="n">evaluate</span><span class="p">,</span> <span class="n">evaluate_many</span><span class="o">=</span><span class="n">in_threads</span><span class="p">(</span><span class="n">evaluate</span><span class="p">,</span> <span class="n">workers</span><span class="o">=</span><span class="mi">16</span><span class="p">),</span> <span class="n">split</span><span class="o">=</span><span class="n">two_round_split</span>
-</span><span id="line-5"><span class="p">)</span>
+</span><span id="line-4">    <span class="n">items</span><span class="p">,</span>
+</span><span id="line-5">    <span class="n">evaluate</span><span class="p">,</span>
+</span><span id="line-6">    <span class="n">evaluate_many</span><span class="o">=</span><span class="n">in_threads</span><span class="p">(</span><span class="n">evaluate</span><span class="p">,</span> <span class="n">workers</span><span class="o">=</span><span class="mi">16</span><span class="p">),</span>
+</span><span id="line-7">    <span class="n">split</span><span class="o">=</span><span class="n">two_round_split</span><span class="p">,</span>
+</span><span id="line-8"><span class="p">)</span>
 </span></code></pre></div>
 </div>
 <p>Runs and waits until the first largest working set, 16 machines (mean of 200 simulated worlds, <code class="docutils literal notranslate"><span class="pre">p</span></code> not given; <code class="docutils literal notranslate"><span class="pre">split_culprits</span></code> still batches the shrink, which is why its runs grow with the machines):</p>
@@ -360,6 +364,80 @@
 </tr>
 </tbody>
 </table>
+<p><strong>Between two rounds and one at a time: blocks side by side.</strong> <code class="docutils literal notranslate"><span class="pre">strategy="blocks"</span></code> cuts the items into one block per machine (at least 8 items each) and splits every block as the default search does. Each block’s next run goes into one batch, so a wait is the slowest block’s next run. Unless <code class="docutils literal notranslate"><span class="pre">p</span></code> is given, each block is first run whole, and the blocks share what they learn about how much is broken. With the default pool size, from about one item in twenty broken, the runs are within about 8% of the default search’s; when almost none are broken, the blocks’ first runs add up (18 runs against 14 below). The waits are a few more than two rounds take, for far fewer runs:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><code><span id="line-1"><span class="n">found</span> <span class="o">=</span> <span class="n">localize</span><span class="p">(</span>
+</span><span id="line-2">    <span class="n">modules</span><span class="p">,</span> <span class="n">evaluate</span><span class="p">,</span> <span class="n">strategy</span><span class="o">=</span><span class="s2">"blocks"</span><span class="p">,</span> <span class="n">evaluate_many</span><span class="o">=</span><span class="n">in_threads</span><span class="p">(</span><span class="n">evaluate</span><span class="p">,</span> <span class="n">workers</span><span class="o">=</span><span class="mi">16</span><span class="p">)</span>
+</span><span id="line-3"><span class="p">)</span>
+</span></code></pre></div>
+</div>
+<p>The whole search for <code class="docutils literal notranslate"><span class="pre">n</span> <span class="pre">=</span> <span class="pre">200</span></code> (mean of 200 simulated worlds, <code class="docutils literal notranslate"><span class="pre">p</span></code> not given; a wait is one run, or a batch of up to that many sets). Each cell gives runs, waits:</p>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>machines</p></th>
+<th class="head"><p>p</p></th>
+<th class="head"><p>default search</p></th>
+<th class="head"><p><code class="docutils literal notranslate"><span class="pre">'two-round'</span></code></p></th>
+<th class="head"><p><code class="docutils literal notranslate"><span class="pre">'blocks'</span></code></p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>4</p></td>
+<td><p>0.02</p></td>
+<td><p>35, 35</p></td>
+<td><p>44, 13</p></td>
+<td><p>36, 17</p></td>
+</tr>
+<tr class="row-odd"><td><p>4</p></td>
+<td><p>0.1</p></td>
+<td><p>110, 110</p></td>
+<td><p>179, 47</p></td>
+<td><p>116, 39</p></td>
+</tr>
+<tr class="row-even"><td><p>16</p></td>
+<td><p>0.005</p></td>
+<td><p>14, 14</p></td>
+<td><p>21, 3.6</p></td>
+<td><p>18, 6.2</p></td>
+</tr>
+<tr class="row-odd"><td><p>16</p></td>
+<td><p>0.02</p></td>
+<td><p>35, 35</p></td>
+<td><p>44, 5.4</p></td>
+<td><p>39, 10</p></td>
+</tr>
+<tr class="row-even"><td><p>16</p></td>
+<td><p>0.05</p></td>
+<td><p>67, 67</p></td>
+<td><p>99, 8.8</p></td>
+<td><p>68, 13</p></td>
+</tr>
+<tr class="row-odd"><td><p>16</p></td>
+<td><p>0.1</p></td>
+<td><p>110, 110</p></td>
+<td><p>179, 14</p></td>
+<td><p>111, 17</p></td>
+</tr>
+<tr class="row-even"><td><p>16</p></td>
+<td><p>0.2</p></td>
+<td><p>171, 171</p></td>
+<td><p>226, 17</p></td>
+<td><p>182, 21</p></td>
+</tr>
+<tr class="row-odd"><td><p>64</p></td>
+<td><p>0.005</p></td>
+<td><p>14, 14</p></td>
+<td><p>21, 2.9</p></td>
+<td><p>23, 5.7</p></td>
+</tr>
+<tr class="row-even"><td><p>64</p></td>
+<td><p>0.1</p></td>
+<td><p>110, 110</p></td>
+<td><p>179, 5.8</p></td>
+<td><p>111, 13</p></td>
+</tr>
+</tbody>
+</table>
+<p><code class="docutils literal notranslate"><span class="pre">culpa.blocks.in_lockstep</span></code> is what runs the blocks: any searches written as plain functions of an oracle, each in a thread of its own, one running at a time, and each batch is the next question of every search still running. <code class="docutils literal notranslate"><span class="pre">block_split</span></code> is the same splitter for <code class="docutils literal notranslate"><span class="pre">find_maximal_good_sets(split=)</span></code>.</p>
 </section>
 <section id="big-bang-or-increments">
 <h2>Big bang or increments?<a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#big-bang-or-increments" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#big-bang-or-increments'">¶</a></h2>
@@ -422,7 +500,7 @@
 
 </section>
 </section>
-<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-24 15:00 UTC from <a href="https://github.com/i2mint/culpa/commit/61ab1e2bf5d911225c3e52c377ca3ba5c1315f9e">61ab1e2</a> (main) · culpa 0.0.18 · <a href="about-this-build.html">about this build</a></p>
+<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-24 16:11 UTC from <a href="https://github.com/i2mint/culpa/commit/f7cd7a3662b104e469e2f304741763da46b01e0f">f7cd7a3</a> (main) · culpa 0.0.19 · <a href="about-this-build.html">about this build</a></p>
 </div></div><aside class="hidden text-sm xl:block" id="right-sidebar">
 <div class="sticky top-16 -mt-10 max-h-[calc(100vh-5rem)] h-full overflow-y-auto pt-6 space-y-2"><p class="font-medium">On this page</p>
 <ul>
@@ -444,7 +522,7 @@
 </div>
 </footer>
 </div>
-<script src="_static/documentation_options.js?v=8bafd125"></script>
+<script src="_static/documentation_options.js?v=2fd7553c"></script>
 <script src="_static/doctools.js?v=fd6eb6e6"></script>
 <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="_static/clipboard.min.js?v=a7894cd8"></script>

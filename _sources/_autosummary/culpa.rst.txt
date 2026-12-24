@@ -13,6 +13,7 @@
    ahead
    base
    batching
+   blocks
    clusters
    confidence
    cost

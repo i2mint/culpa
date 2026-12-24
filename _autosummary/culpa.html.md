@@ -33,6 +33,7 @@ splitting, near the information bound) followed by conflict shrinking
 |----------------------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------|
 | [`base`](culpa.base.html.md#module-culpa.base)                                        | The vocabulary: items, sets of items, verdicts, and what an oracle returns.                          |
 | [`batching`](culpa.batching.html.md#module-culpa.batching)                                | How many changes to search together, given how often integration fails.                              |
+| [`blocks`](culpa.blocks.html.md#module-culpa.blocks)                                    | Blocks split side by side: between two rounds and one set at a time.                                 |
 | [`clusters`](culpa.clusters.html.md#module-culpa.clusters)                                | Items that break together: find the broken clusters first, then look inside them.                    |
 | [`confidence`](culpa.confidence.html.md#module-culpa.confidence)                            | How sure a failure is: run a set again until flakes are an unlikely explanation.                     |
 | [`cost`](culpa.cost.html.md#module-culpa.cost)                                        | What an evaluation costs — per validation tier, and per change.                                      |
