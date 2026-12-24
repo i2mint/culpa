@@ -68,11 +68,12 @@ from culpa.search import (
     ordered,
     quickxplain,
 )
+from culpa.posterior import split_by_information
 from culpa.rounds import EvaluateMany, ask_many, one_by_one, two_round_split
 from culpa.split import Split, check_risk, split_culprits
 
 #: The localisation strategies, by name.
-STRATEGIES = ("split", "conflicts", "two-round")
+STRATEGIES = ("split", "conflicts", "two-round", "information")
 
 
 @dataclass
@@ -415,10 +416,15 @@ def localize(
     if strategy not in STRATEGIES:
         raise ValueError(f"strategy is one of {STRATEGIES}, not {strategy!r}.")
     in_rounds = strategy == "two-round"
-    if evaluate_many is not None and strategy == "split":
+    if evaluate_many is not None and strategy in ("split", "information"):
         raise ValueError(
             "evaluate_many is for strategy='two-round' or 'conflicts': "
-            "'split' runs one set at a time."
+            f"{strategy!r} runs one set at a time."
+        )
+    if strategy == "information" and (pool_size is not None or clusters is not None):
+        raise ValueError(
+            "pool_size and clusters are for strategy='split': 'information' chooses "
+            "each set from the probabilities."
         )
     if in_rounds and (pool_size is not None or clusters is not None):
         raise ValueError(
@@ -481,6 +487,8 @@ def localize(
         groups = cluster_groups(universe, clusters)  # refuses overlaps before any run
         if not parents:
             split = partial(split_clusters, clusters=groups)
+    if strategy == "information":
+        split = partial(split_by_information, depends_on=parents)
     if in_rounds:
 
         def split(items, oracle, *, pool_size, **options) -> Split:
