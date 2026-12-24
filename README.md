@@ -106,6 +106,27 @@ The first search for a pair that only breaks together, until its largest working
 | 20 | 13 | 19, 8 | 29, 6 | 47, 5 |
 | 200 | 23 | 34, 13 | 52, 9 | 84, 7 |
 
+**Several broken items, while looking for interactions.** `find_maximal_good_sets(split=)` splits a failure to find the items that fail alone. A splitter that takes `evaluate_many` by name gets the search's own, counted and budgeted: `culpa.rounds.two_round_split` runs its two rounds as batches of up to `at_once` sets.
+
+```python
+from culpa.rounds import two_round_split
+
+state = find_maximal_good_sets(
+    items, evaluate, evaluate_many=in_threads(evaluate, workers=16), split=two_round_split
+)
+```
+
+Runs and waits until the first largest working set, 16 machines (mean of 200 simulated worlds, `p` not given; `split_culprits` still batches the shrink, which is why its runs grow with the machines):
+
+| items | p | `split=split_culprits`: runs, waits | `split=two_round_split`: runs, waits |
+|---|---|---|---|
+| 40 | 0.02 | 27, 6.2 | 28, 3.8 |
+| 40 | 0.1 | 53, 23 | 58, 7.5 |
+| 200 | 0.02 | 75, 33 | 85, 8.9 |
+| 200 | 0.05 | 107, 67 | 135, 12 |
+| 200 | 0.1 | 148, 111 | 215, 17 |
+| 200 | 0.2 | 205, 172 | 259, 20 |
+
 ## Big bang or increments?
 
 Validating `n` items in increments of `k` is pooling with pool size `k`: `k = n` is the big bang, `k = 1` is one at a time, and anything between is an incremental migration. `culpa.plan` prices the options:

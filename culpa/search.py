@@ -23,6 +23,7 @@ docstrings below still cite as the record of why each choice was made.
 
 from __future__ import annotations
 
+import inspect
 import math
 import time
 from dataclasses import dataclass, field
@@ -50,6 +51,7 @@ from culpa.base import (
     accepting_bools,
     accepting_bools_many,
     ask_many,
+    like_batch,
     sort_sets,
     runs_of,
     runs_taken,
@@ -341,7 +343,11 @@ def find_maximal_good_sets(
             ...]``, for machines that are idle (``culpa.in_threads(evaluate,
             workers=8)``). A failure is then shrunk with the sets it may need next run
             together (:mod:`culpa.ahead`): the same conflict, for fewer waits
-            (``SearchState.rounds``) and more runs. Everything else goes through
+            (``SearchState.rounds``) and more runs. A ``split`` that takes an
+            ``evaluate_many`` is given it too: every set of its batches is needed,
+            where only the first of a shrink's is (the others are guesses). Sets the
+            search has already run are asked again: the oracle answers them from its
+            own memory (``localize``'s and mergeset's do). Everything else goes through
             ``evaluate``: the next set to try, a ``narrow`` check, ``confirm``. Every run
             counts against the budgets. Under ``max_evaluations``, sets are guessed at
             only with the runs left beyond what a pair may still take (``4 log2(n)``). The
@@ -413,8 +419,13 @@ def find_maximal_good_sets(
             ``split_after`` changes were found failing on their own is split, once, and
             what is left is searched as usual. A failure that ``suspects`` or ``narrow``
             has a clue for is not: following the clue is cheaper (unless a narrowed
-            check could not be run). ``None`` (default): one
-            conflict at a time.
+            check could not be run). A splitter whose signature names ``evaluate_many``
+            (:func:`culpa.rounds.two_round_split`, a ``partial`` of it, or a wrapper
+            made with :func:`functools.wraps`, which shows the wrapped signature) is
+            given this search's, when it has one: its runs are counted and budgeted as
+            the others are, and a batch of up to ``at_once`` sets is one wait
+            (``SearchState.rounds``). A wrapper that only takes ``**options`` is not. ``None``
+            (default): one conflict at a time.
         split_after: How many changes the search must have found failing on their own
             before it splits (default 1, so one broken change costs what it did).
         on_event: ``(event_name, payload)`` progress callback.
@@ -755,7 +766,7 @@ def find_maximal_good_sets(
         """Record the items of ``candidate`` that fail alone; False when there are none."""
         aborted: List[Exception] = []
 
-        def counted(oracle: Evaluate) -> Evaluate:
+        def counting(oracle: Evaluate) -> Evaluate:
             def run(subset: ItemSet) -> OutcomeLike:
                 # What ends the split does not end this function: what it found is kept.
                 try:
@@ -766,16 +777,59 @@ def find_maximal_good_sets(
 
             return run
 
+        def counted_many(subsets: Sequence[ItemSet]) -> List[OutcomeLike]:
+            """``evaluate_many``, a batch of at most ``at_once`` at a time, each a wait.
+
+            A batch asks for no more sets than the runs left pay for, at what the
+            dearest answer so far took. What ends the split (a budget spent, an ERROR)
+            ends the batches too, and is kept: a set not run is answered from the
+            oracle's memory when it remembers it, else ERROR, which stops the split.
+            """
+            sets = [close_down(s, parents) if parents else frozenset(s) for s in subsets]
+            outcomes: List[OutcomeLike] = []
+            while len(outcomes) < len(sets):
+                spent = run_budget_spent()
+                if spent is not None and not aborted:
+                    aborted.append(_OutOfBudget(spent))
+                if aborted:
+                    why = getattr(aborted[0], "why", str(aborted[0]))
+                    for subset in sets[len(outcomes) :]:
+                        known = from_log(subset)
+                        if known is None:
+                            known = Outcome(subset, Verdict.ERROR, note=why)
+                        else:
+                            counted(subset, known)
+                        outcomes.append(known)
+                    return outcomes
+                size = batch_size
+                if max_evaluations is not None:
+                    left = max_evaluations - state.evaluations
+                    size = min(size, max(1, left // dearest))
+                chunk = sets[len(outcomes) : len(outcomes) + size]
+                answers = ask_many(evaluate_many, chunk)
+                state.rounds += max(runs_of(outcome) for outcome in answers)
+                for subset, outcome in zip(chunk, answers):
+                    try:
+                        counted(subset, outcome)
+                    except _Aborted as stop:
+                        aborted.append(stop)
+                outcomes.extend(answers)
+            return outcomes
+
         def tell(name: str, payload: dict) -> None:
             if name not in ("split_run", "culprit"):  # told as evaluated, conflict
                 emit(name, payload)
 
+        batch_size = 1 if getattr(evaluate_many, "one_by_one", False) else at_once
+        many = {}
+        if evaluate_many is not None and _takes_keyword(split, "evaluate_many"):
+            many["evaluate_many"] = like_batch(evaluate_many, counted_many)
         found = split(
             sorted(candidate, key=str),
-            counted(evaluate),
+            counting(evaluate),
             depends_on=parents,
             suspects=suspects,
-            confirm=counted(confirm) if confirm is not None else None,
+            confirm=counting(confirm) if confirm is not None else None,
             max_runs=(
                 None if max_evaluations is None else max_evaluations - state.evaluations
             ),
@@ -785,6 +839,7 @@ def find_maximal_good_sets(
                 else max(0.0, max_seconds - (time.time() - started))
             ),
             on_event=tell,
+            **many,
         )
         for culprit in found.culprits:
             record_conflict(frozenset({culprit}))
@@ -933,6 +988,27 @@ class _Aborted(Exception):
 
 class _OutOfBudget(Exception):
     """A budget is spent, while a failure is explained or the next set to run is chosen."""
+
+
+def _takes_keyword(function: Callable, name: str) -> bool:
+    """Whether ``function`` (or the function a ``partial`` or a wrapper wraps) has a
+    parameter ``name`` that can be passed by name.
+
+    >>> from functools import partial
+    >>> def split(items, evaluate, *, evaluate_many=None, p=None): ...
+    >>> _takes_keyword(split, 'evaluate_many'), _takes_keyword(partial(split, p=0.1), 'evaluate_many')
+    (True, True)
+    >>> _takes_keyword(lambda items, evaluate, **options: None, 'evaluate_many')
+    False
+    """
+    try:
+        parameter = inspect.signature(function).parameters.get(name)
+    except (TypeError, ValueError):  # no signature to read: a builtin, say
+        return False
+    return parameter is not None and parameter.kind in (
+        inspect.Parameter.POSITIONAL_OR_KEYWORD,
+        inspect.Parameter.KEYWORD_ONLY,
+    )
 
 
 def _is_bad(evaluate: Evaluate, subset: ItemSet) -> bool:

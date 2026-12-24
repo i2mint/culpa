@@ -68,7 +68,7 @@ from culpa.search import (
     ordered,
     quickxplain,
 )
-from culpa.rounds import EvaluateMany, ask_many, one_by_one, split_in_two_rounds
+from culpa.rounds import EvaluateMany, ask_many, one_by_one, two_round_split
 from culpa.split import Split, check_risk, split_culprits
 
 #: The localisation strategies, by name.
@@ -483,13 +483,9 @@ def localize(
             split = partial(split_clusters, clusters=groups)
     if in_rounds:
 
-        def split(items, oracle, *, pool_size, confirm, **options) -> Split:
-            return split_in_two_rounds(
-                items,
-                evaluate_many or one_by_one(oracle),
-                confirm_many=None if confirm is None else one_by_one(confirm),
-                depends_on=parents,
-                **options,
+        def split(items, oracle, *, pool_size, **options) -> Split:
+            return two_round_split(
+                items, oracle, evaluate_many=evaluate_many, depends_on=parents, **options
             )
 
     split_runs = split_rounds = 0
