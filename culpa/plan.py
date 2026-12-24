@@ -226,7 +226,8 @@ class Tier:
     ``false_failures``: the fraction of good items it fails all the same (a check
     stricter than the oracle). 0, the default, is a sound check: what it fails is
     broken, and costs no run. Otherwise :func:`funnel` prices one more search, with
-    the oracle, of every item a tier failed, so that the good ones are kept.
+    the oracle, of what this tier failed (and every sound tier passed), so that the
+    good items among it are kept.
     """
 
     name: str
@@ -295,8 +296,9 @@ def funnel(
     oracle, apart from the rest, so that the good items among it are kept. The big
     bang searches it adaptively (``localize(failed, evaluate, p=their_share)``),
     the increments by Dorfman pooling, each one at a time when that is cheaper.
-    Any rate above 0 costs about one run more for each broken item the tier
-    catches, since those are run again too. Such a tier is still worth having
+    Any rate above 0 costs at least one run more for each broken item the tier
+    catches, since those are run again too, and more as the good items it fails
+    pile up. Such a tier is still worth having
     while its ``n`` checks, plus ``run_cost`` for each run of the second search,
     cost less than ``run_cost`` for each run it saves; compare the plans with and
     without it:
@@ -344,7 +346,10 @@ def funnel(
             note += f", fails {false_failures:.0%} of good items"
         notes.append(note)
     # What the unsound tiers failed and the sound ones passed, broken and good.
-    doubted = (n * (p * passes_sound - residual), n * (1 - p) * (1 - passes_good))
+    # (The main search is still priced on all n items: what is taken out of it would
+    # change its runs by a log of its size only.)
+    broken = max(0.0, n * (p * passes_sound - residual))  # not -1e-16 from rounding
+    doubted = (broken, n * (1 - p) * (1 - passes_good))
     recheck = _recheck_runs(*doubted)
 
     def noted(again: float) -> List[str]:

@@ -142,6 +142,13 @@ def test_a_tier_without_a_rate_of_wrong_failures_is_sound():
     )
 
 
+def test_an_unsound_tier_that_catches_nothing_after_sound_ones():
+    sound = [Tier(name, 0.0, 0.1) for name in "abc"]
+    unsound = Tier("u", 0.0, 0.0, false_failures=0.1)
+    plan = funnel(200, 0.05, tiers=[*sound, unsound])  # no rounding below zero
+    assert plan.best.oracle_runs > funnel(200, 0.05, tiers=sound).best.oracle_runs
+
+
 def test_a_rate_of_wrong_failures_is_a_probability():
     with pytest.raises(ValueError, match="between 0 and 1"):
         funnel(200, 0.05, tiers=[Tier("lint", 0.01, 0.9, false_failures=1.5)])
