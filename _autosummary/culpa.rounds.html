@@ -179,6 +179,9 @@ another.</p>
 <tr class="row-even"><td><p><a class="reference internal" href="#culpa.rounds.split_in_two_rounds" title="culpa.rounds.split_in_two_rounds"><code class="xref py py-obj docutils literal notranslate"><span class="pre">split_in_two_rounds</span></code></a>(items, evaluate_many, *)</p></td>
 <td><p>Find the items of <code class="docutils literal notranslate"><span class="pre">items</span></code> that fail on their own, in two rounds of runs.</p></td>
 </tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#culpa.rounds.two_round_split" title="culpa.rounds.two_round_split"><code class="xref py py-obj docutils literal notranslate"><span class="pre">two_round_split</span></code></a>(items, evaluate, *[, ...])</p></td>
+<td><p><a class="reference internal" href="#culpa.rounds.split_in_two_rounds" title="culpa.rounds.split_in_two_rounds"><code class="xref py py-func docutils literal notranslate"><span class="pre">split_in_two_rounds()</span></code></a>, called like <a class="reference internal" href="culpa.split.html#culpa.split.split_culprits" title="culpa.split.split_culprits"><code class="xref py py-func docutils literal notranslate"><span class="pre">culpa.split.split_culprits()</span></code></a>.</p></td>
+</tr>
 </tbody>
 </table>
 <dl class="py data">
@@ -278,6 +281,30 @@ single item explains is in <code class="docutils literal notranslate"><span clas
 </span></code></pre></div>
 </div>
 </dd></dl>
+<dl class="py function">
+<dt class="sig sig-object py" id="culpa.rounds.two_round_split">
+<span class="sig-prename descclassname"><span class="pre">culpa.rounds.</span></span><span class="sig-name descname"><span class="pre">two_round_split</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">items</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">evaluate</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">evaluate_many</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">p</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">risk</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">depends_on</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">suspects</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">confirm</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">max_runs</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">max_seconds</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">seed</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">on_event</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/culpa/rounds.html#two_round_split"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a @click.prevent="window.navigator.clipboard.writeText($el.href); $el.setAttribute('data-tooltip', 'Copied!'); setTimeout(() =&gt; $el.setAttribute('data-tooltip', 'Copy link to this element'), 2000)" aria-label="Copy link to this element" class="headerlink" data-tooltip="Copy link to this element" href="#culpa.rounds.two_round_split" x-intersect.margin.0%.0%.-70%.0%="activeSection = '#culpa.rounds.two_round_split'">¶</a></dt>
+<dd><p><a class="reference internal" href="#culpa.rounds.split_in_two_rounds" title="culpa.rounds.split_in_two_rounds"><code class="xref py py-func docutils literal notranslate"><span class="pre">split_in_two_rounds()</span></code></a>, called like <a class="reference internal" href="culpa.split.html#culpa.split.split_culprits" title="culpa.split.split_culprits"><code class="xref py py-func docutils literal notranslate"><span class="pre">culpa.split.split_culprits()</span></code></a>.</p>
+<p>So it can be the <code class="docutils literal notranslate"><span class="pre">split=</span></code> of <a class="reference internal" href="culpa.search.html#culpa.search.find_maximal_good_sets" title="culpa.search.find_maximal_good_sets"><code class="xref py py-func docutils literal notranslate"><span class="pre">culpa.search.find_maximal_good_sets()</span></code></a>, which
+hands a splitter that takes <code class="docutils literal notranslate"><span class="pre">evaluate_many</span></code> its own batch oracle, counted and
+budgeted. Without one, <code class="docutils literal notranslate"><span class="pre">evaluate</span></code> runs the sets one after the other: more runs than
+<code class="docutils literal notranslate"><span class="pre">split_culprits</span></code>, for nothing. <code class="docutils literal notranslate"><span class="pre">suspects</span></code> is not used: every set of a round is
+chosen before any answer. <code class="docutils literal notranslate"><span class="pre">confirm</span></code> runs each culprit again, one after the other.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><code><span id="line-1"><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">culpa.base</span><span class="w"> </span><span class="kn">import</span> <span class="n">as_oracle</span>
+</span><span id="line-2"><span class="gp">&gt;&gt;&gt; </span><span class="n">broken</span> <span class="o">=</span> <span class="p">{</span><span class="s1">'c07'</span><span class="p">,</span> <span class="s1">'c31'</span><span class="p">}</span>
+</span><span id="line-3"><span class="gp">&gt;&gt;&gt; </span><span class="n">check</span> <span class="o">=</span> <span class="n">as_oracle</span><span class="p">(</span><span class="k">lambda</span> <span class="n">s</span><span class="p">:</span> <span class="ow">not</span> <span class="n">broken</span> <span class="o">&amp;</span> <span class="n">s</span><span class="p">)</span>
+</span><span id="line-4"><span class="gp">&gt;&gt;&gt; </span><span class="n">found</span> <span class="o">=</span> <span class="n">two_round_split</span><span class="p">([</span><span class="sa">f</span><span class="s1">'c</span><span class="si">{</span><span class="n">i</span><span class="si">:</span><span class="s1">02d</span><span class="si">}</span><span class="s1">'</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">60</span><span class="p">)],</span> <span class="n">check</span><span class="p">,</span>
+</span><span id="line-5"><span class="gp">... </span>                        <span class="n">evaluate_many</span><span class="o">=</span><span class="n">in_threads</span><span class="p">(</span><span class="n">check</span><span class="p">,</span> <span class="n">workers</span><span class="o">=</span><span class="mi">4</span><span class="p">),</span> <span class="n">p</span><span class="o">=</span><span class="mf">0.03</span><span class="p">)</span>
+</span><span id="line-6"><span class="gp">&gt;&gt;&gt; </span><span class="nb">sorted</span><span class="p">(</span><span class="n">found</span><span class="o">.</span><span class="n">culprits</span><span class="p">),</span> <span class="n">found</span><span class="o">.</span><span class="n">rounds</span>
+</span><span id="line-7"><span class="go">(['c07', 'c31'], 2)</span>
+</span></code></pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="culpa.split.html#culpa.split.Split" title="culpa.split.Split"><code class="xref py py-class docutils literal notranslate"><span class="pre">Split</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
 </section>
 </div></div><aside class="hidden text-sm xl:block" id="right-sidebar">
 <div class="sticky top-16 -mt-10 max-h-[calc(100vh-5rem)] h-full overflow-y-auto pt-6 space-y-2"><p class="font-medium">On this page</p>
@@ -287,6 +314,7 @@ single item explains is in <code class="docutils literal notranslate"><span clas
 <li><a :data-current="activeSection === '#culpa.rounds.one_by_one'" class="reference internal" href="#culpa.rounds.one_by_one"><code class="docutils literal notranslate"><span class="pre">one_by_one()</span></code></a></li>
 <li><a :data-current="activeSection === '#culpa.rounds.shuffled_pools'" class="reference internal" href="#culpa.rounds.shuffled_pools"><code class="docutils literal notranslate"><span class="pre">shuffled_pools()</span></code></a></li>
 <li><a :data-current="activeSection === '#culpa.rounds.split_in_two_rounds'" class="reference internal" href="#culpa.rounds.split_in_two_rounds"><code class="docutils literal notranslate"><span class="pre">split_in_two_rounds()</span></code></a></li>
+<li><a :data-current="activeSection === '#culpa.rounds.two_round_split'" class="reference internal" href="#culpa.rounds.two_round_split"><code class="docutils literal notranslate"><span class="pre">two_round_split()</span></code></a></li>
 </ul>
 </div>
 </aside>
@@ -300,7 +328,7 @@ single item explains is in <code class="docutils literal notranslate"><span clas
 </div>
 </footer>
 </div>
-<script src="../_static/documentation_options.js?v=63b572e7"></script>
+<script src="../_static/documentation_options.js?v=8bafd125"></script>
 <script src="../_static/doctools.js?v=fd6eb6e6"></script>
 <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
 <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

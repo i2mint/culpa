@@ -18,4 +18,5 @@ culpa.rounds
       one_by_one
       shuffled_pools
       split_in_two_rounds
+      two_round_split
    

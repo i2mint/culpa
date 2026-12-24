@@ -459,6 +459,54 @@
 </span><span id="line-268">    <span class="n">result</span><span class="o">.</span><span class="n">cleared</span> <span class="o">=</span> <span class="p">[</span><span class="n">i</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="n">pending</span> <span class="k">if</span> <span class="n">i</span> <span class="ow">in</span> <span class="n">good</span><span class="p">]</span>
 </span><span id="line-269">    <span class="k">return</span> <span class="n">result</span></div>
 
+</span><span id="line-270">
+</span><span id="line-271">
+<div class="viewcode-block" id="two_round_split">
+<a class="viewcode-back" href="../../_autosummary/culpa.rounds.html#culpa.rounds.two_round_split">[docs]</a>
+</span><span id="line-272"><span class="k">def</span><span class="w"> </span><span class="nf">two_round_split</span><span class="p">(</span>
+</span><span id="line-273">    <span class="n">items</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">Item</span><span class="p">],</span>
+</span><span id="line-274">    <span class="n">evaluate</span><span class="p">:</span> <span class="n">Evaluate</span><span class="p">,</span>
+</span><span id="line-275">    <span class="o">*</span><span class="p">,</span>
+</span><span id="line-276">    <span class="n">evaluate_many</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">EvaluateMany</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-277">    <span class="n">p</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">float</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-278">    <span class="n">risk</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Mapping</span><span class="p">[</span><span class="n">Item</span><span class="p">,</span> <span class="nb">float</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-279">    <span class="n">depends_on</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Dependencies</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-280">    <span class="n">suspects</span><span class="p">:</span> <span class="nb">object</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-281">    <span class="n">confirm</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Evaluate</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-282">    <span class="n">max_runs</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-283">    <span class="n">max_seconds</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">float</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-284">    <span class="n">seed</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">0</span><span class="p">,</span>
+</span><span id="line-285">    <span class="n">on_event</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">],</span> <span class="kc">None</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="line-286"><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Split</span><span class="p">:</span>
+</span><span id="line-287"><span class="w">    </span><span class="sd">""":func:`split_in_two_rounds`, called like :func:`culpa.split.split_culprits`.</span>
+</span><span id="line-288">
+</span><span id="line-289"><span class="sd">    So it can be the ``split=`` of :func:`culpa.search.find_maximal_good_sets`, which</span>
+</span><span id="line-290"><span class="sd">    hands a splitter that takes ``evaluate_many`` its own batch oracle, counted and</span>
+</span><span id="line-291"><span class="sd">    budgeted. Without one, ``evaluate`` runs the sets one after the other: more runs than</span>
+</span><span id="line-292"><span class="sd">    ``split_culprits``, for nothing. ``suspects`` is not used: every set of a round is</span>
+</span><span id="line-293"><span class="sd">    chosen before any answer. ``confirm`` runs each culprit again, one after the other.</span>
+</span><span id="line-294">
+</span><span id="line-295"><span class="sd">    &gt;&gt;&gt; from culpa.base import as_oracle</span>
+</span><span id="line-296"><span class="sd">    &gt;&gt;&gt; broken = {'c07', 'c31'}</span>
+</span><span id="line-297"><span class="sd">    &gt;&gt;&gt; check = as_oracle(lambda s: not broken &amp; s)</span>
+</span><span id="line-298"><span class="sd">    &gt;&gt;&gt; found = two_round_split([f'c{i:02d}' for i in range(60)], check,</span>
+</span><span id="line-299"><span class="sd">    ...                         evaluate_many=in_threads(check, workers=4), p=0.03)</span>
+</span><span id="line-300"><span class="sd">    &gt;&gt;&gt; sorted(found.culprits), found.rounds</span>
+</span><span id="line-301"><span class="sd">    (['c07', 'c31'], 2)</span>
+</span><span id="line-302"><span class="sd">    """</span>
+</span><span id="line-303">    <span class="k">return</span> <span class="n">split_in_two_rounds</span><span class="p">(</span>
+</span><span id="line-304">        <span class="n">items</span><span class="p">,</span>
+</span><span id="line-305">        <span class="n">one_by_one</span><span class="p">(</span><span class="n">evaluate</span><span class="p">)</span> <span class="k">if</span> <span class="n">evaluate_many</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">evaluate_many</span><span class="p">,</span>
+</span><span id="line-306">        <span class="n">p</span><span class="o">=</span><span class="n">p</span><span class="p">,</span>
+</span><span id="line-307">        <span class="n">risk</span><span class="o">=</span><span class="n">risk</span><span class="p">,</span>
+</span><span id="line-308">        <span class="n">depends_on</span><span class="o">=</span><span class="n">depends_on</span><span class="p">,</span>
+</span><span id="line-309">        <span class="n">confirm_many</span><span class="o">=</span><span class="kc">None</span> <span class="k">if</span> <span class="n">confirm</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">one_by_one</span><span class="p">(</span><span class="n">confirm</span><span class="p">),</span>
+</span><span id="line-310">        <span class="n">max_runs</span><span class="o">=</span><span class="n">max_runs</span><span class="p">,</span>
+</span><span id="line-311">        <span class="n">max_seconds</span><span class="o">=</span><span class="n">max_seconds</span><span class="p">,</span>
+</span><span id="line-312">        <span class="n">seed</span><span class="o">=</span><span class="n">seed</span><span class="p">,</span>
+</span><span id="line-313">        <span class="n">on_event</span><span class="o">=</span><span class="n">on_event</span><span class="p">,</span>
+</span><span id="line-314">    <span class="p">)</span></div>
+
 </span></code></pre></div>
     </div></div>
           </main>
@@ -472,7 +520,7 @@
 </footer>
     </div>
     
-    <script src="../../_static/documentation_options.js?v=63b572e7"></script>
+    <script src="../../_static/documentation_options.js?v=8bafd125"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>

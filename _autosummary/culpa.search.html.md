@@ -156,7 +156,11 @@ Enumerate maximal good subsets of `changes`, cheapest-dropped first.
     ...]`, for machines that are idle (`culpa.in_threads(evaluate,
     workers=8)`). A failure is then shrunk with the sets it may need next run
     together ([`culpa.ahead`](culpa.ahead.html.md#module-culpa.ahead)): the same conflict, for fewer waits
-    (`SearchState.rounds`) and more runs. Everything else goes through
+    (`SearchState.rounds`) and more runs. A `split` that takes an
+    `evaluate_many` is given it too: every set of its batches is needed,
+    where only the first of a shrink’s is (the others are guesses). Sets the
+    search has already run are asked again: the oracle answers them from its
+    own memory (`localize`’s and mergeset’s do). Everything else goes through
     `evaluate`: the next set to try, a `narrow` check, `confirm`. Every run
     counts against the budgets. Under `max_evaluations`, sets are guessed at
     only with the runs left beyond what a pair may still take (`4 log2(n)`). The
@@ -234,8 +238,13 @@ Enumerate maximal good subsets of `changes`, cheapest-dropped first.
     `split_after` changes were found failing on their own is split, once, and
     what is left is searched as usual. A failure that `suspects` or `narrow`
     has a clue for is not: following the clue is cheaper (unless a narrowed
-    check could not be run). `None` (default): one
-    conflict at a time.
+    check could not be run). A splitter whose signature names `evaluate_many`
+    ([`culpa.rounds.two_round_split()`](culpa.rounds.html.md#culpa.rounds.two_round_split), a `partial` of it, or a wrapper
+    made with [`functools.wraps()`](https://docs.python.org/3/library/functools.html#functools.wraps), which shows the wrapped signature) is
+    given this search’s, when it has one: its runs are counted and budgeted as
+    the others are, and a batch of up to `at_once` sets is one wait
+    (`SearchState.rounds`). A wrapper that only takes `**options` is not. `None`
+    (default): one conflict at a time.
   * **split_after** ([`int`](https://docs.python.org/3/builtins/functions.html#int)) – How many changes the search must have found failing on their own
     before it splits (default 1, so one broken change costs what it did).
   * **on_event** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)], [`None`](https://docs.python.org/3/builtins/constants.html#None)]]) – `(event_name, payload)` progress callback.

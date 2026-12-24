@@ -1,4 +1,4 @@
-> built 2026-12-24 09:41 UTC from 92243e3 (main) · culpa 0.0.17. Details: build_info.json
+> built 2026-12-24 15:00 UTC from 61ab1e2 (main) · culpa 0.0.18. Details: build_info.json
 
 # index.html.md
 
@@ -109,6 +109,27 @@ The first search for a pair that only breaks together, until its largest working
 |---------|-------------------------------|---------------------------|--------------|---------------|
 |      20 |                            13 | 19, 8                     | 29, 6        | 47, 5         |
 |     200 |                            23 | 34, 13                    | 52, 9        | 84, 7         |
+
+**Several broken items, while looking for interactions.** `find_maximal_good_sets(split=)` splits a failure to find the items that fail alone. A splitter that takes `evaluate_many` by name gets the search’s own, counted and budgeted: `culpa.rounds.two_round_split` runs its two rounds as batches of up to `at_once` sets.
+
+```python
+from culpa.rounds import two_round_split
+
+state = find_maximal_good_sets(
+    items, evaluate, evaluate_many=in_threads(evaluate, workers=16), split=two_round_split
+)
+```
+
+Runs and waits until the first largest working set, 16 machines (mean of 200 simulated worlds, `p` not given; `split_culprits` still batches the shrink, which is why its runs grow with the machines):
+
+|   items |    p | `split=split_culprits`: runs, waits   | `split=two_round_split`: runs, waits   |
+|---------|------|---------------------------------------|----------------------------------------|
+|      40 | 0.02 | 27, 6.2                               | 28, 3.8                                |
+|      40 | 0.1  | 53, 23                                | 58, 7.5                                |
+|     200 | 0.02 | 75, 33                                | 85, 8.9                                |
+|     200 | 0.05 | 107, 67                               | 135, 12                                |
+|     200 | 0.1  | 148, 111                              | 215, 17                                |
+|     200 | 0.2  | 205, 172                              | 259, 20                                |
 
 ## Big bang or increments?
 
@@ -2397,11 +2418,12 @@ another.
 
 ### Functions
 
-| [`in_threads`](_autosummary/culpa.rounds.html.md#culpa.rounds.in_threads)(evaluate, \*, workers)               | `evaluate` as a batch oracle that runs up to `workers` sets at the same time.    |
-|--------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------|
-| [`one_by_one`](_autosummary/culpa.rounds.html.md#culpa.rounds.one_by_one)(evaluate)                            | `evaluate` as a batch oracle that runs the sets in turn: the default, no faster. |
-| [`shuffled_pools`](_autosummary/culpa.rounds.html.md#culpa.rounds.shuffled_pools)(items, \*, size, copies[, seed]) | Pools of at most `size`, with every item in `copies` of them.                    |
-| [`split_in_two_rounds`](_autosummary/culpa.rounds.html.md#culpa.rounds.split_in_two_rounds)(items, evaluate_many, \*)   | Find the items of `items` that fail on their own, in two rounds of runs.         |
+| [`in_threads`](_autosummary/culpa.rounds.html.md#culpa.rounds.in_threads)(evaluate, \*, workers)               | `evaluate` as a batch oracle that runs up to `workers` sets at the same time.                                                                                                                 |
+|--------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`one_by_one`](_autosummary/culpa.rounds.html.md#culpa.rounds.one_by_one)(evaluate)                            | `evaluate` as a batch oracle that runs the sets in turn: the default, no faster.                                                                                                              |
+| [`shuffled_pools`](_autosummary/culpa.rounds.html.md#culpa.rounds.shuffled_pools)(items, \*, size, copies[, seed]) | Pools of at most `size`, with every item in `copies` of them.                                                                                                                                 |
+| [`split_in_two_rounds`](_autosummary/culpa.rounds.html.md#culpa.rounds.split_in_two_rounds)(items, evaluate_many, \*)   | Find the items of `items` that fail on their own, in two rounds of runs.                                                                                                                      |
+| [`two_round_split`](_autosummary/culpa.rounds.html.md#culpa.rounds.two_round_split)(items, evaluate, \*[, ...])     | [`split_in_two_rounds()`](_autosummary/culpa.rounds.html.md#culpa.rounds.split_in_two_rounds), called like [`culpa.split.split_culprits()`](_autosummary/culpa.split.html.md#culpa.split.split_culprits). |
 
 ### culpa.rounds.ASSUMED_RATE *= 0.02*
 
@@ -2488,6 +2510,29 @@ Find the items of `items` that fail on their own, in two rounds of runs.
 >>> s.culprits, [set_key(u) for u in s.unexplained]
 (['g'], [('a', 'b', 'c', 'd')])
 ```
+
+### culpa.rounds.two_round_split(items, evaluate, `*`, evaluate_many=None, p=None, risk=None, depends_on=None, suspects=None, confirm=None, max_runs=None, max_seconds=None, seed=0, on_event=None)
+
+[`split_in_two_rounds()`](_autosummary/culpa.rounds.html.md#culpa.rounds.split_in_two_rounds), called like [`culpa.split.split_culprits()`](_autosummary/culpa.split.html.md#culpa.split.split_culprits).
+
+So it can be the `split=` of [`culpa.search.find_maximal_good_sets()`](_autosummary/culpa.search.html.md#culpa.search.find_maximal_good_sets), which
+hands a splitter that takes `evaluate_many` its own batch oracle, counted and
+budgeted. Without one, `evaluate` runs the sets one after the other: more runs than
+`split_culprits`, for nothing. `suspects` is not used: every set of a round is
+chosen before any answer. `confirm` runs each culprit again, one after the other.
+
+```pycon
+>>> from culpa.base import as_oracle
+>>> broken = {'c07', 'c31'}
+>>> check = as_oracle(lambda s: not broken & s)
+>>> found = two_round_split([f'c{i:02d}' for i in range(60)], check,
+...                         evaluate_many=in_threads(check, workers=4), p=0.03)
+>>> sorted(found.culprits), found.rounds
+(['c07', 'c31'], 2)
+```
+
+* **Return type:**
+  [`Split`](_autosummary/culpa.split.html.md#culpa.split.Split)
 
 
 # _autosummary/culpa.search.html.md
@@ -2650,7 +2695,11 @@ Enumerate maximal good subsets of `changes`, cheapest-dropped first.
     ...]`, for machines that are idle (`culpa.in_threads(evaluate,
     workers=8)`). A failure is then shrunk with the sets it may need next run
     together ([`culpa.ahead`](_autosummary/culpa.ahead.html.md#module-culpa.ahead)): the same conflict, for fewer waits
-    (`SearchState.rounds`) and more runs. Everything else goes through
+    (`SearchState.rounds`) and more runs. A `split` that takes an
+    `evaluate_many` is given it too: every set of its batches is needed,
+    where only the first of a shrink’s is (the others are guesses). Sets the
+    search has already run are asked again: the oracle answers them from its
+    own memory (`localize`’s and mergeset’s do). Everything else goes through
     `evaluate`: the next set to try, a `narrow` check, `confirm`. Every run
     counts against the budgets. Under `max_evaluations`, sets are guessed at
     only with the runs left beyond what a pair may still take (`4 log2(n)`). The
@@ -2728,8 +2777,13 @@ Enumerate maximal good subsets of `changes`, cheapest-dropped first.
     `split_after` changes were found failing on their own is split, once, and
     what is left is searched as usual. A failure that `suspects` or `narrow`
     has a clue for is not: following the clue is cheaper (unless a narrowed
-    check could not be run). `None` (default): one
-    conflict at a time.
+    check could not be run). A splitter whose signature names `evaluate_many`
+    ([`culpa.rounds.two_round_split()`](_autosummary/culpa.rounds.html.md#culpa.rounds.two_round_split), a `partial` of it, or a wrapper
+    made with [`functools.wraps()`](https://docs.python.org/3/library/functools.html#functools.wraps), which shows the wrapped signature) is
+    given this search’s, when it has one: its runs are counted and budgeted as
+    the others are, and a batch of up to `at_once` sets is one wait
+    (`SearchState.rounds`). A wrapper that only takes `**options` is not. `None`
+    (default): one conflict at a time.
   * **split_after** ([`int`](https://docs.python.org/3/builtins/functions.html#int)) – How many changes the search must have found failing on their own
     before it splits (default 1, so one broken change costs what it did).
   * **on_event** ([`Optional`](https://docs.python.org/3/library/typing.html#typing.Optional)[[`Callable`](https://docs.python.org/3/library/typing.html#typing.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)], [`None`](https://docs.python.org/3/builtins/constants.html#None)]]) – `(event_name, payload)` progress callback.
@@ -3306,7 +3360,7 @@ An item that needs a culprit is not run:
 
 # About this build
 
-This documentation was built on **2026-12-24 09:41 UTC** from commit 92243e3 on branch main, for **culpa 0.0.17** (from pyproject.toml).
+This documentation was built on **2026-12-24 15:00 UTC** from commit 61ab1e2 on branch main, for **culpa 0.0.18** (from pyproject.toml).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -3315,7 +3369,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 92243e3b9f35f19b9a023688c633063445ea2d96 |
+| Commit              | 61ab1e2bf5d911225c3e52c377ca3ba5c1315f9e |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -3326,9 +3380,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | i2mint/culpa                                                                  |
-| Run          | 51557596421                                                                   |
+| Run          | 51609788879                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | 92243e3b9f35f19b9a023688c633063445ea2d96 (in the history of the built commit) |
+| Event commit | 61ab1e2bf5d911225c3e52c377ca3ba5c1315f9e (in the history of the built commit) |
 
 ## Tools
 
@@ -3353,13 +3407,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.0.17, the same as the documented version.
+Latest release: 0.0.18, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/culpa && cd culpa
-git checkout 92243e3b9f35f19b9a023688c633063445ea2d96
+git checkout 61ab1e2bf5d911225c3e52c377ca3ba5c1315f9e
 pip install "epythet==0.2.32"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

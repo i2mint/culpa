@@ -35,11 +35,12 @@ another.
 
 ### Functions
 
-| [`in_threads`](#culpa.rounds.in_threads)(evaluate, \*, workers)               | `evaluate` as a batch oracle that runs up to `workers` sets at the same time.    |
-|--------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------|
-| [`one_by_one`](#culpa.rounds.one_by_one)(evaluate)                            | `evaluate` as a batch oracle that runs the sets in turn: the default, no faster. |
-| [`shuffled_pools`](#culpa.rounds.shuffled_pools)(items, \*, size, copies[, seed]) | Pools of at most `size`, with every item in `copies` of them.                    |
-| [`split_in_two_rounds`](#culpa.rounds.split_in_two_rounds)(items, evaluate_many, \*)   | Find the items of `items` that fail on their own, in two rounds of runs.         |
+| [`in_threads`](#culpa.rounds.in_threads)(evaluate, \*, workers)               | `evaluate` as a batch oracle that runs up to `workers` sets at the same time.                                                                                                                 |
+|--------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`one_by_one`](#culpa.rounds.one_by_one)(evaluate)                            | `evaluate` as a batch oracle that runs the sets in turn: the default, no faster.                                                                                                              |
+| [`shuffled_pools`](#culpa.rounds.shuffled_pools)(items, \*, size, copies[, seed]) | Pools of at most `size`, with every item in `copies` of them.                                                                                                                                 |
+| [`split_in_two_rounds`](#culpa.rounds.split_in_two_rounds)(items, evaluate_many, \*)   | Find the items of `items` that fail on their own, in two rounds of runs.                                                                                                                      |
+| [`two_round_split`](#culpa.rounds.two_round_split)(items, evaluate, \*[, ...])     | [`split_in_two_rounds()`](#culpa.rounds.split_in_two_rounds), called like [`culpa.split.split_culprits()`](culpa.split.html.md#culpa.split.split_culprits). |
 
 ### culpa.rounds.ASSUMED_RATE *= 0.02*
 
@@ -126,3 +127,26 @@ Find the items of `items` that fail on their own, in two rounds of runs.
 >>> s.culprits, [set_key(u) for u in s.unexplained]
 (['g'], [('a', 'b', 'c', 'd')])
 ```
+
+### culpa.rounds.two_round_split(items, evaluate, `*`, evaluate_many=None, p=None, risk=None, depends_on=None, suspects=None, confirm=None, max_runs=None, max_seconds=None, seed=0, on_event=None)
+
+[`split_in_two_rounds()`](#culpa.rounds.split_in_two_rounds), called like [`culpa.split.split_culprits()`](culpa.split.html.md#culpa.split.split_culprits).
+
+So it can be the `split=` of [`culpa.search.find_maximal_good_sets()`](culpa.search.html.md#culpa.search.find_maximal_good_sets), which
+hands a splitter that takes `evaluate_many` its own batch oracle, counted and
+budgeted. Without one, `evaluate` runs the sets one after the other: more runs than
+`split_culprits`, for nothing. `suspects` is not used: every set of a round is
+chosen before any answer. `confirm` runs each culprit again, one after the other.
+
+```pycon
+>>> from culpa.base import as_oracle
+>>> broken = {'c07', 'c31'}
+>>> check = as_oracle(lambda s: not broken & s)
+>>> found = two_round_split([f'c{i:02d}' for i in range(60)], check,
+...                         evaluate_many=in_threads(check, workers=4), p=0.03)
+>>> sorted(found.culprits), found.rounds
+(['c07', 'c31'], 2)
+```
+
+* **Return type:**
+  [`Split`](culpa.split.html.md#culpa.split.Split)
