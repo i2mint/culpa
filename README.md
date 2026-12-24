@@ -168,6 +168,15 @@ print(plan.table())
 plan.best.name  # 'big bang, then localise'
 ```
 
+A per-item check may also fail good items (a linter stricter than the tests): give that rate as `Tier(..., false_failures=0.05)`. What such a check fails cannot simply be dropped, so `funnel` then prices one more search of those items with the oracle, apart from the rest (`localize(failed, evaluate, p=their_share)`), which keeps the good ones. The check is still worth having while its cost and those runs stay below the runs it saves. Mean runs to localise 200 items, 5% broken, after a check that catches 90% of them (100 simulated worlds each; `python tests/test_tier_false_failures.py`):
+
+| good items the check fails | none (sound) | 1% | 5% | 20% | no check at all |
+|---|---|---|---|---|---|
+| runs, measured | 14 | 25 | 33 | 52 | 68 |
+| runs, `funnel`'s estimate | 11 | 22 | 30 | 50 | 64 |
+
+Searching what the check failed in the same search as the rest, with `risk=`, costs more as the check gets worse: 63 runs at 20%.
+
 With an adaptive search the pool size barely matters below the ceiling, so the big bang costs about the fewest runs. Increments win when a failing increment can only be localised by testing each member alone, when runs happen in parallel and wall-clock time matters more than run count, or when the blast radius of a failure in production is the real cost. `culpa.sim.World` and `culpa.sim.measure` price any strategy on simulated worlds before you spend real runs.
 
 ## More
