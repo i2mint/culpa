@@ -23,6 +23,7 @@ each batch made of the next question of every search still running.
 
 from __future__ import annotations
 
+import contextvars
 import threading
 import time
 from typing import Any, Callable, Dict, Iterable, List, Mapping, Optional, Sequence
@@ -69,15 +70,22 @@ class _Turn:
         self.error: Optional[BaseException] = None
         self.done = False
         oracles = {name: self._asker(name) for name in names}
-        self.thread = threading.Thread(target=self._run, args=(search, oracles))
-        self.thread.daemon = True
+        context = contextvars.copy_context()  # what the caller's thread had set
+        self.thread = threading.Thread(
+            target=context.run, args=(self._run, search, oracles), daemon=True
+        )
 
     def _asker(self, name: str) -> Evaluate:
         def ask(subset: ItemSet) -> OutcomeLike:
+            if threading.current_thread() is not self.thread or self.question:
+                raise RuntimeError(
+                    "a search in lockstep asks one question at a time, from its own "
+                    "thread"
+                )
             self.question = (name, frozenset(subset))
             self.paused.release()
             self.go.acquire()
-            if isinstance(self.answer, _Abandon):
+            if isinstance(self.answer, BaseException):
                 raise self.answer
             return self.answer
 
@@ -117,8 +125,10 @@ def in_lockstep(
     one call of ``oracles[name]`` for those asked of ``name``, in the order of
     ``searches``. So the batches, and the answers, do not depend on how the threads are
     scheduled. ``before_batch(name, sets)``, when given, is asked in place of
-    ``oracles[name]``: it may run fewer and answer the rest itself. An exception in a
-    search, or in a batch, ends every search and is raised here.
+    ``oracles[name]``: it may run fewer and answer the rest itself; an exception it
+    answers is raised in that search. An exception in a search, or in a batch, ends
+    every search and is raised here. A search asks one question at a time, from the
+    thread it is called in (its own); ``contextvars`` set by the caller hold there.
 
     >>> from culpa.base import as_oracle
     >>> batches = []
@@ -138,6 +148,9 @@ def in_lockstep(
         turn.step()
     try:
         while True:
+            failed = next((turn.error for turn in turns if turn.error), None)
+            if failed is not None:
+                raise failed
             # Each search answered once a step, even one that asks again at once.
             asked = [(turn, turn.question) for turn in turns if not turn.done]
             if not asked:
@@ -148,14 +161,16 @@ def in_lockstep(
                     continue
                 sets = [subset for _, (of, subset) in asked if of == name]
                 if before_batch is not None:
-                    answers = before_batch(name, sets)
+                    answers = list(before_batch(name, sets))
                 else:
                     answers = ask_many(oracles[name], sets)
+                if len(answers) != len(sets):
+                    raise ValueError(
+                        f"{len(answers)} answers for {len(sets)} sets: one is owed "
+                        "for each, in order."
+                    )
                 for turn, answer in zip(group, answers):
                     turn.step(answer)
-            failed = next((turn.error for turn in turns if turn.error), None)
-            if failed is not None:
-                raise failed
     except BaseException:
         for turn in turns:
             while not turn.done:
@@ -201,44 +216,53 @@ def blocks_of(
 
 
 def shared_pool_size(rule: PoolSize, sizes: Sequence[int]) -> List[PoolSize]:
-    """One pool-size rule for each block, all asking ``rule`` about every block at once.
+    """One pool-size rule for each block of ``sizes`` items, sharing what they learn.
 
-    Each block's rule gives ``rule`` the items and the culprits of all the blocks, so the
-    coarse start of :func:`~culpa.pooling.gallop` is that of all the items (a small
-    block is first run whole), and a rate is estimated from all that was settled. A pool
-    that failed in another block counts as one seen before this block's first.
+    When there are several blocks, each one's first pool is the whole block: one run
+    clears a block with nothing broken in it, and a failure says the block holds
+    something. After that ``rule`` is asked about the block's own items and pools, with
+    the culprits and the items settled in every block, so that a rate is estimated from
+    all of them (:func:`~culpa.pooling.estimated`, which ``gallop`` turns to after a
+    failure). One block is left to ``rule`` alone.
 
-    >>> from culpa.pooling import gallop
-    >>> first, second = shared_pool_size(gallop, [12, 12])
-    >>> first(PoolState(total=12, remaining=12)), gallop(PoolState(total=12, remaining=12))
-    (2, 1)
-    >>> first(PoolState(total=12, remaining=0, failures=(True,), culprits=1))
+    >>> from culpa.pooling import estimated
+    >>> first, second = shared_pool_size(estimated, [12, 12])
+    >>> first(PoolState(total=12, remaining=12)), second(PoolState(total=12, remaining=12))
+    (12, 12)
+    >>> first(PoolState(total=12, remaining=4, culprits=1, failures=(True,)))
     4
-    >>> second(PoolState(total=12, remaining=12))  # the rate the first block found
+    >>> second(PoolState(total=12, remaining=11, culprits=0, failures=(True,)))
     4
+    >>> estimated(PoolState(total=12, remaining=11, failures=(True,)))  # on its own
+    2
     """
     states: Dict[int, PoolState] = {
         k: PoolState(total=size, remaining=size) for k, size in enumerate(sizes)
     }
+    whole_first = len(sizes) > 1
 
     def for_block(k: int) -> PoolSize:
         def pool_size(state: PoolState) -> int:
             states[k] = state
-            failed = state.failures
-            if not any(failed) and any(any(s.failures) for s in states.values()):
-                failed = (True,) + failed
+            if whole_first and not state.failures:
+                return state.remaining
+            settled = sum(s.total - s.remaining for s in states.values())
             return rule(
                 PoolState(
-                    total=sum(s.total for s in states.values()),
-                    remaining=sum(s.remaining for s in states.values()),
+                    total=state.remaining + settled,
+                    remaining=state.remaining,
                     culprits=sum(s.culprits for s in states.values()),
-                    failures=failed,
+                    failures=state.failures,
                 )
             )
 
         return pool_size
 
     return [for_block(k) for k in range(len(sizes))]
+
+
+class _NotRun(Outcome):
+    """The ERROR answered for a set that was not run, the batches having stopped."""
 
 
 def split_in_blocks(
@@ -255,6 +279,7 @@ def split_in_blocks(
     max_runs: Optional[int] = None,
     max_seconds: Optional[float] = None,
     on_event: Optional[Callable[[str, dict], None]] = None,
+    smallest_block: int = SMALLEST_BLOCK,
 ) -> Split:
     """Find the items that fail on their own, blocks of them split side by side.
 
@@ -263,17 +288,24 @@ def split_in_blocks(
         evaluate_many: The batch oracle: ``[set, ...] -> [outcome, ...]``. Its
             ``at_once`` says how many sets it runs at a time.
         blocks: How many blocks. Default: ``evaluate_many.at_once``, else
-            :data:`culpa.ahead.AT_ONCE`; one when it runs one set at a time.
+            :data:`culpa.ahead.AT_ONCE`, fewer if blocks would hold fewer than
+            ``smallest_block`` items; one when it runs one set at a time.
         p, pool_size, risk, suspects: As for :func:`culpa.split.split_culprits`, which
-            splits each block.
+            splits each block. The pool-size rule sees each block's own items and
+            pools, and the culprits and settled items of all of them
+            (:func:`shared_pool_size`); with several blocks, each is first run whole.
         depends_on: ``item -> the item it needs``. A stack of changes stays in one
             block, and an item that needs a culprit goes to ``Split.blocked``.
         confirm_many: A batch oracle that really runs a set again (for flaky ones): each
             culprit is run alone through it once more before it is believed.
         max_runs, max_seconds: Budgets for all the blocks together, looked at before
-            each batch; a batch that would pass ``max_runs`` is cut short.
+            each batch. Under ``max_runs`` the first batch is one set, to learn what an
+            answer costs, and a batch that would pass the budget at the dearest cost
+            seen is cut short.
         on_event: ``(event_name, payload)`` progress callback, as
-            :func:`~culpa.split.split_culprits` calls it.
+            :func:`~culpa.split.split_culprits` calls it, from the blocks' threads.
+            A set left unrun when the batches stop is not reported.
+        smallest_block: The fewest items a default block holds.
 
     Returns:
         A :class:`culpa.split.Split` of every block, with ``rounds`` the batches asked
@@ -284,7 +316,7 @@ def split_in_blocks(
     serial = getattr(evaluate_many, "one_by_one", False)
     at_once = 1 if serial else getattr(evaluate_many, "at_once", AT_ONCE)
     if blocks is None:  # one to a machine, unless they would be very small
-        blocks = max(1, min(at_once, len(items) // SMALLEST_BLOCK))
+        blocks = max(1, min(at_once, len(items) // smallest_block))
     count = blocks
     if count < 1:
         raise ValueError(f"blocks is at least 1, not {count!r}.")
@@ -296,6 +328,7 @@ def split_in_blocks(
     stopped: List[str] = []  # why the batches stopped, and whether by an ERROR
     errored: List[bool] = []
     dearest = [1]  # the most runs one answer took
+    costs_seen = [False]  # until then a batch under max_runs is one set: its cost
 
     def spent() -> Optional[str]:
         if max_runs is not None and result.runs >= max_runs:
@@ -314,14 +347,16 @@ def split_in_blocks(
             if why is not None:
                 stopped[:1] = [why]
                 rest = sets[len(outcomes) :]
-                return outcomes + [Outcome(s, Verdict.ERROR, note=why) for s in rest]
+                return outcomes + [_NotRun(s, Verdict.ERROR, note=why) for s in rest]
             take = size
             if max_runs is not None:  # what the dearest answer took, each may take
                 take = min(take, max(1, (max_runs - result.runs) // dearest[0]))
+                take = take if costs_seen[0] else 1
             chunk = sets[len(outcomes) : len(outcomes) + take]
             answers = ask_many(oracle, chunk)
             paid = [runs_of(answer) for answer in answers]
             dearest[0] = max(dearest[0], *map(runs_taken, answers))
+            costs_seen[0] = True
             result.runs += sum(paid)
             result.rounds += max(paid)
             for answer in answers:
@@ -336,15 +371,29 @@ def split_in_blocks(
 
     def search(k: int, block: List[Item]) -> Search:
         def split(ask: Mapping[str, Evaluate]) -> Split:
+            last: List[Optional[OutcomeLike]] = [None]
+
+            def remembering(oracle: Optional[Evaluate]) -> Optional[Evaluate]:
+                def answer(subset: ItemSet) -> OutcomeLike:
+                    last[0] = oracle(subset)
+                    return last[0]
+
+                return None if oracle is None else answer
+
+            def told(name: str, payload: dict) -> None:
+                # a set answered ERROR because the batches stopped was never run
+                if not (name == "split_run" and isinstance(last[0], _NotRun)):
+                    on_event(name, payload)
+
             return split_culprits(
                 block,
-                ask["run"],
+                remembering(ask["run"]),
                 pool_size=sized[k],
                 risk=risk,
                 depends_on=depends_on,
                 suspects=suspects,
-                confirm=ask.get("confirm"),
-                on_event=on_event,
+                confirm=remembering(ask.get("confirm")),
+                on_event=None if on_event is None else told,
             )
 
         return split

@@ -1,5 +1,6 @@
 """Blocks split side by side: the culprits of one-at-a-time splitting, in fewer waits."""
 
+import contextvars
 import random
 import threading
 from types import SimpleNamespace
@@ -97,6 +98,53 @@ def test_an_error_in_a_batch_ends_every_search_and_is_raised():
     with pytest.raises(OSError, match="no machine left"):
         in_lockstep([_first_failing("a"), _first_failing("b")], {"run": failing})
     assert threading.active_count() == before
+
+
+def test_a_search_asking_from_another_thread_is_refused():
+    def from_elsewhere(ask):
+        refused = []
+
+        def asking():
+            try:
+                ask["run"](frozenset("a"))
+            except RuntimeError as error:
+                refused.append(str(error))
+
+        thread = threading.Thread(target=asking)
+        thread.start()
+        thread.join()
+        return refused
+
+    [refused] = in_lockstep([from_elsewhere], {"run": _many(lambda s: True, at_once=2)})
+    assert refused and "one question at a time" in refused[0]
+
+
+def test_a_batch_owes_one_answer_for_each_set():
+    def asks(ask):
+        return ask["run"](frozenset("a"))
+
+    with pytest.raises(ValueError, match="1 answers for 2 sets"):
+        in_lockstep([asks, asks], {"run": None}, before_batch=lambda name, sets: [True])
+
+
+def test_no_batch_is_run_after_a_search_failed_to_start():
+    asked = []
+
+    def boom(ask):
+        raise KeyError("x")
+
+    def asker(ask):
+        return ask["run"](frozenset("a"))
+
+    with pytest.raises(KeyError):
+        in_lockstep([boom, asker], {"run": _many(lambda s: True, at_once=2, batches=asked)})
+    assert asked == []
+
+
+def test_the_searches_see_the_callers_context():
+    flag = contextvars.ContextVar("flag", default="unset")
+    flag.set("set")
+    assert in_lockstep([lambda ask: flag.get()], {}) == ["set"]
 
 
 def test_questions_to_two_oracles_go_to_each_in_one_batch():
@@ -202,8 +250,39 @@ def test_a_budget_counts_the_runs_an_answer_says_it_took():
         outcome = world.oracle(subset)
         return SimpleNamespace(subset=subset, verdict=outcome.verdict, runs=3)
 
-    found = split_in_blocks(world.items, _many(thrice, at_once=8), max_runs=30)
-    assert found.runs <= 30 + 2 and found.error
+    for budget in (5, 10, 30):
+        found = split_in_blocks(world.items, _many(thrice, at_once=8), max_runs=budget)
+        assert found.runs <= budget + 2 and found.error
+
+
+def test_a_set_not_run_is_not_reported_as_run():
+    events = []
+    for budget in (3, 10):
+        world = World.random(120, 0.05, seed=3)
+        found = split_in_blocks(
+            world.items,
+            _many(world.oracle, at_once=8),
+            max_runs=budget,
+            on_event=lambda name, payload: events.append((name, payload)),
+        )
+        told = [payload for name, payload in events if name == "split_run"]
+        assert len(told) == found.runs == world.runs and found.error
+        assert all(payload["verdict"] != "error" for payload in told)
+        events.clear()
+
+
+def test_the_pool_size_rule_sees_its_own_block():
+    seen = []
+
+    def halves(state):
+        seen.append(state)
+        return max(1, state.remaining // 2)
+
+    world = World.random(64, 0.05, seed=2)
+    found = split_in_blocks(world.items, _many(world.oracle, at_once=4), pool_size=halves)
+    assert set(found.culprits) == world.culprits
+    assert seen and all(state.remaining <= 16 for state in seen)
+    assert all(state.total >= state.remaining for state in seen)
 
 
 def test_an_error_ends_every_block():
