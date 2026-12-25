@@ -1,10 +1,13 @@
 """Tiers that are not sound filters: a cheap check that fails what the full one passes."""
 
+from importlib import import_module
+from types import SimpleNamespace
+
 import pytest
 
-from culpa import World, in_threads, localize, tiered
-from culpa.base import Verdict, as_oracle
-from culpa.localize import STRATEGIES, cached
+from culpa import World, in_threads, localize, tiered, until_sure
+from culpa.base import Outcome, Verdict, as_oracle
+from culpa.localize import STRATEGIES, _TierNotes, cached
 
 ITEMS = [f"m{i:02}" for i in range(20)]
 BROKEN = "m03"  # the full check fails every set with it
@@ -111,6 +114,79 @@ def test_a_record_from_an_earlier_search_is_not_read_as_this_ones(strategy):
     lint_is_strict = False
     second = localize("abx", oracle, confirm=lambda s: True, strategy=strategy)
     assert not second.tiers_disagree and second.suspected_flakes
+
+
+@pytest.mark.parametrize("skipped_by", ["a tiered confirm", "max_seconds"])
+def test_a_record_from_an_earlier_search_is_not_read_when_no_tier_runs_again(
+    monkeypatch, skipped_by
+):
+    lint_is_strict, now = True, 0.0  # the lint is fixed between the two searches
+    lint = lambda s: not (lint_is_strict and "x" in s)
+    full = lambda s: lint_is_strict or "x" not in s  # then the full check fails x
+    oracle = tiered(lint, full)
+    assert localize("abx", oracle, confirm=lambda s: True).tiers_disagree
+    lint_is_strict = False
+
+    def passes(subset):
+        nonlocal now
+        now = 100.0
+        return True
+
+    clock = SimpleNamespace(monotonic=lambda: now)
+    monkeypatch.setattr(import_module("culpa.localize"), "time", clock)
+    if skipped_by == "max_seconds":
+        found = localize("abx", oracle, confirm=passes, max_seconds=10)
+    else:
+        found = localize("abx", oracle, confirm=tiered(lambda s: True, passes))
+    assert not found.tiers_disagree
+    if skipped_by == "a tiered confirm":
+        assert found.suspected_flakes
+
+
+@pytest.mark.parametrize("strategy", STRATEGIES)
+def test_a_set_a_cheap_tier_fails_once_is_named_without_a_cache(strategy):
+    lost = 0
+    for nth in range(1, 12):  # the cheap tier fails wrongly at its nth run only
+        ran, passed = [], []
+
+        def flaky(subset):
+            ran.append(subset)
+            return len(ran) != nth
+
+        def full(subset):
+            if len(ran) >= nth:
+                passed.append(subset)
+            return True
+
+        oracle = tiered(flaky, full)
+        found = localize(
+            ITEMS, oracle, strategy=strategy, confirm=full, use_cache=False
+        )
+        if len(ran) >= nth and ran[nth - 1] in passed:
+            lost += 1
+            assert any(named <= ran[nth - 1] for named in found.tiers_disagree)
+    assert lost or strategy == "conflicts"
+
+
+def test_until_sure_says_that_its_oracle_is_tiered():
+    asked, ran = [], []  # what the last tier was asked, what the cheap one ran on
+    full = lambda s: asked.append(s) or "x" not in s
+    oracle = tiered(lambda s: ran.append(s) or True, full)
+    confirm = until_sure(tiered(lambda s: True, lambda s: True))
+    assert localize("abx", oracle, confirm=confirm).suspected_flakes
+    assert ran == asked  # `confirm` runs the cheap tiers on its sets: never alone here
+    assert not hasattr(until_sure(full), "failed_early")
+
+
+def test_an_error_after_an_earlier_search_is_not_a_failure_of_a_cheap_tier():
+    answers = iter(
+        [Outcome(frozenset("x"), Verdict.FAIL), Outcome(frozenset("x"), Verdict.ERROR)]
+    )
+    oracle = tiered(lambda s: next(answers), lambda s: True)
+    oracle(frozenset("x"))
+    notes = _TierNotes(oracle)
+    notes.noting(oracle)(frozenset("x"))
+    assert oracle.failed_early and notes.asked and not notes.failed
 
 
 @pytest.mark.parametrize("use_cache", [True, False])
