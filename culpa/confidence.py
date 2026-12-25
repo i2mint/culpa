@@ -39,6 +39,7 @@ from culpa.base import (
     OutcomeLike,
     Verdict,
     accepting_bools,
+    keeping_tiers,
     runs_of,
 )
 
@@ -169,7 +170,7 @@ def until_sure(
         raise ValueError(f"flake_rate is at least 0 and below 1, not {flake_rate!r}.")
     if max_reruns < 1:
         raise ValueError(f"max_reruns is at least 1, not {max_reruns!r}.")
-    evaluate = accepting_bools(evaluate)
+    run = accepting_bools(evaluate)
     flakes = flake_rate if isinstance(flake_rate, FlakeRate) else FlakeRate()
     passed: Set[ItemSet] = set()
     failures: Dict[ItemSet, int] = {}  # of the sets that never passed
@@ -207,7 +208,7 @@ def until_sure(
         if any(subset <= good for good in passed):
             return answer(Verdict.PASS, 0.0)
         for _ in range(max_reruns):
-            last = evaluate(subset)
+            last = run(subset)
             runs += runs_of(last)
             duration += getattr(last, "duration", 0.0) or 0.0
             if last.verdict is Verdict.PASS:
@@ -224,4 +225,4 @@ def until_sure(
                 break
         return answer(Verdict.FAIL, chance())
 
-    return evaluate_until_sure
+    return keeping_tiers(evaluate, evaluate_until_sure)
