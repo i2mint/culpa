@@ -6,7 +6,7 @@ from types import SimpleNamespace
 import pytest
 
 from culpa import World, in_threads, localize, tiered, until_sure
-from culpa.base import Outcome, Verdict, as_oracle
+from culpa.base import Outcome, Verdict, as_oracle, keeping_tiers
 from culpa.localize import STRATEGIES, _TierNotes, cached
 
 ITEMS = [f"m{i:02}" for i in range(20)]
@@ -121,7 +121,13 @@ def test_a_record_from_an_earlier_search_is_not_read_when_no_tier_runs_again(
     monkeypatch, skipped_by
 ):
     lint_is_strict, now = True, 0.0  # the lint is fixed between the two searches
-    lint = lambda s: not (lint_is_strict and "x" in s)
+    linted_late = []
+
+    def lint(subset):
+        if now:
+            linted_late.append(subset)
+        return not (lint_is_strict and "x" in subset)
+
     full = lambda s: lint_is_strict or "x" not in s  # then the full check fails x
     oracle = tiered(lint, full)
     assert localize("abx", oracle, confirm=lambda s: True).tiers_disagree
@@ -136,6 +142,7 @@ def test_a_record_from_an_earlier_search_is_not_read_when_no_tier_runs_again(
     monkeypatch.setattr(import_module("culpa.localize"), "time", clock)
     if skipped_by == "max_seconds":
         found = localize("abx", oracle, confirm=passes, max_seconds=10)
+        assert not linted_late
     else:
         found = localize("abx", oracle, confirm=tiered(lambda s: True, passes))
     assert not found.tiers_disagree
@@ -145,7 +152,7 @@ def test_a_record_from_an_earlier_search_is_not_read_when_no_tier_runs_again(
 
 @pytest.mark.parametrize("strategy", STRATEGIES)
 def test_a_set_a_cheap_tier_fails_once_is_named_without_a_cache(strategy):
-    lost = 0
+    seen = 0
     for nth in range(1, 12):  # the cheap tier fails wrongly at its nth run only
         ran, passed = [], []
 
@@ -153,26 +160,59 @@ def test_a_set_a_cheap_tier_fails_once_is_named_without_a_cache(strategy):
             ran.append(subset)
             return len(ran) != nth
 
-        def full(subset):
-            if len(ran) >= nth:
-                passed.append(subset)
-            return True
-
-        oracle = tiered(flaky, full)
+        oracle = tiered(flaky, lambda s: passed.append(s) or True)
         found = localize(
-            ITEMS, oracle, strategy=strategy, confirm=full, use_cache=False
+            ITEMS, oracle, strategy=strategy, confirm=lambda s: True, use_cache=False
         )
         if len(ran) >= nth and ran[nth - 1] in passed:
-            lost += 1
+            seen += 1
             assert any(named <= ran[nth - 1] for named in found.tiers_disagree)
-    assert lost or strategy == "conflicts"
+    assert seen or strategy == "conflicts"  # it asks for no set twice here
+
+
+@pytest.mark.parametrize("wrap", [lambda confirm: confirm, until_sure])
+def test_a_tier_that_a_tiered_confirm_leaves_out_is_still_blamed(wrap):
+    lint, unit = lambda s: not s & {"m01", "m04"}, lambda s: True
+    e2e = lambda s: BROKEN not in s
+    for strategy in STRATEGIES:
+        oracle, confirm = tiered(lint, unit, e2e), wrap(tiered(unit, e2e))
+        found = localize(ITEMS, oracle, strategy=strategy, confirm=confirm)
+        assert {frozenset(["m01"]), frozenset(["m04"])} == set(found.tiers_disagree)
+        assert not found.suspected_flakes
+
+
+@pytest.mark.parametrize("strategy", ["two-round", "blocks", "conflicts"])
+def test_no_set_is_run_twice_by_a_cheap_tier_when_asked_in_batches(strategy):
+    checked = 0
+    for seed in range(5):
+        w = World.random(40, p=0.05, false_fail=0.2, seed=seed)
+        ran = []
+        oracle = tiered(lambda s: ran.append(s) or True, w.oracle)
+        many = in_threads(oracle, workers=1)
+        localize(
+            w.items, oracle, evaluate_many=many, strategy=strategy, confirm=w.oracle
+        )
+        assert len(ran) == len(set(ran))
+        checked += len(ran)
+    assert checked
 
 
 def test_until_sure_says_that_its_oracle_is_tiered():
     asked, ran = [], []  # what the last tier was asked, what the cheap one ran on
-    full = lambda s: asked.append(s) or "x" not in s
+    confirming = False
+    full = lambda s: asked.append(s) or confirming or "x" not in s
     oracle = tiered(lambda s: ran.append(s) or True, full)
-    confirm = until_sure(tiered(lambda s: True, lambda s: True))
+    sure = until_sure(oracle)
+
+    def confirm(subset):
+        nonlocal confirming
+        confirming = True
+        try:
+            return sure(subset)
+        finally:
+            confirming = False
+
+    confirm = keeping_tiers(sure, confirm)
     assert localize("abx", oracle, confirm=confirm).suspected_flakes
     assert ran == asked  # `confirm` runs the cheap tiers on its sets: never alone here
     assert not hasattr(until_sure(full), "failed_early")

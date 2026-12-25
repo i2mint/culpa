@@ -301,16 +301,17 @@ class _TierNotes:
         )
         self.asked: Set[ItemSet] = set()
         self.failed: Set[ItemSet] = set()
-        #: Of those, the ones the oracle itself passed later: every tier did, then.
-        self.passed_later: Set[ItemSet] = set()
+        self.passed: Set[ItemSet] = (
+            set()
+        )  # by every tier, before or after such a failure
 
     def _note(self, subset: ItemSet, outcome: OutcomeLike) -> None:
         # After an ERROR, what the record says of the set is from an earlier run.
         if outcome.verdict is Verdict.FAIL:
             if any(subset in record for record in self._records):
                 self.failed.add(subset)
-        elif outcome.verdict is Verdict.PASS and subset in self.failed:
-            self.passed_later.add(subset)
+        elif outcome.verdict is Verdict.PASS:
+            self.passed.add(subset)
 
     def noting(self, evaluate: Evaluate) -> Evaluate:
         """``evaluate``, noting each set it is asked and whether a cheaper tier failed it."""
@@ -336,6 +337,11 @@ class _TierNotes:
             return outcomes
 
         return like_batch(evaluate_many, evaluate_noted)
+
+    def are_run_by(self, oracle: Optional[Callable]) -> bool:
+        """Whether ``oracle`` keeps the same record: it then runs these very tiers."""
+        record = getattr(oracle, "failed_early", None)
+        return any(record is known for known in self._records)
 
     def ask_cheaper_tiers(self, subset: ItemSet) -> None:
         """Run the cheaper tiers alone on a set this search did not ask the oracle."""
@@ -430,7 +436,7 @@ def tiered(
     tier but the last on a set, and records it there if one fails it: when ``confirm``
     passes a set this oracle did not run in the search (a culprit the splitting only
     deduced), :func:`localize` asks it, so that the smallest set is named; not when
-    ``confirm`` is a tiered oracle itself, nor once ``max_seconds`` is spent. Those
+    ``confirm`` is made from this same oracle, nor once ``max_seconds`` is spent. Those
     runs are of the cheaper tiers only, not counted in ``runs`` (``on_tier`` sees
     them), and happen with sound tiers too.
     :func:`cached`, :func:`culpa.in_threads` and :func:`culpa.until_sure` keep both,
@@ -598,8 +604,7 @@ def localize(
     # Sets a cheaper tier of `tiered` failed: a refuted one is not a flake of the oracle.
     tiers = _TierNotes(evaluate, evaluate_many)
     passed_again: List[ItemSet] = []  # what `confirm` passed
-    # A tiered `confirm` runs the cheaper tiers itself on each set it passes.
-    confirm_runs_tiers = hasattr(confirm, "failed_early")
+    confirm_runs_tiers = tiers.are_run_by(confirm)  # on each set it passes
     universe = frozenset(items)
     _refuse_several_prerequisites(depends_on or {}, universe)
     risk = check_risk(risk) if risk is not None else None
@@ -720,7 +725,7 @@ def localize(
             return bool(tiers.failed & {flaky, close_down(flaky, parents)})
 
         disagree = {s for s in (*flakes, *passed_again) if tiers_failed(s)}
-        disagree |= tiers.passed_later
+        disagree |= tiers.failed & tiers.passed
         # Only the smallest seen: a larger one adds nothing the list must say.
         smallest = [s for s in disagree if not any(d < s for d in disagree)]
         return {
