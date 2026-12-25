@@ -1,4 +1,4 @@
-> built 2026-12-24 18:45 UTC from 085e2cd (main) · culpa 0.0.21. Details: build_info.json
+> built 2026-12-25 06:18 UTC from 6a6b2fb (main) · culpa 0.0.22. Details: build_info.json
 
 # index.html.md
 
@@ -3654,7 +3654,7 @@ An item that needs a culprit is not run:
 
 # About this build
 
-This documentation was built on **2026-12-24 18:45 UTC** from commit 085e2cd on branch main, for **culpa 0.0.21** (from pyproject.toml).
+This documentation was built on **2026-12-25 06:18 UTC** from commit 6a6b2fb on branch main, for **culpa 0.0.22** (from pyproject.toml).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -3663,7 +3663,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 085e2cd116bc558757bafae1375078505cab0f6c |
+| Commit              | 6a6b2fbb0b53adb314d184b6917960fa17baa061 |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -3674,9 +3674,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | i2mint/culpa                                                                  |
-| Run          | 51646257917                                                                   |
+| Run          | 51738080142                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | 085e2cd116bc558757bafae1375078505cab0f6c (in the history of the built commit) |
+| Event commit | 6a6b2fbb0b53adb314d184b6917960fa17baa061 (in the history of the built commit) |
 
 ## Tools
 
@@ -3701,13 +3701,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.0.21, the same as the documented version.
+Latest release: 0.0.22, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/i2mint/culpa && cd culpa
-git checkout 085e2cd116bc558757bafae1375078505cab0f6c
+git checkout 6a6b2fbb0b53adb314d184b6917960fa17baa061
 pip install "epythet==0.2.32"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

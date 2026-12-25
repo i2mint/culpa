@@ -1,32 +1,32 @@
 {
   "schema_version": 1,
-  "built_at": "2026-12-24T18:45:50Z",
+  "built_at": "2026-12-25T06:18:44Z",
   "package": {
     "name": "culpa",
-    "version": "0.0.21",
+    "version": "0.0.22",
     "display_name": "culpa",
     "source": "pyproject.toml"
   },
   "git": {
     "available": true,
-    "commit": "085e2cd116bc558757bafae1375078505cab0f6c",
-    "short_commit": "085e2cd",
+    "commit": "6a6b2fbb0b53adb314d184b6917960fa17baa061",
+    "short_commit": "6a6b2fb",
     "branch": "main",
     "tags": [],
     "dirty": false,
     "remote_url": "https://github.com/i2mint/culpa",
-    "commit_url": "https://github.com/i2mint/culpa/commit/085e2cd116bc558757bafae1375078505cab0f6c",
+    "commit_url": "https://github.com/i2mint/culpa/commit/6a6b2fbb0b53adb314d184b6917960fa17baa061",
     "error": null
   },
   "ci": {
     "provider": "github",
     "repository": "i2mint/culpa",
-    "sha": "085e2cd116bc558757bafae1375078505cab0f6c",
+    "sha": "6a6b2fbb0b53adb314d184b6917960fa17baa061",
     "sha_in_history": true,
     "ref": "refs/heads/main",
     "ref_name": "main",
-    "run_id": "51646257917",
-    "run_url": "https://github.com/i2mint/culpa/actions/runs/51646257917",
+    "run_id": "51738080142",
+    "run_url": "https://github.com/i2mint/culpa/actions/runs/51738080142",
     "server_url": "https://github.com"
   },
   "tools": {
@@ -60,11 +60,11 @@
   },
   "pypi": {
     "checked": true,
-    "latest": "0.0.21",
+    "latest": "0.0.22",
     "relation": "same",
     "error": null
   },
-  "reproduce": "git clone https://github.com/i2mint/culpa && cd culpa\ngit checkout 085e2cd116bc558757bafae1375078505cab0f6c\npip install \"epythet==0.2.32\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
+  "reproduce": "git clone https://github.com/i2mint/culpa && cd culpa\ngit checkout 6a6b2fbb0b53adb314d184b6917960fa17baa061\npip install \"epythet==0.2.32\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
   "warnings": [],
   "alignment": {
     "aligned": true,

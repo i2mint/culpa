@@ -578,119 +578,123 @@
 </span><span id="line-362">    <span class="n">options</span> <span class="o">=</span> <span class="p">[]</span>
 </span><span id="line-363">    <span class="n">bb</span> <span class="o">=</span> <span class="n">big_bang_runs</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">residual</span><span class="p">,</span> <span class="n">interactions</span><span class="o">=</span><span class="n">interactions</span><span class="p">)</span> <span class="o">+</span> <span class="n">recheck</span>
 </span><span id="line-364">    <span class="n">options</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
-</span><span id="line-365">        <span class="n">Option</span><span class="p">(</span><span class="s2">"big bang, then localise"</span><span class="p">,</span> <span class="n">n</span><span class="p">,</span> <span class="n">bb</span><span class="p">,</span> <span class="n">tier_cost</span> <span class="o">+</span> <span class="n">bb</span> <span class="o">*</span> <span class="n">run_cost</span><span class="p">,</span> <span class="n">noted</span><span class="p">(</span><span class="n">recheck</span><span class="p">))</span>
-</span><span id="line-366">    <span class="p">)</span>
-</span><span id="line-367">    <span class="n">k</span> <span class="o">=</span> <span class="n">best_increment</span><span class="p">(</span><span class="n">residual</span><span class="p">,</span> <span class="n">n</span><span class="o">=</span><span class="n">n</span><span class="p">,</span> <span class="n">scheme</span><span class="o">=</span><span class="s2">"dorfman"</span><span class="p">)</span>
-</span><span id="line-368">    <span class="k">if</span> <span class="mi">1</span> <span class="o">&lt;</span> <span class="n">k</span> <span class="o">&lt;</span> <span class="n">n</span><span class="p">:</span>
-</span><span id="line-369">        <span class="n">again</span> <span class="o">=</span> <span class="n">_recheck_runs</span><span class="p">(</span><span class="o">*</span><span class="n">doubted</span><span class="p">,</span> <span class="n">scheme</span><span class="o">=</span><span class="s2">"dorfman"</span><span class="p">)</span>
-</span><span id="line-370">        <span class="n">runs</span> <span class="o">=</span> <span class="n">n</span> <span class="o">*</span> <span class="n">dorfman_per_item</span><span class="p">(</span><span class="n">residual</span><span class="p">,</span> <span class="n">k</span><span class="p">)</span> <span class="o">+</span> <span class="n">interaction_runs</span> <span class="o">+</span> <span class="n">again</span>
-</span><span id="line-371">        <span class="n">options</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
-</span><span id="line-372">            <span class="n">Option</span><span class="p">(</span><span class="s2">"increments of k"</span><span class="p">,</span> <span class="n">k</span><span class="p">,</span> <span class="n">runs</span><span class="p">,</span> <span class="n">tier_cost</span> <span class="o">+</span> <span class="n">runs</span> <span class="o">*</span> <span class="n">run_cost</span><span class="p">,</span> <span class="n">noted</span><span class="p">(</span><span class="n">again</span><span class="p">))</span>
-</span><span id="line-373">        <span class="p">)</span>
-</span><span id="line-374">    <span class="n">runs</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">n</span><span class="p">)</span> <span class="o">+</span> <span class="n">interaction_runs</span>
-</span><span id="line-375">    <span class="n">options</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
-</span><span id="line-376">        <span class="n">Option</span><span class="p">(</span><span class="s2">"one at a time"</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="n">runs</span><span class="p">,</span> <span class="n">tier_cost</span> <span class="o">+</span> <span class="n">runs</span> <span class="o">*</span> <span class="n">run_cost</span><span class="p">,</span> <span class="nb">list</span><span class="p">(</span><span class="n">notes</span><span class="p">))</span>
-</span><span id="line-377">    <span class="p">)</span>
-</span><span id="line-378">    <span class="n">options</span><span class="o">.</span><span class="n">sort</span><span class="p">(</span><span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">o</span><span class="p">:</span> <span class="n">o</span><span class="o">.</span><span class="n">cost</span><span class="p">)</span>
-</span><span id="line-379">    <span class="k">return</span> <span class="n">Plan</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">p</span><span class="p">,</span> <span class="n">residual</span><span class="p">,</span> <span class="n">options</span><span class="p">)</span></div>
+</span><span id="line-365">        <span class="n">Option</span><span class="p">(</span>
+</span><span id="line-366">            <span class="s2">"big bang, then localise"</span><span class="p">,</span> <span class="n">n</span><span class="p">,</span> <span class="n">bb</span><span class="p">,</span> <span class="n">tier_cost</span> <span class="o">+</span> <span class="n">bb</span> <span class="o">*</span> <span class="n">run_cost</span><span class="p">,</span> <span class="n">noted</span><span class="p">(</span><span class="n">recheck</span><span class="p">)</span>
+</span><span id="line-367">        <span class="p">)</span>
+</span><span id="line-368">    <span class="p">)</span>
+</span><span id="line-369">    <span class="n">k</span> <span class="o">=</span> <span class="n">best_increment</span><span class="p">(</span><span class="n">residual</span><span class="p">,</span> <span class="n">n</span><span class="o">=</span><span class="n">n</span><span class="p">,</span> <span class="n">scheme</span><span class="o">=</span><span class="s2">"dorfman"</span><span class="p">)</span>
+</span><span id="line-370">    <span class="k">if</span> <span class="mi">1</span> <span class="o">&lt;</span> <span class="n">k</span> <span class="o">&lt;</span> <span class="n">n</span><span class="p">:</span>
+</span><span id="line-371">        <span class="n">again</span> <span class="o">=</span> <span class="n">_recheck_runs</span><span class="p">(</span><span class="o">*</span><span class="n">doubted</span><span class="p">,</span> <span class="n">scheme</span><span class="o">=</span><span class="s2">"dorfman"</span><span class="p">)</span>
+</span><span id="line-372">        <span class="n">runs</span> <span class="o">=</span> <span class="n">n</span> <span class="o">*</span> <span class="n">dorfman_per_item</span><span class="p">(</span><span class="n">residual</span><span class="p">,</span> <span class="n">k</span><span class="p">)</span> <span class="o">+</span> <span class="n">interaction_runs</span> <span class="o">+</span> <span class="n">again</span>
+</span><span id="line-373">        <span class="n">options</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+</span><span id="line-374">            <span class="n">Option</span><span class="p">(</span>
+</span><span id="line-375">                <span class="s2">"increments of k"</span><span class="p">,</span> <span class="n">k</span><span class="p">,</span> <span class="n">runs</span><span class="p">,</span> <span class="n">tier_cost</span> <span class="o">+</span> <span class="n">runs</span> <span class="o">*</span> <span class="n">run_cost</span><span class="p">,</span> <span class="n">noted</span><span class="p">(</span><span class="n">again</span><span class="p">)</span>
+</span><span id="line-376">            <span class="p">)</span>
+</span><span id="line-377">        <span class="p">)</span>
+</span><span id="line-378">    <span class="n">runs</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">n</span><span class="p">)</span> <span class="o">+</span> <span class="n">interaction_runs</span>
+</span><span id="line-379">    <span class="n">options</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+</span><span id="line-380">        <span class="n">Option</span><span class="p">(</span><span class="s2">"one at a time"</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="n">runs</span><span class="p">,</span> <span class="n">tier_cost</span> <span class="o">+</span> <span class="n">runs</span> <span class="o">*</span> <span class="n">run_cost</span><span class="p">,</span> <span class="nb">list</span><span class="p">(</span><span class="n">notes</span><span class="p">))</span>
+</span><span id="line-381">    <span class="p">)</span>
+</span><span id="line-382">    <span class="n">options</span><span class="o">.</span><span class="n">sort</span><span class="p">(</span><span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">o</span><span class="p">:</span> <span class="n">o</span><span class="o">.</span><span class="n">cost</span><span class="p">)</span>
+</span><span id="line-383">    <span class="k">return</span> <span class="n">Plan</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">p</span><span class="p">,</span> <span class="n">residual</span><span class="p">,</span> <span class="n">options</span><span class="p">)</span></div>
 
-</span><span id="line-380">
-</span><span id="line-381">
-</span><span id="line-382"><span class="k">def</span><span class="w"> </span><span class="nf">_recheck_runs</span><span class="p">(</span><span class="n">broken</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">good</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">scheme</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"split"</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
-</span><span id="line-383"><span class="w">    </span><span class="sd">"""Expected runs of the oracle to search again ``broken + good`` doubted items.</span>
 </span><span id="line-384">
-</span><span id="line-385"><span class="sd">    The items a tier with ``false_failures`` failed: the good ones are kept only by</span>
-</span><span id="line-386"><span class="sd">    running them again. ``scheme``: ``'split'``, an adaptive search</span>
-</span><span id="line-387"><span class="sd">    (:func:`big_bang_runs`), or ``'dorfman'``, pools then each member of a failing</span>
-</span><span id="line-388"><span class="sd">    one; one at a time when that is cheaper. No good item, no search.</span>
-</span><span id="line-389">
-</span><span id="line-390"><span class="sd">    &gt;&gt;&gt; _recheck_runs(22.5, 0.0)</span>
-</span><span id="line-391"><span class="sd">    0.0</span>
-</span><span id="line-392"><span class="sd">    &gt;&gt;&gt; [round(_recheck_runs(22.5, 23.75, scheme=s), 1) for s in ('split', 'dorfman')]</span>
-</span><span id="line-393"><span class="sd">    [46.2, 46.2]</span>
-</span><span id="line-394"><span class="sd">    &gt;&gt;&gt; round(_recheck_runs(0.0, 0.1), 2)      # a tenth of an item: a tenth of a run</span>
-</span><span id="line-395"><span class="sd">    0.1</span>
-</span><span id="line-396"><span class="sd">    """</span>
-</span><span id="line-397">    <span class="n">flagged</span> <span class="o">=</span> <span class="n">broken</span> <span class="o">+</span> <span class="n">good</span>
-</span><span id="line-398">    <span class="k">if</span> <span class="n">good</span> <span class="o">&lt;=</span> <span class="mi">0</span> <span class="ow">or</span> <span class="n">flagged</span> <span class="o">&lt;=</span> <span class="mi">0</span><span class="p">:</span>
-</span><span id="line-399">        <span class="k">return</span> <span class="mf">0.0</span>
-</span><span id="line-400">    <span class="n">q</span> <span class="o">=</span> <span class="n">broken</span> <span class="o">/</span> <span class="n">flagged</span>
-</span><span id="line-401">    <span class="n">count</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="mi">2</span><span class="p">,</span> <span class="nb">round</span><span class="p">(</span><span class="n">flagged</span><span class="p">))</span>
-</span><span id="line-402">    <span class="k">if</span> <span class="n">scheme</span> <span class="o">==</span> <span class="s2">"dorfman"</span><span class="p">:</span>
-</span><span id="line-403">        <span class="n">k</span> <span class="o">=</span> <span class="n">best_increment</span><span class="p">(</span><span class="n">q</span><span class="p">,</span> <span class="n">n</span><span class="o">=</span><span class="n">count</span><span class="p">,</span> <span class="n">scheme</span><span class="o">=</span><span class="s2">"dorfman"</span><span class="p">)</span>
-</span><span id="line-404">        <span class="n">per_item</span> <span class="o">=</span> <span class="n">dorfman_per_item</span><span class="p">(</span><span class="n">q</span><span class="p">,</span> <span class="n">k</span><span class="p">)</span> <span class="k">if</span> <span class="n">k</span> <span class="o">&gt;</span> <span class="mi">1</span> <span class="k">else</span> <span class="mf">1.0</span>
-</span><span id="line-405">    <span class="k">else</span><span class="p">:</span>
-</span><span id="line-406">        <span class="n">per_item</span> <span class="o">=</span> <span class="n">big_bang_runs</span><span class="p">(</span><span class="n">count</span><span class="p">,</span> <span class="n">q</span><span class="p">)</span> <span class="o">/</span> <span class="n">count</span>
-</span><span id="line-407">    <span class="k">return</span> <span class="n">flagged</span> <span class="o">*</span> <span class="nb">min</span><span class="p">(</span><span class="n">per_item</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">)</span>
-</span><span id="line-408">
-</span><span id="line-409">
+</span><span id="line-385">
+</span><span id="line-386"><span class="k">def</span><span class="w"> </span><span class="nf">_recheck_runs</span><span class="p">(</span><span class="n">broken</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">good</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">scheme</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"split"</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
+</span><span id="line-387"><span class="w">    </span><span class="sd">"""Expected runs of the oracle to search again ``broken + good`` doubted items.</span>
+</span><span id="line-388">
+</span><span id="line-389"><span class="sd">    The items a tier with ``false_failures`` failed: the good ones are kept only by</span>
+</span><span id="line-390"><span class="sd">    running them again. ``scheme``: ``'split'``, an adaptive search</span>
+</span><span id="line-391"><span class="sd">    (:func:`big_bang_runs`), or ``'dorfman'``, pools then each member of a failing</span>
+</span><span id="line-392"><span class="sd">    one; one at a time when that is cheaper. No good item, no search.</span>
+</span><span id="line-393">
+</span><span id="line-394"><span class="sd">    &gt;&gt;&gt; _recheck_runs(22.5, 0.0)</span>
+</span><span id="line-395"><span class="sd">    0.0</span>
+</span><span id="line-396"><span class="sd">    &gt;&gt;&gt; [round(_recheck_runs(22.5, 23.75, scheme=s), 1) for s in ('split', 'dorfman')]</span>
+</span><span id="line-397"><span class="sd">    [46.2, 46.2]</span>
+</span><span id="line-398"><span class="sd">    &gt;&gt;&gt; round(_recheck_runs(0.0, 0.1), 2)      # a tenth of an item: a tenth of a run</span>
+</span><span id="line-399"><span class="sd">    0.1</span>
+</span><span id="line-400"><span class="sd">    """</span>
+</span><span id="line-401">    <span class="n">flagged</span> <span class="o">=</span> <span class="n">broken</span> <span class="o">+</span> <span class="n">good</span>
+</span><span id="line-402">    <span class="k">if</span> <span class="n">good</span> <span class="o">&lt;=</span> <span class="mi">0</span> <span class="ow">or</span> <span class="n">flagged</span> <span class="o">&lt;=</span> <span class="mi">0</span><span class="p">:</span>
+</span><span id="line-403">        <span class="k">return</span> <span class="mf">0.0</span>
+</span><span id="line-404">    <span class="n">q</span> <span class="o">=</span> <span class="n">broken</span> <span class="o">/</span> <span class="n">flagged</span>
+</span><span id="line-405">    <span class="n">count</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="mi">2</span><span class="p">,</span> <span class="nb">round</span><span class="p">(</span><span class="n">flagged</span><span class="p">))</span>
+</span><span id="line-406">    <span class="k">if</span> <span class="n">scheme</span> <span class="o">==</span> <span class="s2">"dorfman"</span><span class="p">:</span>
+</span><span id="line-407">        <span class="n">k</span> <span class="o">=</span> <span class="n">best_increment</span><span class="p">(</span><span class="n">q</span><span class="p">,</span> <span class="n">n</span><span class="o">=</span><span class="n">count</span><span class="p">,</span> <span class="n">scheme</span><span class="o">=</span><span class="s2">"dorfman"</span><span class="p">)</span>
+</span><span id="line-408">        <span class="n">per_item</span> <span class="o">=</span> <span class="n">dorfman_per_item</span><span class="p">(</span><span class="n">q</span><span class="p">,</span> <span class="n">k</span><span class="p">)</span> <span class="k">if</span> <span class="n">k</span> <span class="o">&gt;</span> <span class="mi">1</span> <span class="k">else</span> <span class="mf">1.0</span>
+</span><span id="line-409">    <span class="k">else</span><span class="p">:</span>
+</span><span id="line-410">        <span class="n">per_item</span> <span class="o">=</span> <span class="n">big_bang_runs</span><span class="p">(</span><span class="n">count</span><span class="p">,</span> <span class="n">q</span><span class="p">)</span> <span class="o">/</span> <span class="n">count</span>
+</span><span id="line-411">    <span class="k">return</span> <span class="n">flagged</span> <span class="o">*</span> <span class="nb">min</span><span class="p">(</span><span class="n">per_item</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">)</span>
+</span><span id="line-412">
+</span><span id="line-413">
 <div class="viewcode-block" id="Schedule">
 <a class="viewcode-back" href="../../_autosummary/culpa.plan.html#culpa.plan.Schedule">[docs]</a>
-</span><span id="line-410"><span class="nd">@dataclass</span>
-</span><span id="line-411"><span class="k">class</span><span class="w"> </span><span class="nc">Schedule</span><span class="p">:</span>
-</span><span id="line-412"><span class="w">    </span><span class="sd">"""One way to localise everything: what it costs, and how long it takes."""</span>
-</span><span id="line-413">
-</span><span id="line-414">    <span class="n">name</span><span class="p">:</span> <span class="nb">str</span>
-</span><span id="line-415">    <span class="c1">#: The ``strategy`` of :func:`culpa.localize.localize` that does it, if one does.</span>
-</span><span id="line-416">    <span class="n">strategy</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span>
-</span><span id="line-417">    <span class="c1">#: Expected oracle runs, all machines together.</span>
-</span><span id="line-418">    <span class="n">runs</span><span class="p">:</span> <span class="nb">float</span>
-</span><span id="line-419">    <span class="c1">#: Batches started one after the other.</span>
-</span><span id="line-420">    <span class="n">rounds</span><span class="p">:</span> <span class="nb">float</span>
-</span><span id="line-421">    <span class="c1">#: Wall-clock time, in runs: a round of more runs than machines takes several.</span>
-</span><span id="line-422">    <span class="n">waits</span><span class="p">:</span> <span class="nb">float</span></div>
+</span><span id="line-414"><span class="nd">@dataclass</span>
+</span><span id="line-415"><span class="k">class</span><span class="w"> </span><span class="nc">Schedule</span><span class="p">:</span>
+</span><span id="line-416"><span class="w">    </span><span class="sd">"""One way to localise everything: what it costs, and how long it takes."""</span>
+</span><span id="line-417">
+</span><span id="line-418">    <span class="n">name</span><span class="p">:</span> <span class="nb">str</span>
+</span><span id="line-419">    <span class="c1">#: The ``strategy`` of :func:`culpa.localize.localize` that does it, if one does.</span>
+</span><span id="line-420">    <span class="n">strategy</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span>
+</span><span id="line-421">    <span class="c1">#: Expected oracle runs, all machines together.</span>
+</span><span id="line-422">    <span class="n">runs</span><span class="p">:</span> <span class="nb">float</span>
+</span><span id="line-423">    <span class="c1">#: Batches started one after the other.</span>
+</span><span id="line-424">    <span class="n">rounds</span><span class="p">:</span> <span class="nb">float</span>
+</span><span id="line-425">    <span class="c1">#: Wall-clock time, in runs: a round of more runs than machines takes several.</span>
+</span><span id="line-426">    <span class="n">waits</span><span class="p">:</span> <span class="nb">float</span></div>
 
-</span><span id="line-423">
-</span><span id="line-424">
+</span><span id="line-427">
+</span><span id="line-428">
 <div class="viewcode-block" id="schedules">
 <a class="viewcode-back" href="../../_autosummary/culpa.plan.html#culpa.plan.schedules">[docs]</a>
-</span><span id="line-425"><span class="k">def</span><span class="w"> </span><span class="nf">schedules</span><span class="p">(</span><span class="n">n</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">p</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">machines</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">List</span><span class="p">[</span><span class="n">Schedule</span><span class="p">]:</span>
-</span><span id="line-426"><span class="w">    </span><span class="sd">"""Runs against rounds: the ways to localise ``n`` items, soonest finished first.</span>
-</span><span id="line-427">
-</span><span id="line-428"><span class="sd">    Each starts with one run of everything; when that fails, each ends with one of what is</span>
-</span><span id="line-429"><span class="sd">    kept. In between:</span>
-</span><span id="line-430">
-</span><span id="line-431"><span class="sd">    - **split**: one run after the other, the fewest runs (``strategy='split'``);</span>
-</span><span id="line-432"><span class="sd">    - **two rounds**: pools, then single items (``strategy='two-round'``);</span>
-</span><span id="line-433"><span class="sd">    - **one at a time**: every item alone, all in one round.</span>
+</span><span id="line-429"><span class="k">def</span><span class="w"> </span><span class="nf">schedules</span><span class="p">(</span><span class="n">n</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">p</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">machines</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">List</span><span class="p">[</span><span class="n">Schedule</span><span class="p">]:</span>
+</span><span id="line-430"><span class="w">    </span><span class="sd">"""Runs against rounds: the ways to localise ``n`` items, soonest finished first.</span>
+</span><span id="line-431">
+</span><span id="line-432"><span class="sd">    Each starts with one run of everything; when that fails, each ends with one of what is</span>
+</span><span id="line-433"><span class="sd">    kept. In between:</span>
 </span><span id="line-434">
-</span><span id="line-435"><span class="sd">    ``machines``: how many runs go at the same time (``None``: as many as asked for).</span>
-</span><span id="line-436">
-</span><span id="line-437"><span class="sd">    &gt;&gt;&gt; for s in schedules(200, 0.02, machines=16):</span>
-</span><span id="line-438"><span class="sd">    ...     print(f"{s.name:&lt;14}{s.runs:&gt;6.0f} runs{s.waits:&gt;5.0f} waits")</span>
-</span><span id="line-439"><span class="sd">    two rounds        45 runs    6 waits</span>
-</span><span id="line-440"><span class="sd">    one at a time    198 runs   15 waits</span>
-</span><span id="line-441"><span class="sd">    split             32 runs   32 waits</span>
-</span><span id="line-442"><span class="sd">    """</span>
-</span><span id="line-443">    <span class="k">if</span> <span class="n">machines</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">machines</span> <span class="o">&lt;</span> <span class="mi">1</span><span class="p">:</span>
-</span><span id="line-444">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"machines is at least 1, not </span><span class="si">{</span><span class="n">machines</span><span class="si">!r}</span><span class="s2">."</span><span class="p">)</span>
-</span><span id="line-445">
-</span><span id="line-446">    <span class="n">fails</span> <span class="o">=</span> <span class="mi">1</span> <span class="o">-</span> <span class="p">(</span><span class="mi">1</span> <span class="o">-</span> <span class="n">p</span><span class="p">)</span> <span class="o">**</span> <span class="n">n</span>  <span class="c1"># else the first run passes, and is the only one</span>
-</span><span id="line-447">
-</span><span id="line-448">    <span class="k">def</span><span class="w"> </span><span class="nf">schedule</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">strategy</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="o">*</span><span class="n">widths</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Schedule</span><span class="p">:</span>
-</span><span id="line-449"><span class="w">        </span><span class="sd">"""A first run, then when it fails rounds of these widths, and a last run."""</span>
-</span><span id="line-450">        <span class="n">widths</span> <span class="o">=</span> <span class="p">[</span><span class="n">w</span> <span class="k">for</span> <span class="n">w</span> <span class="ow">in</span> <span class="n">widths</span> <span class="k">if</span> <span class="n">w</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">]</span> <span class="o">+</span> <span class="p">[</span><span class="mi">1</span><span class="p">]</span>
-</span><span id="line-451">        <span class="n">waits</span> <span class="o">=</span> <span class="nb">sum</span><span class="p">(</span><span class="mi">1</span> <span class="k">if</span> <span class="n">machines</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">math</span><span class="o">.</span><span class="n">ceil</span><span class="p">(</span><span class="n">w</span> <span class="o">/</span> <span class="n">machines</span><span class="p">)</span> <span class="k">for</span> <span class="n">w</span> <span class="ow">in</span> <span class="n">widths</span><span class="p">)</span>
-</span><span id="line-452">        <span class="k">return</span> <span class="n">Schedule</span><span class="p">(</span>
-</span><span id="line-453">            <span class="n">name</span><span class="p">,</span>
-</span><span id="line-454">            <span class="n">strategy</span><span class="p">,</span>
-</span><span id="line-455">            <span class="n">runs</span><span class="o">=</span><span class="mi">1</span> <span class="o">+</span> <span class="n">fails</span> <span class="o">*</span> <span class="nb">sum</span><span class="p">(</span><span class="n">widths</span><span class="p">),</span>
-</span><span id="line-456">            <span class="n">rounds</span><span class="o">=</span><span class="mi">1</span> <span class="o">+</span> <span class="n">fails</span> <span class="o">*</span> <span class="nb">len</span><span class="p">(</span><span class="n">widths</span><span class="p">),</span>
-</span><span id="line-457">            <span class="n">waits</span><span class="o">=</span><span class="mi">1</span> <span class="o">+</span> <span class="n">fails</span> <span class="o">*</span> <span class="n">waits</span><span class="p">,</span>
-</span><span id="line-458">        <span class="p">)</span>
-</span><span id="line-459">
-</span><span id="line-460">    <span class="n">size</span><span class="p">,</span> <span class="n">copies</span> <span class="o">=</span> <span class="n">two_round_design</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">p</span><span class="p">)</span>
-</span><span id="line-461">    <span class="c1"># Averaged over the searches one run ends already, but for the last run.</span>
-</span><span id="line-462">    <span class="n">sequential</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="mf">1.0</span><span class="p">,</span> <span class="n">big_bang_runs</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">p</span><span class="p">)</span> <span class="o">-</span> <span class="p">(</span><span class="mi">1</span> <span class="o">-</span> <span class="n">fails</span><span class="p">))</span>
-</span><span id="line-463">    <span class="n">options</span> <span class="o">=</span> <span class="p">[</span>
-</span><span id="line-464">        <span class="n">Schedule</span><span class="p">(</span><span class="s2">"split"</span><span class="p">,</span> <span class="s2">"split"</span><span class="p">,</span> <span class="n">sequential</span><span class="p">,</span> <span class="n">sequential</span><span class="p">,</span> <span class="n">sequential</span><span class="p">),</span>
-</span><span id="line-465">        <span class="n">schedule</span><span class="p">(</span><span class="s2">"one at a time"</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="n">n</span><span class="p">),</span>
-</span><span id="line-466">    <span class="p">]</span>
-</span><span id="line-467">    <span class="k">if</span> <span class="n">size</span> <span class="o">&gt;</span> <span class="mi">1</span> <span class="ow">and</span> <span class="n">fails</span><span class="p">:</span>
-</span><span id="line-468">        <span class="n">pools</span><span class="p">,</span> <span class="n">singles</span> <span class="o">=</span> <span class="n">two_round_runs</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">p</span><span class="p">,</span> <span class="n">size</span><span class="p">,</span> <span class="n">copies</span><span class="p">)</span>
-</span><span id="line-469">        <span class="c1"># The singles are averaged over the first runs that pass too, where there are none.</span>
-</span><span id="line-470">        <span class="n">options</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">schedule</span><span class="p">(</span><span class="s2">"two rounds"</span><span class="p">,</span> <span class="s2">"two-round"</span><span class="p">,</span> <span class="n">pools</span><span class="p">,</span> <span class="n">singles</span> <span class="o">/</span> <span class="n">fails</span><span class="p">))</span>
-</span><span id="line-471">    <span class="k">return</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">options</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">s</span><span class="p">:</span> <span class="p">(</span><span class="n">s</span><span class="o">.</span><span class="n">waits</span><span class="p">,</span> <span class="n">s</span><span class="o">.</span><span class="n">runs</span><span class="p">))</span></div>
+</span><span id="line-435"><span class="sd">    - **split**: one run after the other, the fewest runs (``strategy='split'``);</span>
+</span><span id="line-436"><span class="sd">    - **two rounds**: pools, then single items (``strategy='two-round'``);</span>
+</span><span id="line-437"><span class="sd">    - **one at a time**: every item alone, all in one round.</span>
+</span><span id="line-438">
+</span><span id="line-439"><span class="sd">    ``machines``: how many runs go at the same time (``None``: as many as asked for).</span>
+</span><span id="line-440">
+</span><span id="line-441"><span class="sd">    &gt;&gt;&gt; for s in schedules(200, 0.02, machines=16):</span>
+</span><span id="line-442"><span class="sd">    ...     print(f"{s.name:&lt;14}{s.runs:&gt;6.0f} runs{s.waits:&gt;5.0f} waits")</span>
+</span><span id="line-443"><span class="sd">    two rounds        45 runs    6 waits</span>
+</span><span id="line-444"><span class="sd">    one at a time    198 runs   15 waits</span>
+</span><span id="line-445"><span class="sd">    split             32 runs   32 waits</span>
+</span><span id="line-446"><span class="sd">    """</span>
+</span><span id="line-447">    <span class="k">if</span> <span class="n">machines</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">machines</span> <span class="o">&lt;</span> <span class="mi">1</span><span class="p">:</span>
+</span><span id="line-448">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"machines is at least 1, not </span><span class="si">{</span><span class="n">machines</span><span class="si">!r}</span><span class="s2">."</span><span class="p">)</span>
+</span><span id="line-449">
+</span><span id="line-450">    <span class="n">fails</span> <span class="o">=</span> <span class="mi">1</span> <span class="o">-</span> <span class="p">(</span><span class="mi">1</span> <span class="o">-</span> <span class="n">p</span><span class="p">)</span> <span class="o">**</span> <span class="n">n</span>  <span class="c1"># else the first run passes, and is the only one</span>
+</span><span id="line-451">
+</span><span id="line-452">    <span class="k">def</span><span class="w"> </span><span class="nf">schedule</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">strategy</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="o">*</span><span class="n">widths</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Schedule</span><span class="p">:</span>
+</span><span id="line-453"><span class="w">        </span><span class="sd">"""A first run, then when it fails rounds of these widths, and a last run."""</span>
+</span><span id="line-454">        <span class="n">widths</span> <span class="o">=</span> <span class="p">[</span><span class="n">w</span> <span class="k">for</span> <span class="n">w</span> <span class="ow">in</span> <span class="n">widths</span> <span class="k">if</span> <span class="n">w</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">]</span> <span class="o">+</span> <span class="p">[</span><span class="mi">1</span><span class="p">]</span>
+</span><span id="line-455">        <span class="n">waits</span> <span class="o">=</span> <span class="nb">sum</span><span class="p">(</span><span class="mi">1</span> <span class="k">if</span> <span class="n">machines</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">math</span><span class="o">.</span><span class="n">ceil</span><span class="p">(</span><span class="n">w</span> <span class="o">/</span> <span class="n">machines</span><span class="p">)</span> <span class="k">for</span> <span class="n">w</span> <span class="ow">in</span> <span class="n">widths</span><span class="p">)</span>
+</span><span id="line-456">        <span class="k">return</span> <span class="n">Schedule</span><span class="p">(</span>
+</span><span id="line-457">            <span class="n">name</span><span class="p">,</span>
+</span><span id="line-458">            <span class="n">strategy</span><span class="p">,</span>
+</span><span id="line-459">            <span class="n">runs</span><span class="o">=</span><span class="mi">1</span> <span class="o">+</span> <span class="n">fails</span> <span class="o">*</span> <span class="nb">sum</span><span class="p">(</span><span class="n">widths</span><span class="p">),</span>
+</span><span id="line-460">            <span class="n">rounds</span><span class="o">=</span><span class="mi">1</span> <span class="o">+</span> <span class="n">fails</span> <span class="o">*</span> <span class="nb">len</span><span class="p">(</span><span class="n">widths</span><span class="p">),</span>
+</span><span id="line-461">            <span class="n">waits</span><span class="o">=</span><span class="mi">1</span> <span class="o">+</span> <span class="n">fails</span> <span class="o">*</span> <span class="n">waits</span><span class="p">,</span>
+</span><span id="line-462">        <span class="p">)</span>
+</span><span id="line-463">
+</span><span id="line-464">    <span class="n">size</span><span class="p">,</span> <span class="n">copies</span> <span class="o">=</span> <span class="n">two_round_design</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">p</span><span class="p">)</span>
+</span><span id="line-465">    <span class="c1"># Averaged over the searches one run ends already, but for the last run.</span>
+</span><span id="line-466">    <span class="n">sequential</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="mf">1.0</span><span class="p">,</span> <span class="n">big_bang_runs</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">p</span><span class="p">)</span> <span class="o">-</span> <span class="p">(</span><span class="mi">1</span> <span class="o">-</span> <span class="n">fails</span><span class="p">))</span>
+</span><span id="line-467">    <span class="n">options</span> <span class="o">=</span> <span class="p">[</span>
+</span><span id="line-468">        <span class="n">Schedule</span><span class="p">(</span><span class="s2">"split"</span><span class="p">,</span> <span class="s2">"split"</span><span class="p">,</span> <span class="n">sequential</span><span class="p">,</span> <span class="n">sequential</span><span class="p">,</span> <span class="n">sequential</span><span class="p">),</span>
+</span><span id="line-469">        <span class="n">schedule</span><span class="p">(</span><span class="s2">"one at a time"</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="n">n</span><span class="p">),</span>
+</span><span id="line-470">    <span class="p">]</span>
+</span><span id="line-471">    <span class="k">if</span> <span class="n">size</span> <span class="o">&gt;</span> <span class="mi">1</span> <span class="ow">and</span> <span class="n">fails</span><span class="p">:</span>
+</span><span id="line-472">        <span class="n">pools</span><span class="p">,</span> <span class="n">singles</span> <span class="o">=</span> <span class="n">two_round_runs</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">p</span><span class="p">,</span> <span class="n">size</span><span class="p">,</span> <span class="n">copies</span><span class="p">)</span>
+</span><span id="line-473">        <span class="c1"># The singles are averaged over the first runs that pass too, where there are none.</span>
+</span><span id="line-474">        <span class="n">options</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">schedule</span><span class="p">(</span><span class="s2">"two rounds"</span><span class="p">,</span> <span class="s2">"two-round"</span><span class="p">,</span> <span class="n">pools</span><span class="p">,</span> <span class="n">singles</span> <span class="o">/</span> <span class="n">fails</span><span class="p">))</span>
+</span><span id="line-475">    <span class="k">return</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">options</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">s</span><span class="p">:</span> <span class="p">(</span><span class="n">s</span><span class="o">.</span><span class="n">waits</span><span class="p">,</span> <span class="n">s</span><span class="o">.</span><span class="n">runs</span><span class="p">))</span></div>
 
 </span></code></pre></div>
     </div></div>
@@ -705,7 +709,7 @@
 </footer>
     </div>
     
-    <script src="../../_static/documentation_options.js?v=a11416ff"></script>
+    <script src="../../_static/documentation_options.js?v=96ec9c95"></script>
     <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
