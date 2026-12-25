@@ -132,7 +132,8 @@ class Localization:
     #: check passed them falsely (``until_sure`` guards against false failures only). It is
     #: ``confirm`` that runs them again, see :func:`tiered`; without a cache
     #: (``use_cache=False``) the oracle itself may too. The smallest of those seen (none
-    #: holds another): a disagreement seen only inside a larger one is left out.
+    #: holds another): a disagreement seen only inside a larger one is left out, and so is
+    #: a cheaper tier that fails a set and passes it again within one call of ``confirm``.
     tiers_disagree: List[ItemSet] = field(default_factory=list)
     #: How sure each conflict is to be real, a probability: for those run again by a
     #: ``confirm`` that says so (:func:`culpa.confidence.until_sure`), and that never passed.
@@ -346,6 +347,7 @@ class _TierNotes:
     def ask_cheaper_tiers(self, subset: ItemSet) -> None:
         """Run the cheaper tiers alone on a set this search did not ask the oracle."""
         if self._cheaper_tiers is not None and subset not in self.asked:
+            self.asked.add(subset)  # once is enough
             if self._cheaper_tiers(subset) is not None:
                 self.failed.add(subset)
 

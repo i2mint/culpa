@@ -150,8 +150,9 @@ def test_a_record_from_an_earlier_search_is_not_read_when_no_tier_runs_again(
         assert found.suspected_flakes
 
 
+@pytest.mark.parametrize("confirm", [None, lambda s: True])
 @pytest.mark.parametrize("strategy", STRATEGIES)
-def test_a_set_a_cheap_tier_fails_once_is_named_without_a_cache(strategy):
+def test_a_set_a_cheap_tier_fails_once_is_named_without_a_cache(strategy, confirm):
     seen = 0
     for nth in range(1, 12):  # the cheap tier fails wrongly at its nth run only
         ran, passed = [], []
@@ -162,7 +163,7 @@ def test_a_set_a_cheap_tier_fails_once_is_named_without_a_cache(strategy):
 
         oracle = tiered(flaky, lambda s: passed.append(s) or True)
         found = localize(
-            ITEMS, oracle, strategy=strategy, confirm=lambda s: True, use_cache=False
+            ITEMS, oracle, strategy=strategy, confirm=confirm, use_cache=False
         )
         if len(ran) >= nth and ran[nth - 1] in passed:
             seen += 1
